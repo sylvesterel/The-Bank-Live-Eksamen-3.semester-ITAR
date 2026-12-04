@@ -120,7 +120,7 @@ backend/
 │   │   ├── employees.service.js   # inkl. invarianten om den sidste administrator
 │   │   ├── freelancers.route.js
 │   │   └── freelancers.service.js
-│   ├── repositories/        # kun SQL: users, sessions, loginCodes, securityEvents
+│   ├── repositories/        # kun SQL: users, employees, freelancers, sessions, loginCodes, securityEvents
 │   ├── mail/sendMail.js     # nodemailer-transport, eneste mailmodul
 │   └── bootstrap/initialAdmin.js
 └── test/
