@@ -6,6 +6,12 @@ export class HttpError extends Error {
   }
 }
 
+// For callers whose only unique constraint a request can hit is the one the message names
+export const rethrowConflict = (message) => (err) => {
+  if (err.code === '23505') throw new HttpError(409, 'conflict', message);
+  throw err;
+};
+
 // Messages for errors from the validator and body parser, whose own texts leak schema details
 const KNOWN = {
   400: ['bad_request', 'Ugyldigt input'],
