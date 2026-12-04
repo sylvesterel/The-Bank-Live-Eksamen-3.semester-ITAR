@@ -282,13 +282,13 @@ description: "Tasks for 001-back-office-foundation"
   - Ellers: logger `login_failed` uden subject og kaster `HttpError(401, 'unauthorized', 'Du har ikke adgang. Kontakt en administrator.')`.
 
   Opret også `backend/src/auth/employee/devLogin.route.js`. `POST /api/auth/dev-login` kalder servicen, derefter `startSession(res, userId)`, og svarer 204. Mount den i `app.js` bag `config.authDevLogin`.
-- [ ] T028 [US1] Opret `frontend/src/pages/LoginPage.jsx` (medarbejder-fanen):
+- [X] T028 [US1] Opret `frontend/src/pages/LoginPage.jsx` (medarbejder-fanen):
   - Fanerne "Medarbejder" og "Freelancer". Freelancer-fanen viser "Kommer snart", indtil T045 er lavet.
   - Overskriften "Godmorgen.", plus teksten "Brug den samme konto som til Outlook og Teams."
   - En deaktiveret knap "Log ind med Microsoft" med teksten "Kommer snart".
   - Når `import.meta.env.DEV` er sand: en formular "Log ind (udvikling)" med mail, som sender `POST /api/auth/dev-login`, kalder `reload()` på `useMe` og går til `/`. Backend er den reelle spærre, og flaget skjuler kun formularen.
   - Serverens fejlbesked vises med `ErrorText`.
-- [ ] T029 [P] [US1] Opret `frontend/src/pages/OverviewPage.jsx` inde i `Layout`, med `EmptyState`-teksten "Her kommer shows, tourplaner og opgaver. Det bygges i de næste features." Den må ikke vise opdigtede data.
+- [X] T029 [P] [US1] Opret `frontend/src/pages/OverviewPage.jsx` inde i `Layout`, med `EmptyState`-teksten "Her kommer shows, tourplaner og opgaver. Det bygges i de næste features." Den må ikke vise opdigtede data.
 
 **Checkpoint**: US1 virker fra ende til anden. Det er MVP'en.
 
@@ -328,7 +328,7 @@ description: "Tasks for 001-back-office-foundation"
   - Sikkerhedshændelser: `user_created`, `user_updated`, `role_changed`, `user_deactivated` og `user_reactivated`, med `actorUserId` fra `req.user.id`.
   - Et ukendt id giver 404 "Medarbejderen findes ikke".
 - [ ] T033 [US2] Opret `backend/src/users/employees.route.js` med `GET`, `POST /api/employees` og `PATCH /api/employees/:id`, alle med `requireAdmin` (`requireAuth` er allerede mountet i app.js). `id` parses med `Number(req.params.id)`. Mount den i `backend/src/app.js`.
-- [ ] T034 [P] [US2] Opret `frontend/src/pages/EmployeesPage.jsx` inde i `Layout`:
+- [X] T034 [P] [US2] Opret `frontend/src/pages/EmployeesPage.jsx` inde i `Layout`:
   - Tabel med Navn, Mail, Rolle (`roleName`) og Status.
   - Formularen "Ny medarbejder" med navn, mail og rolle-select. Rolle-select bruger værdierne `admin` og `employee`, og etiketterne tages fra listen af eksisterende `roleName`. Rollerne hentes ikke separat.
   - Ret rolle inline.
@@ -376,7 +376,7 @@ description: "Tasks for 001-back-office-foundation"
 - [ ] T038 [US3] Opret `backend/src/users/freelancers.route.js` og mount den i `app.js`:
   - `GET`, `POST /api/freelancers` og `PATCH /api/freelancers/:id` med `requireInternal`.
   - `DELETE /api/freelancers/:id` med `requireAdmin`.
-- [ ] T039 [P] [US3] Opret `frontend/src/pages/FreelancersPage.jsx` inde i `Layout`:
+- [X] T039 [P] [US3] Opret `frontend/src/pages/FreelancersPage.jsx` inde i `Layout`:
   - Tabel med Navn, Mail, Telefon og Status.
   - Formularen "Ny freelancer".
   - Ret en freelancer.
@@ -445,13 +445,13 @@ description: "Tasks for 001-back-office-foundation"
 - [ ] T044 [US4] Opret `backend/src/auth/freelancer/code.route.js` og mount den i `app.js`:
   - `POST /api/auth/freelancer/code` svarer `res.status(202).end()` **først** og kalder derefter `requestCode(email).catch(err => console.error('login code request failed', err.message))`, uden at logge koden eller mailen.
   - `POST /api/auth/freelancer/verify` kalder `verifyCode`, derefter `startSession(res, userId)`, og svarer 204.
-- [ ] T045 [US4] Udvid `frontend/src/pages/LoginPage.jsx` med freelancer-fanen:
+- [X] T045 [US4] Udvid `frontend/src/pages/LoginPage.jsx` med freelancer-fanen:
   - Trin 1: feltet "Din e-mail" og knappen "Send kode", med teksten "Ingen kode at huske. Vi sender en engangskode til din mail."
-  - Trin 2: feltet "Kode" (`inputMode="numeric"`, `autoComplete="one-time-code"`, `maxLength={6}`), knappen "Log ind", linket "Send ny kode" og noten "[•] Koden virker i 10 minutter".
+  - Trin 2: feltet "Kode" (`inputMode="numeric"`, `autoComplete="one-time-code"`, `maxLength={6}`), knappen "Log ind", linket "Send ny kode" og noten "[•] Se i mailen, hvor længe koden virker". Varigheden står kun i mailen, som bruger `CODE_TTL_MIN`, så den ikke defineres to steder.
   - Ved success: `reload()` og videre til `/mine-shows`.
   - Fejl vises på siden, og trin 2 bevares ved forkert kode.
   - Hjælpelinjen: "Ikke på listen? Kontakt din produktionsleder".
-- [ ] T046 [P] [US4] Opret `frontend/src/pages/MyShowsPage.jsx`. Den viser freelancerens navn, "Log ud" og `EmptyState` med teksten "Du har ingen shows endnu. Når du bliver booket, kan du se dem her."
+- [X] T046 [P] [US4] Opret `frontend/src/pages/MyShowsPage.jsx`. Den viser freelancerens navn, "Log ud" og `EmptyState` med teksten "Du har ingen shows endnu. Når du bliver booket, kan du se dem her."
 
 **Checkpoint**: Alle fire historier virker hver for sig.
 
