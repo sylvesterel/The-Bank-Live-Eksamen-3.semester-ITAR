@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10",
+    "eslint-plugin-react-hooks": "^7",
+    "globals": "^17.15.0"
+  }
+}
