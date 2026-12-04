@@ -12,10 +12,12 @@ import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import RequireUser from './auth/RequireUser.jsx';
 import Layout from './components/Layout.jsx';
+import EmployeesPage from './pages/EmployeesPage.jsx';
+import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import MyShowsPage from './pages/MyShowsPage.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
 
-// Siderne kobles på her, efterhånden som de bygges (se tasks.md).
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   {
@@ -26,11 +28,11 @@ const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { index: true, element: <OverviewPage /> },
-          // { path: 'freelancere', element: <FreelancersPage /> },
+          { path: 'freelancere', element: <FreelancersPage /> },
           {
             element: <RequireUser kind="employee" role="admin" />,
             children: [
-              // { path: 'medarbejdere', element: <EmployeesPage /> },
+              { path: 'medarbejdere', element: <EmployeesPage /> },
             ],
           },
         ],
@@ -40,7 +42,7 @@ const router = createBrowserRouter([
   {
     element: <RequireUser kind="freelancer" />,
     children: [
-      // { path: '/mine-shows', element: <MyShowsPage /> },
+      { path: '/mine-shows', element: <MyShowsPage /> },
     ],
   },
 ]);

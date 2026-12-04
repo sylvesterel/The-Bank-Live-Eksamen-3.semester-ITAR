@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useNavigate, useOutletContext } from 'react-router';
-import { api } from '../api.js';
+import { NavLink, Outlet, useOutletContext } from 'react-router';
+import useLogout from '../auth/useLogout.js';
 import Button from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
 import Logo from './Logo.jsx';
@@ -13,18 +12,7 @@ const menu = [
 
 export default function Layout() {
   const me = useOutletContext();
-  const navigate = useNavigate();
-  const [error, setError] = useState('');
-
-  async function logout() {
-    try {
-      await api('/api/auth/logout', { method: 'POST' });
-    } catch (err) {
-      // 401 betyder, at sessionen allerede er væk; alt andet skal brugeren se.
-      if (err.status !== 401) return setError(err.message);
-    }
-    navigate('/login', { replace: true });
-  }
+  const { logout, error } = useLogout();
 
   const items = menu.filter((item) => !item.role || item.role === me.role);
 
