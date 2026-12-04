@@ -4,6 +4,7 @@ import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { devLoginRouter } from './auth/employee/devLogin.route.js';
 import { logoutRouter } from './auth/logout.route.js';
 import { AUTH_IP_LIMIT, AUTH_IP_WINDOW_MIN } from './config/auth.js';
 import { query } from './db/pool.js';
@@ -55,6 +56,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
     res.json({ status: 'ok' });
   });
 
+  if (config.authDevLogin) app.use(devLoginRouter);
   app.use(meRouter);
   app.use(logoutRouter);
 
