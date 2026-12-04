@@ -41,3 +41,39 @@ export async function makeActiveAdmin(client, userId) {
     [userId],
   );
 }
+
+const SELECT_EMPLOYEE = `
+  SELECT u.id, u.name, u.email, r.key AS role, r.name AS "roleName",
+         u.is_active AS "isActive", u.created_at AS "createdAt"
+  FROM employee e
+  JOIN app_user u ON u.id = e.user_id
+  JOIN role r ON r.id = e.role_id`;
+
+export async function list(client) {
+  const { rows } = await client.query(`${SELECT_EMPLOYEE} ORDER BY u.name, u.id`);
+  return rows;
+}
+
+export async function findById(client, id) {
+  const { rows } = await client.query(`${SELECT_EMPLOYEE} WHERE u.id = $1`, [id]);
+  return rows[0] ?? null;
+}
+
+export async function update(client, id, { name, roleKey }) {
+  await client.query('UPDATE app_user SET name = COALESCE($2, name) WHERE id = $1', [id, name ?? null]);
+  await client.query(
+    'UPDATE employee SET role_id = COALESCE((SELECT id FROM role WHERE key = $2), role_id) WHERE user_id = $1',
+    [id, roleKey ?? null],
+  );
+}
+
+export async function lockActiveAdmins(client) {
+  const { rows } = await client.query(
+    `SELECT e.user_id FROM employee e
+     JOIN app_user u ON u.id = e.user_id
+     JOIN role r ON r.id = e.role_id
+     WHERE r.key = 'admin' AND u.is_active
+     FOR UPDATE OF u`,
+  );
+  return rows.map((r) => r.user_id);
+}
