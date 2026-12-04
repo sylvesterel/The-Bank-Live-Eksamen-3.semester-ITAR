@@ -25,8 +25,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(express.json({ limit: '10kb' }));
 
   // ponytail: in-memory store, skift til delt store ved flere instanser
-  app.use(
-    '/api/auth',
+  const limiter = (options) =>
     rateLimit({
       windowMs: AUTH_IP_WINDOW_MIN * 60_000,
       limit: authIpLimit,
@@ -34,8 +33,13 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
       legacyHeaders: false,
       handler: (req, res, next) =>
         next(new HttpError(429, 'too_many_requests', 'For mange forsøg. Prøv igen senere.')),
-    }),
-  );
+      ...options,
+    });
+  // Only failures count: brute force is failures, and colleagues behind one office IP
+  // must not lock each other out by logging in successfully.
+  app.use(['/api/auth/dev-login', '/api/auth/freelancer/verify'], limiter({ skipSuccessfulRequests: true }));
+  // Code requests always answer 202, so every call counts; this caps mail sending per IP.
+  app.use('/api/auth/freelancer/code', limiter());
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
   app.use(['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers'], requireAuth);

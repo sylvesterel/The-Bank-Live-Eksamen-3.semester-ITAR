@@ -38,7 +38,7 @@ dokumenteres kun de valg, der ligger inden for den ramme.
 
 ## 6. Rate limiting
 
-- **Decision**: `express-rate-limit` (8.x) per IP på `/api/auth/*`: 20 forespørgsler per 15 minutter. Konstanterne ligger i `config/auth.js`, og `createApp(config, { authIpLimit })` lader testene sætte en høj grænse. `app.set('trust proxy', TRUST_PROXY)`, og Vite-proxyen sender `X-Forwarded-For` (`xfwd: true`). Så er "per afsender" den rigtige klient og ikke proxyen. Grænserne per mail og per kode tælles i databasen (se data-model). Standard-MemoryStore bruges.
+- **Decision**: `express-rate-limit` (8.x) per IP på login-endpoints, 20 per 15 minutter. Dev-login og kodeverificering tæller kun **mislykkede** forsøg (`skipSuccessfulRequests`), så kolleger bag samme kontor-IP ikke låser hinanden ude. Kodeanmodning tæller alle kald, fordi den altid svarer 202. Log ud begrænses ikke, fordi den ikke kan brute-forces og ellers kan låse brugere inde. Konstanterne ligger i `config/auth.js`, og `createApp(config, { authIpLimit })` lader testene sætte en høj grænse. `app.set('trust proxy', TRUST_PROXY)`, og Vite-proxyen sender `X-Forwarded-For` (`xfwd: true`). Så er "per afsender" den rigtige klient og ikke proxyen. Grænserne per mail og per kode tælles i databasen (se data-model). Standard-MemoryStore bruges.
 - **Rationale**: Constitution III kræver rate limiting på auth-endpoints. Én backend-instans er nok til 11 interne brugere og 500 freelancere. Grænserne per konto skal overleve en genstart og ligger derfor i databasen.
 - **Alternatives**: Redis-store (der er ingen behov for flere instanser) og en egen limiter (genopfinder).
 - Markeres i koden med `ponytail: in-memory store, skift til delt store ved flere instanser`.
