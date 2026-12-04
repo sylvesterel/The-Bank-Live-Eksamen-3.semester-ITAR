@@ -6,8 +6,11 @@ import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import Logo from '../components/Logo.jsx';
+import MicrosoftLogo from '../components/MicrosoftLogo.jsx';
 import Tabs from '../components/Tabs.jsx';
 import FreelancerLogin from './FreelancerLogin.jsx';
+
+const today = new Date().toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 const tabs = [
   { id: 'employee', label: 'Medarbejder' },
@@ -44,10 +47,18 @@ function EmployeeLogin({ onLoggedIn }) {
         disabled={!devLoginAvailable}
         aria-expanded={devLoginAvailable ? showDevForm : undefined}
         onClick={() => setShowDevForm(true)}
-        className="w-full py-5 text-sm"
+        size="lg"
+        className="group w-full"
       >
-        Log ind med Microsoft
-        {!devLoginAvailable && <span className="text-[11px]">Kommer snart</span>}
+        <span className="flex items-center gap-[18px]">
+          <MicrosoftLogo className="size-[22px]" />
+          Log ind med Microsoft
+        </span>
+        {devLoginAvailable ? (
+          <span aria-hidden="true" className="transition-transform group-hover:translate-x-1.5">→</span>
+        ) : (
+          <span className="text-[11px]">Kommer snart</span>
+        )}
       </Button>
 
       {showDevForm && (
@@ -76,13 +87,29 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.3fr_1fr]">
-      <section className="flex min-h-[40vh] flex-col justify-between gap-10 overflow-hidden bg-ink p-10 text-paper">
-        <div className="flex justify-between gap-4">
+      <section className="relative flex min-h-[60vh] flex-col justify-between gap-10 overflow-hidden bg-ink p-10 text-paper motion-reduce:bg-[url(/media/login-poster.jpg)] motion-reduce:bg-cover motion-reduce:bg-center lg:min-h-0">
+        <video
+          src="/media/login.mp4"
+          poster="/media/login-poster.jpg"
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-hidden="true"
+          className="absolute inset-0 size-full object-cover opacity-55 contrast-110 grayscale motion-reduce:hidden"
+        />
+        <div className="relative flex justify-between gap-4">
           <span>The Bank™ — Intern adgang</span>
           <span className="text-[11px] opacity-80">[•] [•] [•]</span>
         </div>
-        <Logo className="-ml-10 w-[min(100%,640px)]" />
-        <span className="text-[11px] opacity-80">/00 — Medarbejdere &amp; freelancere</span>
+        <div className="relative">
+          <p className="mb-5 text-[11px] opacity-80">Iiiinternal since forever</p>
+          <Logo className="-ml-10 text-[clamp(48px,6.8vw,130px)]" />
+        </div>
+        <footer className="relative flex items-center justify-between gap-4 text-[11px] opacity-80">
+          <span>/00 — Medarbejdere &amp; freelancere</span>
+          <span>[ {today} ]</span>
+        </footer>
       </section>
 
       <main className="flex w-full max-w-[460px] flex-col justify-center gap-8 justify-self-center p-10">
