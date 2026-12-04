@@ -13,7 +13,7 @@ export default function MyShowsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <header className="flex flex-wrap items-center justify-between gap-4 bg-ink px-5 py-4 text-paper lg:px-12">
-        <Logo className="-ml-5 w-40 lg:-ml-12" />
+        <Logo className="-ml-5 w-52 lg:-ml-12" />
         <div className="flex items-center gap-4">
           <span>{me.name}</span>
           <Button variant="ghost" size="sm" onClick={logout}>

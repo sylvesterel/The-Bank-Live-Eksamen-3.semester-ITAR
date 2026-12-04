@@ -80,7 +80,7 @@ export default function LoginPage() {
         </div>
         <div className="relative">
           <p className="mb-5 text-[11px] opacity-80">Iiiinternal since forever</p>
-          <Logo className="-ml-10 w-[min(100%,620px)]" />
+          <Logo className="-ml-10 w-[calc(100%+2.5rem)] lg:w-[min(54vw,calc(100%+2.5rem))]" />
         </div>
         <footer className="relative flex items-center justify-between gap-4 text-[11px] opacity-80">
           <span>/00 — Medarbejdere &amp; freelancere</span>
