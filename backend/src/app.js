@@ -11,6 +11,7 @@ import { query } from './db/pool.js';
 import { errorHandler, HttpError, notFoundApi } from './http/errors.js';
 import { requireAuth } from './http/session.js';
 import { employeesRouter } from './users/employees.route.js';
+import { freelancersRouter } from './users/freelancers.route.js';
 import { meRouter } from './users/me.route.js';
 
 const apiSpec = fileURLToPath(new URL('../openapi.yaml', import.meta.url));
@@ -61,6 +62,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(meRouter);
   app.use(logoutRouter);
   app.use(employeesRouter);
+  app.use(freelancersRouter);
 
   app.use('/api', notFoundApi);
   app.use(errorHandler);
