@@ -551,16 +551,16 @@ description: "Tasks for 001-back-office-foundation"
   - `backend/src/artists/setups.route.js`: `POST /api/setups`, `POST /api/setups/:id/members` og `PATCH`/`DELETE /api/setups/:id/members/:freelancerId`.
   - Alle routes bruger `requireInternal`. Tilføj `/api/artists` og `/api/setups` til listen over stier med `requireAuth` før validatoren.
 - [ ] T058 [US3] Fjern standalone-oprettelsen af freelancere: `POST /api/freelancers` fjernes fra route og service, og `create` fjernes fra `freelancers.service.js`, hvis intet andet bruger den. `addMember` bruger repository-funktionen direkte. Opdatér `backend/test/freelancers.test.js` og `backend/test/permissions.test.js`, så de opretter freelancere via `createFreelancer()` og ikke via POST, og så matrixen dækker de nye endpoints.
-- [ ] T059 [P] [US3] Opret `frontend/src/pages/ArtistsPage.jsx` (`/artister`):
+- [X] T059 [P] [US3] Opret `frontend/src/pages/ArtistsPage.jsx` (`/artister`):
   - Liste over artister med deres setups (SystemOne-navn og antal personer), hvor hver artist linker til `/artister/:id`.
   - Formularen "Nyt setup" med ét felt "Navn fra SystemOne" (placeholder "Ella August - Band").
   - Knappen "Importér udtræk" til `/artister/import`.
-- [ ] T060 [P] [US3] Opret `frontend/src/pages/ArtistPage.jsx` (`/artister/:id`):
+- [X] T060 [P] [US3] Opret `frontend/src/pages/ArtistPage.jsx` (`/artister/:id`):
   - Ét afsnit per setup med SystemOne-navn som overskrift og en tabel med Navn, Mail, Telefon, Relation og Status.
   - Relationen kan rettes inline.
   - "Fjern fra setup" (ghost-knap, ikke rød).
   - Formularen "Tilføj person" med navn, mail, telefon og relation. Fejl fra serveren vises.
-- [ ] T061 [US3] Opdatér `frontend/src/pages/FreelancersPage.jsx`:
+- [X] T061 [US3] Opdatér `frontend/src/pages/FreelancersPage.jsx`:
   - Formularen "Ny freelancer" fjernes. Tilføj en kort tekst: "Freelancere oprettes under et setup på Artister."
   - Tilføj kolonnen "Setups" med SystemOne-navne, der linker til artisten.
   - Ret, deaktivér og slet (administrator) bevares.
@@ -619,7 +619,7 @@ description: "Tasks for 001-back-office-foundation"
 
   Returnerer `ImportSummary`. Ingen mails sendes.
 - [ ] T068 [US5] Opret `backend/src/artists/import/import.route.js`. `POST /api/artist-imports/preview` returnerer plan og token, og `POST /api/artist-imports/apply` returnerer summary. Begge bruger `requireInternal`. I `backend/src/app.js` mountes `requireAuth` og `express.raw({ type: IMPORT_TYPES, limit: '2mb' })` på `/api/artist-imports` før validatoren. `IMPORT_TYPES` og `IMPORT_MAX_BYTES` defineres ét sted (`backend/src/artists/import/limits.js`). Fejlhandleren giver 413 beskeden "Filen er for stor (maks 2 MB)".
-- [ ] T069 [P] [US5] Opret `frontend/src/pages/ArtistImportPage.jsx` (`/artister/import`):
+- [X] T069 [P] [US5] Opret `frontend/src/pages/ArtistImportPage.jsx` (`/artister/import`):
   - Filvælger (`accept=".xlsx,.csv"`). Ved upload sendes filen som body med `Content-Type` ud fra filendelsen, ikke `file.type`.
   - Forhåndsvisningen viser summary-tal og sektioner for de 7 ændringslister. Fjernede tilknytninger er tydeligt markeret, men ikke med rød.
   - Fejlrækker vises med `ErrorText` (rød, da de kræver handling).
