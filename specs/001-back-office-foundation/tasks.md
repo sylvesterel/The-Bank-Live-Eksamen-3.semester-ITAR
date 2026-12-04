@@ -285,8 +285,7 @@ description: "Tasks for 001-back-office-foundation"
 - [X] T028 [US1] Opret `frontend/src/pages/LoginPage.jsx` (medarbejder-fanen):
   - Fanerne "Medarbejder" og "Freelancer". Freelancer-fanen viser "Kommer snart", indtil T045 er lavet.
   - Overskriften "Godmorgen.", plus teksten "Brug den samme konto som til Outlook og Teams."
-  - En deaktiveret knap "Log ind med Microsoft" med teksten "Kommer snart".
-  - Når `import.meta.env.DEV` er sand: en formular "Log ind (udvikling)" med mail, som sender `POST /api/auth/dev-login`, kalder `reload()` på `useMe` og går til `/`. Backend er den reelle spærre, og flaget skjuler kun formularen.
+  - Knappen "Log ind med Microsoft" er altid synlig. Lokalt (`import.meta.env.DEV`) er den aktiv, og et klik viser et mailfelt ("Lokal udvikling: skriv din arbejdsmail"), som sender `POST /api/auth/dev-login`, kalder `reload()` på `useMe` og går til `/`. I et produktionsbuild er knappen deaktiveret med "Kommer snart", indtil Entra ID er sat op. Backend er den reelle spærre, og flaget styrer kun UI.
   - Serverens fejlbesked vises med `ErrorText`.
 - [X] T029 [P] [US1] Opret `frontend/src/pages/OverviewPage.jsx` inde i `Layout`, med `EmptyState`-teksten "Her kommer shows, tourplaner og opgaver. Det bygges i de næste features." Den må ikke vise opdigtede data.
 

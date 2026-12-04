@@ -14,9 +14,14 @@ const tabs = [
   { id: 'freelancer', label: 'Freelancer' },
 ];
 
+// Indtil Entra ID er sat op, erstatter mailformularen Microsoft-redirect lokalt.
+// Flaget styrer kun UI; backend afviser dev-login uden for udvikling.
+const devLoginAvailable = import.meta.env.DEV;
+
 function EmployeeLogin({ onLoggedIn }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showDevForm, setShowDevForm] = useState(false);
 
   async function devLogin(event) {
     event.preventDefault();
@@ -35,15 +40,20 @@ function EmployeeLogin({ onLoggedIn }) {
   return (
     <div className="flex flex-col gap-6">
       <p className="max-w-[34ch] leading-relaxed">Brug den samme konto som til Outlook og Teams.</p>
-      <Button disabled className="w-full py-5 text-sm">
-        Log ind med Microsoft <span className="text-[11px]">Kommer snart</span>
+      <Button
+        disabled={!devLoginAvailable}
+        aria-expanded={devLoginAvailable ? showDevForm : undefined}
+        onClick={() => setShowDevForm(true)}
+        className="w-full py-5 text-sm"
+      >
+        Log ind med Microsoft
+        {!devLoginAvailable && <span className="text-[11px]">Kommer snart</span>}
       </Button>
 
-      {/* Flaget skjuler kun formularen; backend afviser dev-login uden for udvikling. */}
-      {import.meta.env.DEV && (
+      {showDevForm && (
         <form onSubmit={devLogin} className="flex flex-col gap-5 border-t border-soft pt-6">
-          <h2 className="text-[11px] text-muted">Log ind (udvikling)</h2>
-          <Field label="Mail" name="email" type="email" autoComplete="email" required />
+          <h2 className="text-[11px] text-muted">Lokal udvikling: skriv din arbejdsmail</h2>
+          <Field label="Mail" name="email" type="email" autoComplete="email" autoFocus required />
           <Button type="submit" disabled={busy}>
             Log ind <span aria-hidden="true">→</span>
           </Button>
