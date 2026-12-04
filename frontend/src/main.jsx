@@ -1,0 +1,50 @@
+import '@fontsource/dm-mono/400.css';
+import '@fontsource/dm-mono/500.css';
+import '@fontsource/inter-tight/500.css';
+import '@fontsource/inter-tight/600.css';
+import '@fontsource/inter-tight/700.css';
+import '@fontsource/inter-tight/800.css';
+import './index.css';
+
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import RequireUser from './auth/RequireUser.jsx';
+import Layout from './components/Layout.jsx';
+
+// Siderne kobles på her, efterhånden som de bygges (se tasks.md).
+const router = createBrowserRouter([
+  // { path: '/login', element: <LoginPage /> },
+  {
+    element: <RequireUser kind="employee" />,
+    children: [
+      {
+        path: '/',
+        element: <Layout />,
+        children: [
+          // { index: true, element: <OverviewPage /> },
+          // { path: 'freelancere', element: <FreelancersPage /> },
+          {
+            element: <RequireUser kind="employee" role="admin" />,
+            children: [
+              // { path: 'medarbejdere', element: <EmployeesPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    element: <RequireUser kind="freelancer" />,
+    children: [
+      // { path: '/mine-shows', element: <MyShowsPage /> },
+    ],
+  },
+]);
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <RouterProvider router={router} />
+  </StrictMode>,
+);
