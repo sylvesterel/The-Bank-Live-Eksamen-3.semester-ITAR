@@ -9,14 +9,16 @@ export class ApiError extends Error {
 // /api/me og /api/auth/* viser selv fejlen; ellers ville login-siden redirecte til sig selv.
 const handlesOwn401 = (path) => path === '/api/me' || path.startsWith('/api/auth/');
 
-export async function api(path, { method = 'GET', body } = {}) {
+// En fil (Blob) sendes rå med kalderens contentType; alt andet sendes som JSON.
+export async function api(path, { method = 'GET', body, contentType } = {}) {
+  const raw = body instanceof Blob;
   let res;
   try {
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { Accept: 'application/json', 'Content-Type': raw ? contentType : 'application/json' },
+      body: raw || body === undefined ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'network', 'Kunne ikke kontakte serveren. Prøv igen.');
