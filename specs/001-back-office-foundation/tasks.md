@@ -635,7 +635,7 @@ description: "Tasks for 001-back-office-foundation"
 
 - [X] T070 Udvid `backend/test/permissions.test.js` med alle nye endpoints (`/artists`, `/setups`, `/artist-imports`).
 - [X] T071 Tilføj scenarier i `specs/001-back-office-foundation/quickstart.md`: opret setup og tilføj person (US3), importér `backend/test/fixtures/artists.xlsx` → forhåndsvisning → godkend → samme fil igen giver 0 ændringer (US5). Tilføj SC-009 til måletabellen.
-- [ ] T072 Kør `make test` og `make lint`, og tag skærmbilleder af `/artister`, `/artister/:id` og `/artister/import` med preview. Tjek, at farveværdier kun findes i `index.css`, og at ingen fil er over ca. 200 linjer.
+- [X] T072 Kør `make test` og `make lint`, og tag skærmbilleder af `/artister`, `/artister/:id` og `/artister/import` med preview. Tjek, at farveværdier kun findes i `index.css`, og at ingen fil er over ca. 200 linjer.
 
 ---
 
