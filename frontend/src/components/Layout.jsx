@@ -19,7 +19,7 @@ export default function Layout() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[248px_1fr]">
       <aside className="flex flex-col gap-11 bg-ink px-6 py-7 text-paper lg:sticky lg:top-0 lg:h-screen">
-        <Logo className="-ml-6 text-[30px]" />
+        <Logo className="-ml-6 w-48" />
 
         <nav aria-label="Hovedmenu" className="flex flex-col">
           {items.map((item, i) => (
