@@ -9,6 +9,11 @@
   --color-mint: #b9fbc0;
   /* Kun til ting der kræver handling. Aldrig pynt. */
   --color-alert: #ff4f2b;
+  /* Microsofts logofarver. Kun til Microsoft-knappen. */
+  --color-ms-red: #f25022;
+  --color-ms-green: #7fba00;
+  --color-ms-blue: #00a4ef;
+  --color-ms-yellow: #ffb900;
 
   --font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "DM Mono", ui-monospace, monospace;

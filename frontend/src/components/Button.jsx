@@ -4,6 +4,7 @@ const variants = {
 };
 
 const sizes = {
+  lg: 'p-[22px] text-sm',
   md: 'px-4 py-3',
   sm: 'px-3 py-1.5',
 };
