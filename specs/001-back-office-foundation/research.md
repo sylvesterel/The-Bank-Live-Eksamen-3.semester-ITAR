@@ -81,3 +81,27 @@ dokumenteres kun de valg, der ligger inden for den ramme.
 
 - **Decision**: Ved opstart, efter migrationerne, oprettes `INITIAL_ADMIN_EMAIL` og `INITIAL_ADMIN_NAME` i én transaktion, hvis der ikke findes nogen administrator. Uden de to env-variabler og uden en administrator stopper processen med en klar fejl.
 - **Rationale**: Det opfylder FR-004 uden adgang til databasen og uden et seed-script.
+
+## 14. Import af artistudtræk: filformater
+
+- **Decision**: `.xlsx` læses med `read-excel-file@^9.3` (`read-excel-file/node`, `readSheet(buffer)`). `.csv` læses af en egen parser på ca. 25 linjer i `artists/import/readTable.js`. Den håndterer anførselstegn og `""`, CRLF/LF, linjeskift i anførselstegn, UTF-8-BOM og `;` eller `,` (det tegn, der står flest af i overskriften). Tekst afkodes med `new TextDecoder('utf-8', { fatal: true })`, så en CSV i Windows-1252 afvises med "Gem filen som CSV UTF-8" i stedet for at give forkerte æ, ø og å.
+- **Rationale**: Brugeren har en .xlsx, og SystemOne kan også eksportere CSV. `read-excel-file` er aktivt vedligeholdt (9.3.20, 2026-11-19), har 0 advisories og 7 pakker, og den understøtter ESM og Buffer. Filen har kun 5 kolonner, så en CSV-pakke er ikke værd at tilføje.
+- **Alternatives**:
+  - `exceljs`: forældet, 193 pakker, 2 advisories.
+  - npm-pakken `xlsx`: forældet, 1 high advisory.
+  - SheetJS fra CDN: URL-dependency, som audit ikke kan følge.
+  - `csv-parse`: unødig til 5 faste kolonner.
+- **Filtype**: Afgøres ud fra indholdet. Starter filen med `PK\x03\x04` (ZIP), er det .xlsx. Ellers er det CSV, hvis den er gyldig UTF-8. Overskriften skal derefter indeholde Artist, Navn, Email, Telefon og Relation i vilkårlig rækkefølge og uden hensyn til store og små bogstaver.
+- **Celler**: Alle celler normaliseres med `String(c ?? '').trim()`. Telefon kan komme som tal fra Excel.
+- **Grænser**: højst 2 MB (body-parser giver 413, som får en specifik besked) og højst 5000 rækker (zip-bomb-værn). En tom body giver 400.
+
+## 15. Upload uden multer
+
+- **Decision**: Klienten sender filen som rå body med `Content-Type` sat ud fra filendelsen. Det er `text/csv` for .csv og `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` for .xlsx. `file.type` bruges ikke, fordi Windows sender `application/vnd.ms-excel` eller tomt for .csv. Serveren mounter `requireAuth` og `express.raw({ type: IMPORT_TYPES, limit: '2mb' })` på `/api/artist-imports` før validatoren. I OpenAPI er bodyen `type: string, format: binary` for `text/csv`, `application/vnd.ms-excel` og xlsx-typen.
+- **Rationale**: Det er bevist lokalt med Express 5.3 og express-openapi-validator 5.6.2: bodyen forbliver en Buffer, forkert type giver 415, og en for stor fil giver 413. Der kræves ingen ny dependency.
+
+## 16. Forhåndsvisning og godkendelse uden mellemlagring
+
+- **Decision**: `POST /api/artist-imports/preview` læser filen og beregner en plan ud fra databasen uden at ændre noget. Den returnerer planen og et `token`, som er SHA-256 af planens kanoniske JSON. `POST /api/artist-imports/apply?token=…` modtager samme fil igen og beregner planen på ny i en transaktion med låse. Planen gennemføres kun, hvis den har samme token, og ellers svarer den 409 "Data er ændret siden forhåndsvisningen". Har filen ugyldige rækker, giver apply 400.
+- **Rationale**: Der er ingen tabel med ventende importer, ingen oprydning og ingen 3NF-spørgsmål. FR-035 (afvis, hvis data er ændret) opfyldes direkte af token-sammenligningen.
+- **Alternatives**: En tabel med ventende importer var mere state og krævede oprydning og sletning af persondata.

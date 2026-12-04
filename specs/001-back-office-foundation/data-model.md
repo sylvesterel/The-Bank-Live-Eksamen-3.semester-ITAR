@@ -8,6 +8,8 @@ hver ikke-nøgle-attribut afhænger af hele nøglen og kun af nøglen. Afledte v
 ## ER-oversigt
 
 ```text
+artist 1──* setup 1──* setup_member *──1 freelancer      (mange-til-mange via setup_member)
+
 role 1──* employee *──1 app_user 1──1 freelancer
                          │ 1
              ┌───────────┼───────────────┐
@@ -110,6 +112,39 @@ Værdier: `login_succeeded`, `login_failed`, `login_code_requested`, `logout`, `
 | `subject_user_id` | `bigint` | NULL FK → `app_user(id)` ON DELETE SET NULL. Den, handlingen gjaldt. |
 
 Der gemmes ingen mail, kode, IP-adresse eller fritekst. Mislykket login for en ukendt mail logges uden subject. Når en freelancer slettes, bliver referencerne NULL, så loggen ikke kan føre tilbage til personen (GDPR, FR-023).
+
+### `artist` (migration `002_artists.sql`)
+
+| Kolonne | Type | Regler |
+|---------|------|--------|
+| `id` | `bigint` PK identity | |
+| `name` | `text` | NOT NULL, UNIQUE, 1–200 tegn |
+| `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` |
+
+### `setup`
+
+| Kolonne | Type | Regler |
+|---------|------|--------|
+| `id` | `bigint` PK identity | |
+| `artist_id` | `bigint` | NOT NULL FK → `artist(id)` ON DELETE RESTRICT |
+| `name` | `text` | NOT NULL, 1–200 tegn, `UNIQUE (artist_id, name)` |
+| `systemone_name` | `text` | NOT NULL, UNIQUE, 1–300 tegn. Uændret fra kilden (kun trim), fx "Ella August - Band" |
+| `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` |
+
+**3NF-begrundelse for `systemone_name`**: Kolonnen er ikke afledt af `artist.name` og `setup.name`. Den er SystemOnes eksterne nøgle og skal matche show-CSV'en tegn for tegn (constitution I: SystemOne er sandheden). Artist- og setupnavn læses ud af den ved oprettelse, men den genberegnes aldrig. Omdøbes en artist eller et setup senere i Back Office, ændres SystemOne-navnet ikke, fordi det kun kan ændres i SystemOne.
+
+### `setup_member` (tilknytning, mange-til-mange)
+
+| Kolonne | Type | Regler |
+|---------|------|--------|
+| `setup_id` | `bigint` | NOT NULL FK → `setup(id)` ON DELETE CASCADE |
+| `freelancer_user_id` | `bigint` | NOT NULL FK → `freelancer(user_id)` ON DELETE CASCADE |
+| `relation` | `text` | NOT NULL, 1–100 tegn, fx "Trommeslager" |
+
+PK `(setup_id, freelancer_user_id)`. Indeks på `freelancer_user_id`.
+Sletning af en freelancer (GDPR) fjerner tilknytningerne via CASCADE.
+
+`security_event_type` udvides med `artists_imported`.
 
 ## Tilstandsovergange
 

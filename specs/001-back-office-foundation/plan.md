@@ -63,6 +63,8 @@ Featuren leverer:
 | Tech stack og rammer | React/Vite/Tailwind, Express, PostgreSQL, Compose, Makefile som eneste indgang, tokens i `@theme`, selvhostede fonte, rød kun til handling. Alle dependencies er begrundet i research.md. | ✅ |
 | Workflow | Agenter arbejder parallelt på uafhængige dele (se tasks). Små commits med co-author Nola og Johanne. Ingen push. Ét CI-workflow med concurrency og paths. | ✅ |
 
+**Re-check efter udvidelse med artister og import (2026-12-04)**: Upload valideres på type ud fra indhold, størrelse og kolonner (III). Importen er ét modul (`artists/import/`), som kan udskiftes, når SystemOne får et API (I). Intet sendes til freelancere (I: mennesket bevares), og importen kræver menneskelig godkendelse. Persondata er stadig kun navn, mail og telefon. Relation beskriver rollen i et setup og er ikke persondata ud over det nødvendige. `setup.systemone_name` er begrundet i Complexity Tracking. ✅
+
 **Post-design re-check (efter Phase 1)**: Datamodellen er i 3NF uden afledte kolonner, og kontrakten dækker alle krav fra FR-005 til FR-027. Der er ingen nye brud.
 
 ## Project Structure
@@ -116,6 +118,16 @@ backend/
 │   │   ├── freelancer/code.service.js    # returnerer userId; sætter aldrig cookies
 │   │   ├── logout.route.js
 │   │   └── logout.service.js
+│   ├── artists/
+│   │   ├── systemoneName.js       # "Artist - Setup" → { artist, setup }, deles ved sidste " - "
+│   │   ├── artists.route.js / artists.service.js
+│   │   ├── setups.route.js / setups.service.js   # opret setup, tilføj/ret/fjern person
+│   │   └── import/
+│   │       ├── readTable.js       # .xlsx/.csv → rækker af tekst; filtype ud fra indhold
+│   │       ├── parseRows.js       # kolonner, validering, dubletter → { rows, errors }
+│   │       ├── planImport.js      # sammenligner med databasen → forhåndsvisning + token (læser kun)
+│   │       ├── applyImport.js     # gennemfører planen i én transaktion
+│   │       └── import.route.js    # POST preview / apply (rå filbody, express.raw)
 │   ├── users/
 │   │   ├── me.route.js
 │   │   ├── employees.route.js
@@ -165,6 +177,9 @@ frontend/
 | `/freelancere` | Interne | Liste, opret, ret, (de)aktivér; slet kun for administrator |
 | `/medarbejdere` | Administrator | Liste, opret, ret rolle, (de)aktivér |
 | `/mine-shows` | Freelancer | Tom tilstand |
+| `/artister` | Interne | Liste over artister og setups, opret setup ud fra SystemOne-navn, knap til import |
+| `/artister/:id` | Interne | Setups med tilknyttede personer; tilføj person, ret relation, fjern fra setup |
+| `/artister/import` | Interne | Upload .xlsx/.csv → forhåndsvisning → godkend |
 
 Frontendens routing er kun UX, og backend afviser alt uden adgang (FR-016). Ved login sendes brugeren videre efter `kind`: interne til `/`, freelancere til `/mine-shows`.
 
@@ -184,4 +199,5 @@ Frontendens routing er kun UX, og backend afviser alt uden adgang (FR-016). Ved 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
 | Root-`package.json` ud over de to apps | Én ESLint-config for begge apps (constitution II, én kilde) | En config per app ville duplikere reglerne. |
+| `setup.systemone_name` ved siden af `artist.name` og `setup.name` | Det er SystemOnes eksterne nøgle, som show-CSV'en skal matche tegn for tegn. Den kan ikke genberegnes, fordi navne i Back Office kan ændres uafhængigt af SystemOne. | At beregne den ud fra artist- og setupnavn ville bryde matchet med show-data, så snart nogen retter et navn. |
 | Navnelængde og telefonformat står både i `openapi.yaml` og som `CHECK` i migrationen | Databasen er sidste forsvar for dataintegritet. Den beskytter også mod fejl i service-koden og manuelle indgreb. | Kun API-validering ville lade ugyldige data ind via andre veje. Kun DB-`CHECK` ville give 500 i stedet for en pæn 400. Grænserne ændres sjældent, og en ændring kræver alligevel en migration. |
