@@ -133,6 +133,10 @@ Begrundelse: Tests skal fange regressioner i det, der betyder noget, uden at bli
   Co-authored-by: nola0002 <nola0002@stud.ek.dk>
   Co-authored-by: johannejeils-ek <joje0006@stud.ek.dk>
   ```
+- Vigtige prompts MUST gemmes løbende i Prompt-log i ClickUp (Dokumentation → Prompt-log)
+  i samme session, som de bruges, ikke bagefter. Vigtig betyder prompts, der former
+  constitution, spec, plan, tasks eller en arkitekturbeslutning, eller som løser en væsentlig
+  fejl. Hver række har dato, hvem, værktøj/Spec Kit-fase, prompt og hvad der kom ud af det.
 - Agenter MUST aldrig pushe. Push sker kun manuelt af en udvikler, hvilket også sparer
   GitHub Actions-compute.
 - CI MUST køre lint og tests. CI MUST være grøn, før der merges til `main`, og en rød kørsel
@@ -148,4 +152,4 @@ MAJOR ved fjernede eller omdefinerede principper, MINOR ved nye principper eller
 PATCH ved præciseringer. Kompleksitet, der bryder et princip, MUST begrundes eksplicit i
 den pågældende plan.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
+**Version**: 2.2.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
