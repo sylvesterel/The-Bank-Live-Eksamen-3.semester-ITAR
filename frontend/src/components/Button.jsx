@@ -3,11 +3,16 @@ const variants = {
   ghost: 'border-current hover:border-mint hover:bg-mint hover:text-ink',
 };
 
-export default function Button({ variant = 'primary', type = 'button', className = '', ...props }) {
+const sizes = {
+  md: 'px-4 py-3',
+  sm: 'px-3 py-1.5',
+};
+
+export default function Button({ variant = 'primary', size = 'md', type = 'button', className = '', ...props }) {
   return (
     <button
       type={type}
-      className={`inline-flex cursor-pointer items-center justify-between gap-4 border px-4 py-3 uppercase tracking-wider disabled:pointer-events-none disabled:opacity-50 ${variants[variant]} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-between gap-4 border uppercase tracking-wider disabled:pointer-events-none disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`}
       {...props}
     />
   );
