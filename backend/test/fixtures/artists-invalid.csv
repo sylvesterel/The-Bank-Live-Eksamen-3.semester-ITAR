@@ -1,0 +1,6 @@
+﻿Artist;Navn;Email;Telefon;Relation
+Testartist - Band;Anna Andersen;;12345678;Trommeslager
+Testartist - Band;Bo Berg;bo@example.com;abc;Bassist
+Testartist;Clara Dahl;clara@example.com;34567890;Guitarist
+Testartist - Duo;Dorte Ølgaard;dorte@example.com;45678901;Pianist
+Testartist - Solo;Dorte Olsen;dorte@example.com;45678901;Pianist
