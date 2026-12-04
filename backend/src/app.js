@@ -1,0 +1,64 @@
+import { fileURLToPath } from 'node:url';
+import cors from 'cors';
+import express from 'express';
+import * as OpenApiValidator from 'express-openapi-validator';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import { logoutRouter } from './auth/logout.route.js';
+import { AUTH_IP_LIMIT, AUTH_IP_WINDOW_MIN } from './config/auth.js';
+import { query } from './db/pool.js';
+import { errorHandler, HttpError, notFoundApi } from './http/errors.js';
+import { requireAuth } from './http/session.js';
+import { meRouter } from './users/me.route.js';
+
+const apiSpec = fileURLToPath(new URL('../openapi.yaml', import.meta.url));
+
+export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
+  const app = express();
+  app.set('trust proxy', config.trustProxy);
+  app.use(helmet());
+  app.use(cors({ origin: config.frontendOrigin, credentials: true }));
+  app.use(express.json({ limit: '10kb' }));
+
+  // ponytail: in-memory store, skift til delt store ved flere instanser
+  app.use(
+    '/api/auth',
+    rateLimit({
+      windowMs: AUTH_IP_WINDOW_MIN * 60_000,
+      limit: authIpLimit,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      handler: (req, res, next) =>
+        next(new HttpError(429, 'too_many_requests', 'For mange forsøg. Prøv igen senere.')),
+    }),
+  );
+
+  // Before the validator, so anonymous calls get 401 instead of 400 with schema details
+  app.use(['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers'], requireAuth);
+
+  app.use(
+    OpenApiValidator.middleware({
+      apiSpec,
+      validateRequests: true,
+      validateResponses: false,
+      // Cookie auth is enforced by requireAuth alone; the validator would need cookie-parser
+      validateSecurity: false,
+    }),
+  );
+
+  app.get('/api/health', async (req, res) => {
+    try {
+      await query('SELECT 1');
+    } catch {
+      return res.status(503).json({ error: { code: 'internal', message: 'Databasen svarer ikke' } });
+    }
+    res.json({ status: 'ok' });
+  });
+
+  app.use(meRouter);
+  app.use(logoutRouter);
+
+  app.use('/api', notFoundApi);
+  app.use(errorHandler);
+  return app;
+}
