@@ -460,7 +460,7 @@ description: "Tasks for 001-back-office-foundation"
 ## Phase 7: Polish & Cross-Cutting Concerns
 
 - [ ] T047 Skriv `backend/test/permissions.test.js` (SC-005). Lav én tabel over alle beskyttede operationer i `backend/openapi.yaml` × {anonym, freelancer, medarbejder, administrator}, med forventet status (401, 403 eller tilladt) efter tabellen "Rettigheder" i spec.md. Gennemløb den i en løkke. Brug gyldige bodies og unikke mails per kørsel, så kun auth og rettigheder bestemmer resultatet.
-- [ ] T048 [P] Opret `.github/workflows/ci.yml`. Det er ét workflow:
+- [X] T048 [P] Opret `.github/workflows/ci.yml`. Det er ét workflow:
   - Kører på `push: { branches: [main] }` og `pull_request`.
   - `paths-ignore: ['docs/**', 'specs/**', '**/*.md']`.
   - `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }`.
@@ -472,8 +472,8 @@ description: "Tasks for 001-back-office-foundation"
     5. `make down` (`if: always()`)
 
   Kommandoerne er dermed defineret ét sted.
-- [ ] T049 Tilføj måling til `specs/001-back-office-foundation/quickstart.md`: tag tid på SC-001 (ny klon til login-side), SC-002 (login til dashboard), SC-003 (freelancer til overblik) og SC-004 (registrering). Tilføj et punkt "3NF-gennemgang" (SC-008), der tjekker hver tabel i `001_init.sql` for afledte eller gentagne værdier og noterer resultatet.
-- [ ] T050 [P] Skriv `README.md` (hvad projektet er, `cp .env.example .env`, udfyld nøglerne og `make up`). Skriv også `CLAUDE.md` på højst 10 linjer med henvisninger til constitution, `specs/` og quickstart. Intet andet.
+- [X] T049 Tilføj måling til `specs/001-back-office-foundation/quickstart.md`: tag tid på SC-001 (ny klon til login-side), SC-002 (login til dashboard), SC-003 (freelancer til overblik) og SC-004 (registrering). Tilføj et punkt "3NF-gennemgang" (SC-008), der tjekker hver tabel i `001_init.sql` for afledte eller gentagne værdier og noterer resultatet.
+- [X] T050 [P] Skriv `README.md` (hvad projektet er, `cp .env.example .env`, udfyld nøglerne og `make up`). Skriv også `CLAUDE.md` på højst 10 linjer med henvisninger til constitution, `specs/` og quickstart. Intet andet.
 - [ ] T051 Kør alle scenarier i quickstart manuelt efter `make reset && make up`, inklusive tidsmålinger og 3NF-gennemgang. Kør derefter et oprydningstjek **i `backend/src` og `frontend/src`**:
   - Ingen fil over ca. 200 linjer uden begrundelse.
   - Ingen hex-farver uden for `frontend/src/index.css`.
