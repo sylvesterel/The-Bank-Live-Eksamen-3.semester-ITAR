@@ -5,7 +5,9 @@ import { getConfig } from '../src/config/env.js';
 import { migrate } from '../src/db/migrate.js';
 import { getPool, query } from '../src/db/pool.js';
 import { createSession } from '../src/http/session.js';
+import * as artists from '../src/repositories/artists.js';
 import * as employees from '../src/repositories/employees.js';
+import * as setups from '../src/repositories/setups.js';
 import * as users from '../src/repositories/users.js';
 
 export async function startTestApp() {
@@ -26,7 +28,7 @@ export async function startTestApp() {
 export async function resetDb() {
   const { rows } = await query('SELECT current_database() AS db');
   if (!rows[0].db.endsWith('_test')) throw new Error(`Nægter at tømme ${rows[0].db}`);
-  await query('TRUNCATE app_user, session, login_code, security_event RESTART IDENTITY CASCADE');
+  await query('TRUNCATE app_user, session, login_code, security_event, artist, setup, setup_member RESTART IDENTITY CASCADE');
 }
 
 let seq = 0;
@@ -55,6 +57,20 @@ export async function createFreelancer({ active = true } = {}) {
   return { id: rows[0].id, email, name };
 }
 
+export async function createSetup() {
+  const artistName = `Testartist ${++seq}`;
+  const artistId = await artists.findOrCreateByName(getPool(), artistName);
+  const id = await setups.insert(getPool(), { artistId, name: 'Band', systemoneName: `${artistName} - Band` });
+  return { id, artistId };
+}
+
+export async function createMember() {
+  const setup = await createSetup();
+  const freelancer = await createFreelancer();
+  await setups.addMember(getPool(), setup.id, freelancer.id, 'Bassist');
+  return { ...setup, freelancerId: freelancer.id };
+}
+
 export async function sessionFor(userId) {
   return `${SESSION_COOKIE}=${await createSession(userId)}`;
 }
@@ -68,15 +84,16 @@ export async function latestMail() {
   return res.ok ? res.json() : null;
 }
 
+// With `type`, body is sent as is (a file upload); otherwise as JSON
 export function api(baseUrl, cookie) {
-  return async (path, { method = 'GET', body } = {}) => {
+  return async (path, { method = 'GET', body, type } = {}) => {
     const res = await fetch(baseUrl + path, {
       method,
       headers: {
         ...(cookie && { cookie }),
-        ...(body !== undefined && { 'content-type': 'application/json' }),
+        ...(body !== undefined && { 'content-type': type ?? 'application/json' }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || type ? body : JSON.stringify(body),
     });
     const isJson = res.headers.get('content-type')?.includes('json');
     return { status: res.status, body: isJson ? await res.json() : null, headers: res.headers };
