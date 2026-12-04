@@ -5,6 +5,7 @@ import * as OpenApiValidator from 'express-openapi-validator';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { artistsRouter } from './artists/artists.route.js';
+import { importBody, importRouter } from './artists/import/import.route.js';
 import { setupsRouter } from './artists/setups.route.js';
 import { devLoginRouter } from './auth/employee/devLogin.route.js';
 import { freelancerCodeRouter } from './auth/freelancer/code.route.js';
@@ -48,6 +49,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
     ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups'],
     requireAuth,
   );
+  app.use('/api/artist-imports', requireAuth, importBody);
 
   app.use(
     OpenApiValidator.middleware({
@@ -76,6 +78,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(freelancersRouter);
   app.use(artistsRouter);
   app.use(setupsRouter);
+  app.use(importRouter);
 
   app.use('/api', notFoundApi);
   app.use(errorHandler);

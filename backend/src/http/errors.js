@@ -16,7 +16,7 @@ export const rethrowConflict = (message) => (err) => {
 const KNOWN = {
   400: ['bad_request', 'Ugyldigt input'],
   413: ['bad_request', 'Ugyldigt input'],
-  415: ['bad_request', 'Ugyldigt input'],
+  415: ['bad_request', 'Filtypen understøttes ikke'],
   401: ['unauthorized', 'Du er ikke logget ind'],
   403: ['forbidden', 'Du har ikke adgang'],
   404: ['not_found', 'Findes ikke'],
