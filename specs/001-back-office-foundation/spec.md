@@ -16,6 +16,11 @@
 
 - Q: Hvordan logger freelancere ind? → A: Med en engangskode på mail. Freelanceren skriver sin mail og får en kode. Der er ingen password og ingen autentificeringsapp.
 - Q: Skal deaktiverede freelancere slettes automatisk efter en periode (GDPR)? → A: Nej. Kun manuel sletning foretaget af en administrator, på anmodning eller ved behov.
+- Q: Hvordan hænger artister, setups og freelancere sammen? → A: En artist er et projekt med ét eller flere setups (fx Band, Duo, Solo). Freelancere er knyttet til setups i et mange-til-mange-forhold, og en freelancer kan være med i flere setups under flere artister. Man inviterer ikke en freelancer til systemet: man opretter freelanceren under et setup.
+- Q: Hvordan kommer artister og freelancere ind? → A: En medarbejder uploader et udtræk af kontaktpersoner med kolonnerne Artist, Navn, Email, Telefon og Relation. Artist-kolonnen har formen "Artist - Setup". Systemet opretter og opdaterer artister, setups og freelancere ud fra filen, efter at den, der uploader, har godkendt en forhåndsvisning. Ingen får besked.
+- Q: Hvilke filformater? → A: Både .xlsx og .csv.
+- Q: Hvad sker der, når en person ikke længere står under et setup i en ny upload? → A: Tilknytningen fjernes. Det vises i forhåndsvisningen og godkendes sammen med resten. Artister, der ikke er med i filen, røres ikke, og personer og artister slettes aldrig af importen.
+- Q: Hvad med det fulde navn "Artist - Setup"? → A: Det gemmes uændret på hvert setup som setuppets SystemOne-navn, fordi den kommende show-CSV til tourplanerne bruger præcis den tekst som artistnavn.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -58,21 +63,27 @@ En administrator åbner brugerhåndteringen og registrerer en ny medarbejder med
 
 ---
 
-### User Story 3 - Medarbejder håndterer freelancere (Priority: P3)
+### User Story 3 - Medarbejder håndterer artister, setups og freelancere (Priority: P3)
 
-En medarbejder registrerer en freelancer med navn, mail og telefon. Fra det øjeblik kan freelanceren logge ind med sin mail. Medarbejderen kan rette freelancerens oplysninger og deaktivere freelanceren. En administrator kan slette en freelancer permanent.
+En medarbejder åbner "Artister" og opretter et setup ved at skrive navnet, som det står i SystemOne, fx "Ella August - Band". Artisten "Ella August" oprettes automatisk, hvis den ikke findes. Under setuppet tilføjer medarbejderen personer med navn, mail, telefon og relation (fx "Trommeslager"). Findes mailen allerede som freelancer, knyttes den eksisterende freelancer til setuppet. Ellers oprettes en ny. Den samme freelancer kan være med i flere setups under flere artister.
 
-**Why this priority**: Freelancere kan ikke logge ind (US4), før de er registreret. Registreringen er også grundlaget for alle senere funktioner om tourplaner og forespørgsler.
+På "Freelancere" ses alle freelancere med deres setups. Her kan oplysninger rettes, og freelancere kan deaktiveres. En administrator kan slette en freelancer permanent.
 
-**Independent Test**: Log ind som medarbejder, registrér en freelancer, ret telefonnummeret, og deaktivér og genaktivér freelanceren.
+**Why this priority**: Freelancere kan ikke logge ind (US4), før de er oprettet. Artister og setups er grundlaget for alle senere funktioner om tourplaner og forespørgsler.
+
+**Independent Test**: Log ind som medarbejder. Opret setuppet "Ella August - Band", tilføj en person, opret "Ella August - Duo", og tilføj samme mail dér. Bekræft, at der kun findes én freelancer med to setups. Fjern personen fra det ene setup, ret telefonnummeret, og deaktivér og genaktivér freelanceren.
 
 **Acceptance Scenarios**:
 
-1. **Given** en indlogget medarbejder (eller administrator), **When** medarbejderen registrerer en freelancer med navn, mail og telefon, **Then** oprettes freelanceren og vises på listen over freelancere.
-2. **Given** en mail, der allerede er registreret i systemet, **When** medarbejderen forsøger at registrere den igen, **Then** afvises det med en forklarende besked.
-3. **Given** en deaktiveret freelancer, **When** freelanceren beder om en login-kode, **Then** sendes der ingen kode, og svaret er det samme som for en ukendt mail.
-4. **Given** en indlogget administrator, **When** administratoren sletter en freelancer, **Then** fjernes freelancerens persondata permanent i henhold til sletteregel (FR-023).
-5. **Given** en indlogget almindelig medarbejder, **When** medarbejderen forsøger at slette en freelancer permanent, **Then** afvises handlingen.
+1. **Given** en indlogget medarbejder (eller administrator), **When** medarbejderen opretter setuppet "Ella August - Band", **Then** findes artisten "Ella August" med setuppet "Band", og setuppets SystemOne-navn er "Ella August - Band".
+2. **Given** et SystemOne-navn uden " - " eller med en tom del, **When** medarbejderen opretter setuppet, **Then** afvises det med en forklarende besked.
+3. **Given** et setup, **When** medarbejderen tilføjer en person med en mail, der ikke findes, **Then** oprettes en freelancer og knyttes til setuppet med relationen.
+4. **Given** en mail, der allerede tilhører en freelancer, **When** den tilføjes til et andet setup, **Then** knyttes den eksisterende freelancer til setuppet, og der oprettes ingen ny.
+5. **Given** en mail, der tilhører en medarbejder, **When** den tilføjes til et setup, **Then** afvises det med en forklarende besked.
+6. **Given** en freelancer i et setup, **When** medarbejderen fjerner personen fra setuppet, **Then** forsvinder tilknytningen, men freelanceren og personens andre tilknytninger består.
+7. **Given** en deaktiveret freelancer, **When** freelanceren beder om en login-kode, **Then** sendes der ingen kode, og svaret er det samme som for en ukendt mail.
+8. **Given** en indlogget administrator, **When** administratoren sletter en freelancer, **Then** fjernes freelancerens persondata og tilknytninger permanent i henhold til sletteregel (FR-023).
+9. **Given** en indlogget almindelig medarbejder, **When** medarbejderen forsøger at slette en freelancer permanent, **Then** afvises handlingen.
 
 ---
 
@@ -95,6 +106,33 @@ En freelancer vælger "Freelancer" på login-siden og skriver sin mail. Systemet
 
 ---
 
+### User Story 5 - Medarbejder importerer artistudtræk (Priority: P5)
+
+En medarbejder uploader et udtræk (.xlsx eller .csv) med en række per kontaktperson per setup: Artist ("Ella August - Band"), Navn, Email, Telefon og Relation. Systemet læser filen og viser en forhåndsvisning af, hvad der vil ske:
+- nye artister og nye setups
+- nye freelancere og freelancere, hvis navn eller telefon ændres
+- tilknytninger, der tilføjes, får ny relation eller fjernes
+- ugyldige rækker med rækkenummer og grund
+
+Intet ændres, før medarbejderen godkender. Ved godkendelse gennemføres alt på én gang, og ingen får besked.
+
+**Why this priority**: Importen sparer al manuel indtastning, men forudsætter datamodellen og reglerne fra US3.
+
+**Independent Test**: Upload et eksempeludtræk med 3 setups under én artist og en person i to setups. Se forhåndsvisningen, godkend, og bekræft artister, setups, freelancere og tilknytninger. Upload samme fil igen: forhåndsvisningen viser 0 ændringer. Fjern en række, og upload: forhåndsvisningen viser én fjernet tilknytning.
+
+**Acceptance Scenarios**:
+
+1. **Given** en gyldig fil, **When** den uploades, **Then** vises en forhåndsvisning, og databasen er uændret.
+2. **Given** en forhåndsvisning uden fejl, **When** medarbejderen godkender, **Then** oprettes og opdateres artister, setups, freelancere og tilknytninger i én samlet ændring.
+3. **Given** den samme fil uploades igen, **When** forhåndsvisningen vises, **Then** er der 0 ændringer.
+4. **Given** en person, der ikke længere står under et setup i filen, **When** filen godkendes, **Then** fjernes personens tilknytning til netop det setup. Artister og setups, der ikke er med i filen, røres ikke.
+5. **Given** en fil med ugyldige rækker (manglende mail, ugyldig telefon, Artist uden " - ", medarbejdermail eller samme mail med forskellige navne), **When** den uploades, **Then** vises rækkerne med nummer og grund, og godkendelse er ikke mulig, før filen er rettet.
+6. **Given** en fil, der ikke er .xlsx eller .csv, er større end 2 MB eller mangler en af kolonnerne, **When** den uploades, **Then** afvises den med en forklarende besked.
+7. **Given** data ændres af en anden mellem forhåndsvisning og godkendelse, **When** medarbejderen godkender, **Then** afvises godkendelsen, og medarbejderen bedes uploade igen.
+8. **Given** en freelancer, **When** freelanceren forsøger at importere, **Then** afvises forespørgslen.
+
+---
+
 ### Edge Cases
 
 - En medarbejder eller freelancer deaktiveres, mens personen er logget ind. Næste handling afvises, og personen sendes til login.
@@ -104,6 +142,10 @@ En freelancer vælger "Freelancer" på login-siden og skriver sin mail. Systemet
 - Mailen med koden når ikke frem. Freelanceren kan bede om en ny kode, når grænsen for anmodninger tillader det, og ellers kontakte sin produktionsleder.
 - En session udløber midt i en handling. Brugeren sendes til login og mister ikke andet end den ikke-gemte handling.
 - Den lokale udviklings-login er slået til ved en fejl i et produktionsmiljø. Systemet nægter at starte.
+- Et artistnavn indeholder selv " - ". Navnet deles ved den sidste " - ", så "Jens - Hansen - Band" bliver artisten "Jens - Hansen" og setuppet "Band".
+- Samme person står flere gange under samme setup i filen med samme data. Dubletten ignoreres. Med forskellig relation er det en ugyldig række.
+- En deaktiveret freelancer står i filen. Tilknytningerne opdateres, men freelanceren forbliver deaktiveret.
+- Kolonnenavnene står i en anden rækkefølge eller med andre store og små bogstaver. Filen accepteres.
 
 ## Requirements *(mandatory)*
 
@@ -139,7 +181,7 @@ En freelancer vælger "Freelancer" på login-siden og skriver sin mail. Systemet
 
 - **FR-018**: Administratorer MUST kunne registrere medarbejdere med navn, arbejdsmail og rolle, ændre roller og deaktivere eller genaktivere medarbejdere.
 - **FR-019**: Systemet MUST forhindre, at der ikke længere er nogen aktiv administrator.
-- **FR-020**: Medarbejdere og administratorer MUST kunne registrere freelancere med navn, mail og telefon, rette disse oplysninger og deaktivere eller genaktivere freelancere.
+- **FR-020**: Freelancere MUST kun oprettes under et setup, enten manuelt (FR-032) eller ved import (US5). Medarbejdere og administratorer MUST kunne rette navn, mail og telefon og deaktivere eller genaktivere freelancere.
 - **FR-021**: En mail MUST kun kunne høre til én bruger i hele systemet, uanset store og små bogstaver.
 - **FR-022**: Persondata om freelancere MUST begrænses til navn, mail og telefon.
 - **FR-023**: Kun administratorer MUST kunne slette en freelancer permanent. Sletning fjerner navn, mail, telefon og sessioner, så personen ikke kan genkendes. Sletteregel (GDPR): sletning sker manuelt, når freelanceren beder om det eller ikke længere skal bruges. Der er ingen automatisk sletning i denne feature.
@@ -147,10 +189,33 @@ En freelancer vælger "Freelancer" på login-siden og skriver sin mail. Systemet
 
 **Dashboard**
 
-- **FR-025**: Efter login MUST interne brugere se dashboardet med deres navn, rolle, en "Log ud"-knap og en navigation, der kun viser sektioner, rollen har adgang til. I denne feature er sektionerne Overblik og Freelancere, og for administratorer også Medarbejdere.
+- **FR-025**: Efter login MUST interne brugere se dashboardet med deres navn, rolle, en "Log ud"-knap og en navigation, der kun viser sektioner, rollen har adgang til. I denne feature er sektionerne Overblik, Artister og Freelancere, og for administratorer også Medarbejdere.
 - **FR-026**: Overblikket MUST i denne feature vise en tom tilstand, der fortæller, at indhold (shows, tourplaner, opgaver) kommer senere. Det må ikke vise opdigtede data.
 - **FR-027**: Efter login MUST freelancere se deres eget overblik ("Mine shows") med deres navn, en "Log ud"-knap og en tom tilstand.
 - **FR-028**: Udseendet MUST følge den visuelle retning i mockuppen (farver, typografi, logo og login med faneblade for Medarbejder og Freelancer). Dashboardets indhold i mockuppen er uden for scope.
+
+**Artister, setups og import**
+
+- **FR-029**: En artist MUST have et unikt navn. Et setup MUST høre til præcis én artist og have et navn, der er unikt under artisten, og et SystemOne-navn, der er unikt i hele systemet.
+- **FR-030**: SystemOne-navnet MUST gemmes præcis som i kilden (kun mellemrum før og efter fjernes), fordi det er nøglen til at matche kommende show-data. Artist- og setupnavn læses ud af det ved at dele ved den sidste " - ". Mangler " - ", eller er en del tom, er navnet ugyldigt.
+- **FR-031**: En freelancer MUST kunne være knyttet til mange setups under mange artister. Hver tilknytning har en relation (fx "Trommeslager"). Der kan højst være én tilknytning per setup og freelancer.
+- **FR-032**: Interne MUST kunne:
+  - oprette et setup ud fra et SystemOne-navn (artisten oprettes, hvis den ikke findes)
+  - tilføje en person til et setup med navn, mail, telefon og relation (eksisterende freelancer genbruges ud fra mail, og en medarbejdermail afvises)
+  - ændre relationen
+  - fjerne en person fra et setup
+
+  At fjerne en tilknytning sletter aldrig freelanceren.
+- **FR-033**: Interne MUST kunne uploade ét udtræk som .xlsx eller .csv på højst 2 MB med kolonnerne Artist, Navn, Email, Telefon og Relation. Rækkefølge og store og små bogstaver i kolonnenavne er ligegyldige. Filtypen MUST kontrolleres ud fra indholdet, ikke kun filnavnet.
+- **FR-034**: Upload MUST først give en forhåndsvisning uden at ændre data. Den viser:
+  - nye artister og nye setups
+  - nye freelancere og freelancere med ændret navn eller telefon
+  - tilføjede tilknytninger, ændrede relationer og fjernede tilknytninger
+  - ugyldige rækker med rækkenummer og grund
+- **FR-035**: Godkendelse MUST kun være mulig uden ugyldige rækker. Den MUST gennemføre hele importen i én transaktion. Har data ændret sig siden forhåndsvisningen, MUST godkendelsen afvises.
+- **FR-036**: Importen MUST matche freelancere på mail, setups på SystemOne-navn og artister på navn. For hvert setup i filen fjernes tilknytninger til personer, der ikke står i filen. Setups og artister, der ikke er i filen, røres ikke. Importen sletter aldrig freelancere, artister eller setups og ændrer ikke, om en freelancer er aktiv.
+- **FR-037**: Hverken import eller manuel tilføjelse MUST sende besked til nogen.
+- **FR-038**: En godkendt import MUST registreres som en sikkerhedshændelse med den, der uploadede. Filens indhold gemmes ikke.
 
 ### Rettigheder
 
@@ -160,6 +225,8 @@ En freelancer vælger "Freelancer" på login-siden og skriver sin mail. Systemet
 | Se og registrere medarbejdere, ændre roller, deaktivere | Ja | Nej | Nej |
 | Se og registrere freelancere, rette, deaktivere | Ja | Ja | Nej |
 | Slette freelancer permanent | Ja | Nej | Nej |
+| Se artister og setups, oprette setups, tilføje og fjerne personer | Ja | Ja | Nej |
+| Importere artistudtræk | Ja | Ja | Nej |
 | Se eget freelanceroverblik | Nej | Nej | Ja (kun egne data) |
 
 ### Key Entities *(include if feature involves data)*
@@ -171,6 +238,9 @@ En freelancer vælger "Freelancer" på login-siden og skriver sin mail. Systemet
 - **Login-kode**: Engangskode til én freelancer. Gemmes ikke i klartekst og har udløbstidspunkt, antal forkerte forsøg og brugt-tidspunkt.
 - **Session**: En aktiv indlogning. Hører til én bruger og har udløbstidspunkt.
 - **Sikkerhedshændelse**: Hvem, hvad, hvornår og hvilken bruger handlingen gjaldt.
+- **Artist**: Et projekt med et unikt navn. Har ét eller flere setups.
+- **Setup**: En besætning under en artist (fx Band, Duo, Solo). Har et navn og et SystemOne-navn ("Artist - Setup"), som er nøglen til kommende show-data.
+- **Tilknytning**: En freelancer i et setup med en relation (fx "Trommeslager"). Mange-til-mange mellem freelancere og setups.
 
 ## Success Criteria *(mandatory)*
 
@@ -184,6 +254,7 @@ En freelancer vælger "Freelancer" på login-siden og skriver sin mail. Systemet
 - **SC-006**: Systemet gemmer 0 passwords for nogen bruger.
 - **SC-007**: Efter 5 forkerte forsøg på en kode lykkes 0 yderligere login-forsøg med den kode.
 - **SC-008**: Hver oplysning findes præcis ét sted i datastrukturen. Det skal kunne vises i en gennemgang af datamodellen mod 3NF.
+- **SC-009**: Et udtræk med 500 rækker giver en forhåndsvisning på under 5 sekunder, og samme fil uploadet igen efter godkendelse giver 0 ændringer.
 
 ## Assumptions
 
@@ -191,7 +262,9 @@ En freelancer vælger "Freelancer" på login-siden og skriver sin mail. Systemet
 - **Login-koden og mail-linket supplerer hinanden.** Constitution kræver, at freelancere kan læse og svare via mail og link uden at oprette en konto. Freelancere opretter ikke selv en konto: en medarbejder registrerer dem. Login med kode giver adgang til et samlet overblik. Svar via link (F9 og F13) kommer i en senere feature og må ikke kræve login.
 - **Rigtig afsendelse og Microsoft-login kommer senere.** Rigtig mailafsendelse via Office 365 og rigtigt Microsoft/Entra ID-login implementeres i en senere feature. Indtil da fanges mails lokalt, og medarbejdere bruger den lokale udviklings-login. Systemet er derfor ikke klar til produktion efter denne feature.
 - **Systemroller og jobfunktioner er adskilt.** Systemrollerne (Administrator og Medarbejder) styrer kun adgang. Jobfunktioner som koordinator, agent og produktionsleder, og rettigheder for hver artist (F12 "se alle artister"), kommer senere sammen med artister og shows.
-- **Alle interne må håndtere freelancere.** Både administratorer og medarbejdere må registrere og rette freelancere, fordi produktionslederne er dem, der tilføjer freelancere ("Kontakt din produktionsleder"). Kun administratorer må slette permanent.
-- **Uden for scope.** SystemOne, CSV-import, artister, shows, tourplaner og udsendelser er uden for scope.
+- **Alle interne må håndtere artister og freelancere.** Både administratorer og medarbejdere må oprette setups, tilføje personer og importere, fordi produktionslederne er dem, der tilføjer freelancere ("Kontakt din produktionsleder"). Kun administratorer må slette en freelancer permanent.
+- **Ingen ejerskab af artister endnu.** "Alle deres artister" modelleres ikke som ejerskab. Alle interne kan se alle artister (jf. F12). Ejerskab kan tilføjes, når det får betydning for tourplaner.
+- **Relation er fri tekst** fra filen (fx "Trommeslager", "Lydtekniker"). Den gemmes på tilknytningen, fordi den beskriver personens rolle i netop det setup.
+- **Uden for scope.** Show-import fra SystemOne, tourplaner og udsendelser er uden for scope. SystemOne-navnet på setups er forberedt til show-importen.
 - **Skala.** Ca. 11 interne brugere og op til ca. 500 freelancere (ClickUp T15).
 - **Sprog.** Brugerfladen er på dansk.
