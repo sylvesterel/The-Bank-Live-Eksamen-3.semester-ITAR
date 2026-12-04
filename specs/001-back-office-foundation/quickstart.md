@@ -36,7 +36,7 @@ make up          # bygger og starter db, backend (kører migrationer), frontend,
    - Som eneste administrator: prøv at ændre din egen rolle til Medarbejder.
    - **Forventet:** 409 med en forklarende besked.
 5. **Freelancer (US3 og US4)**
-   - Som medarbejder: registrér en freelancer med navn, mail og telefon.
+   - Som medarbejder: gå til "Artister", opret setuppet "Testartist - Band", og tilføj en person med navn, mail, telefon og relation.
    - Log ud. Vælg "Freelancer", skriv freelancerens mail og tryk "Send kode".
    - Find koden i Mailpit på http://localhost:8025.
    - Skriv koden.
@@ -51,6 +51,17 @@ make up          # bygger og starter db, backend (kører migrationer), frontend,
 8. **Udviklings-login er blokeret i produktion (FR-008)**
    - Kør `docker compose run --rm --no-deps -e NODE_ENV=production -e AUTH_DEV_LOGIN=true backend node src/server.js`.
    - **Forventet:** Processen stopper med en fejl ved opstart.
+9. **Artister, setups og mange-til-mange (US3)**
+   - Opret også "Testartist - Duo", og tilføj **samme mail** som i scenarie 5 med en anden relation.
+   - **Forventet:** "Freelancere" viser én person med begge setups. Artistsiden viser begge setups med personen.
+   - Fjern personen fra "Duo". **Forventet:** Personen findes stadig og er kun i "Band".
+   - Opret setuppet "Testartist" (uden " - "). **Forventet:** En forklarende fejl.
+10. **Import af artistudtræk (US5)**
+   - "Artister" → "Importér udtræk" → vælg `backend/test/fixtures/artists.xlsx`.
+   - **Forventet:** En forhåndsvisning med nye artister, setups, freelancere og tilknytninger. Databasen er uændret, indtil du godkender.
+   - Godkend. **Forventet:** Artister, setups og personer findes, og ingen har fået mail (Mailpit er tom).
+   - Upload samme fil igen. **Forventet:** 0 ændringer, og "Godkend" er deaktiveret.
+   - Upload `backend/test/fixtures/artists-invalid.csv`. **Forventet:** Fejlrækker med rækkenummer og grund, og godkendelse er ikke mulig.
 
 ## Automatiske tests og lint
 
@@ -71,6 +82,7 @@ Tag tid med et stopur, og notér resultatet her, når scenarierne er kørt.
 | SC-002 | Fra login-siden til dashboardet (scenarie 1) | < 30 s | |
 | SC-003 | Freelancer fra login-siden til "Mine shows", inklusive at hente koden i Mailpit (scenarie 5) | < 2 min | |
 | SC-004 | Registrér en medarbejder og en freelancer (scenarie 3 og 5) | < 1 min hver | |
+| SC-009 | Forhåndsvisning af et udtræk med 500 rækker. Samme fil igen efter godkendelse giver 0 ændringer | < 5 s | |
 
 ## 3NF-gennemgang (SC-008)
 
