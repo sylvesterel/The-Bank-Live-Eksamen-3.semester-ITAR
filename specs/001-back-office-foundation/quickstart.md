@@ -1,7 +1,7 @@
 # Quickstart: Fundament for The Back Office
 
 Bruges til at kontrollere, at featuren virker fra ende til anden. Endpoints er beskrevet i
-[contracts/openapi.yaml](contracts/openapi.yaml), og tabellerne i [data-model.md](data-model.md).
+[backend/openapi.yaml](../../backend/openapi.yaml), og tabellerne i [data-model.md](data-model.md).
 
 ## Forudsætninger
 
