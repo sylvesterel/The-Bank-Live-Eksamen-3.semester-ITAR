@@ -27,3 +27,15 @@ export async function findMe(client, userId) {
 export async function setActive(client, userId, isActive) {
   await client.query('UPDATE app_user SET is_active = $2 WHERE id = $1', [userId, isActive]);
 }
+
+// Every kind, so callers can tell a freelancer to reuse from an employee mail to reject
+export async function findByEmails(client, emails) {
+  const { rows } = await client.query(
+    `SELECT u.id, u.kind, u.email, u.name, f.phone, u.is_active AS "isActive"
+     FROM app_user u
+     LEFT JOIN freelancer f ON f.user_id = u.id
+     WHERE u.email = ANY($1)`,
+    [emails],
+  );
+  return rows;
+}

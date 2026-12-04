@@ -1,5 +1,13 @@
 const SELECT_FREELANCER = `
-  SELECT u.id, u.name, u.email, f.phone, u.is_active AS "isActive", u.created_at AS "createdAt"
+  SELECT u.id, u.name, u.email, f.phone, u.is_active AS "isActive", u.created_at AS "createdAt",
+         COALESCE((
+           SELECT json_agg(x ORDER BY x."systemoneName") FROM (
+             SELECT s.id AS "setupId", s.artist_id AS "artistId",
+                    s.systemone_name AS "systemoneName", m.relation
+             FROM setup_member m JOIN setup s ON s.id = m.setup_id
+             WHERE m.freelancer_user_id = u.id
+           ) x
+         ), '[]') AS setups
   FROM freelancer f
   JOIN app_user u ON u.id = f.user_id`;
 

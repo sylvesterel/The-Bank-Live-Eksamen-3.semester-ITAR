@@ -1,0 +1,55 @@
+import { SELECT_MEMBER } from './setups.js';
+
+// DO UPDATE instead of DO NOTHING, so RETURNING also yields the id of an existing artist
+export async function findOrCreateByName(client, name) {
+  const { rows } = await client.query(
+    `INSERT INTO artist (name) VALUES ($1)
+     ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+     RETURNING id`,
+    [name],
+  );
+  return rows[0].id;
+}
+
+export async function findByNames(client, names) {
+  const { rows } = await client.query('SELECT id, name FROM artist WHERE name = ANY($1)', [names]);
+  return rows;
+}
+
+export async function list(client) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.name, COALESCE((
+       SELECT json_agg(x ORDER BY x.name, x.id) FROM (
+         SELECT s.id, s.name, s.systemone_name AS "systemoneName",
+                (SELECT count(*) FROM setup_member m WHERE m.setup_id = s.id)::int AS "memberCount"
+         FROM setup s WHERE s.artist_id = a.id
+       ) x
+     ), '[]') AS setups
+     FROM artist a
+     ORDER BY a.name, a.id`,
+  );
+  return rows;
+}
+
+export async function findDetail(client, id) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.name, COALESCE((
+       SELECT json_agg(x ORDER BY x.name, x.id) FROM (
+         SELECT s.id, s.name, s.systemone_name AS "systemoneName", COALESCE((
+           SELECT json_agg(mm ORDER BY mm.name, mm."freelancerId")
+           FROM (${SELECT_MEMBER} WHERE m.setup_id = s.id) mm
+         ), '[]') AS members
+         FROM setup s WHERE s.artist_id = a.id
+       ) x
+     ), '[]') AS setups
+     FROM artist a
+     WHERE a.id = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+// Transaction-scoped, so two imports run one after the other and each plans on the other's result
+export async function lockImports(client) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('artist_import'))");
+}
