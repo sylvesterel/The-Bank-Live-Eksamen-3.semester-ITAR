@@ -7,6 +7,7 @@ import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import Logo from '../components/Logo.jsx';
 import Tabs from '../components/Tabs.jsx';
+import FreelancerLogin from './FreelancerLogin.jsx';
 
 const tabs = [
   { id: 'employee', label: 'Medarbejder' },
@@ -87,7 +88,7 @@ export default function LoginPage() {
         {tab === 'employee' ? (
           <EmployeeLogin onLoggedIn={onLoggedIn} />
         ) : (
-          <p className="text-muted">Kommer snart</p>
+          <FreelancerLogin onLoggedIn={onLoggedIn} />
         )}
       </main>
     </div>
