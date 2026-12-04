@@ -6,7 +6,7 @@
   --color-muted: #6b6a66;
   --color-soft: #ece9df;
   --color-canvas: #f2efe5;
-  --color-mint: #b9fbc0;
+  --color-mint: #c7fdc1; /* Samme mint som logo.png */
   /* Kun til ting der kræver handling. Aldrig pynt. */
   --color-alert: #ff4f2b;
   /* Microsofts logofarver. Kun til Microsoft-knappen. */

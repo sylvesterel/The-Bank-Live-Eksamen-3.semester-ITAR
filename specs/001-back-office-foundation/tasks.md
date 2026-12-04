@@ -227,7 +227,7 @@ description: "Tasks for 001-back-office-foundation"
 ### Frontend
 
 - [X] T022 [P] Opret `frontend/src/index.css`:
-  - `@import "tailwindcss";` og et `@theme` med farverne fra mockuppen: `--color-paper: #fffdf7`, `--color-ink: #000`, `--color-muted: #6b6a66`, `--color-soft: #ece9df`, `--color-canvas: #f2efe5`, `--color-mint: #b9fbc0` og `--color-alert: #ff4f2b`.
+  - `@import "tailwindcss";` og et `@theme` med farverne fra mockuppen: `--color-paper: #fffdf7`, `--color-ink: #000`, `--color-muted: #6b6a66`, `--color-soft: #ece9df`, `--color-canvas: #f2efe5`, `--color-mint: #c7fdc1` (logoets mint) og `--color-alert: #ff4f2b`.
   - Kommentar på alert: "kun til ting der kræver handling".
   - `--font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif` og `--font-mono: "DM Mono", ui-monospace, monospace`.
   - `@layer base`: body bruger `font-mono`, 13px, `uppercase`, `tabular-nums` og `bg-paper text-ink`, ligesom mockuppen. Inputfelter er ikke uppercase.
