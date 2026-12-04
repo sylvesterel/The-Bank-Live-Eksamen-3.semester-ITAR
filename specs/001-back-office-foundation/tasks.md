@@ -260,7 +260,7 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Tests for User Story 1
 
-- [ ] T026 [P] [US1] Skriv `backend/test/devLogin.test.js`. Den skal dække:
+- [X] T026 [P] [US1] Skriv `backend/test/devLogin.test.js`. Den skal dække:
   - Dev-login med ukendt mail giver 401 med en neutral besked, og ingen bruger oprettes.
   - En deaktiveret medarbejder får 401.
   - En freelancers mail giver 401.
@@ -275,7 +275,7 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Implementation for User Story 1
 
-- [ ] T027 [US1] Opret `backend/src/auth/employee/devLogin.service.js` med `devLogin(email)`. Den kører i én transaktion:
+- [X] T027 [US1] Opret `backend/src/auth/employee/devLogin.service.js` med `devLogin(email)`. Den kører i én transaktion:
   - Normaliserer mailen med `trim().toLowerCase()`.
   - Kalder `users.findActiveByEmail(email, 'employee')`.
   - Findes medarbejderen: logger `login_succeeded` (subject = id) og returnerer `userId`.
@@ -302,7 +302,7 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Tests for User Story 2
 
-- [ ] T030 [P] [US2] Skriv `backend/test/employees.test.js`, med sessioner fra `sessionFor`. Den skal dække:
+- [X] T030 [P] [US2] Skriv `backend/test/employees.test.js`, med sessioner fra `sessionFor`. Den skal dække:
   - Administratoren opretter en medarbejder og får 201 med `roleName`.
   - Samme mail med andre store og små bogstaver giver 409.
   - En mail, der tilhører en freelancer, giver 409.
@@ -315,19 +315,19 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Implementation for User Story 2
 
-- [ ] T031 [US2] Udvid `backend/src/repositories/employees.js`:
+- [X] T031 [US2] Udvid `backend/src/repositories/employees.js`:
   - `list(client)`: join `app_user` og `role`, sorteret efter navn. Returnerer `id`, `name`, `email`, `role`, `roleName`, `isActive` og `createdAt`.
   - `findById(client, id)`: samme felter.
   - `update(client, id, { name, roleKey })`
   - `lockActiveAdmins(client)`: `SELECT e.user_id FROM employee e JOIN app_user u ON u.id = e.user_id JOIN role r ON r.id = e.role_id WHERE r.key = 'admin' AND u.is_active FOR UPDATE OF u`.
-- [ ] T032 [US2] Opret `backend/src/users/employees.service.js`. Alt sker i `withTransaction`:
+- [X] T032 [US2] Opret `backend/src/users/employees.service.js`. Alt sker i `withTransaction`:
   - Mailen normaliseres (`trim().toLowerCase()`).
   - Postgres-fejl `23505` bliver til `HttpError(409, 'conflict', 'Mailen er allerede i brug')`.
   - Ved degradering eller deaktivering af en aktiv administrator: `lockActiveAdmins`. Bliver resultatet 0, afvises det med 409 "Der skal være mindst én aktiv administrator".
   - Ved deaktivering: `users.setActive(false)` og `sessions.deleteByUser`.
   - Sikkerhedshændelser: `user_created`, `user_updated`, `role_changed`, `user_deactivated` og `user_reactivated`, med `actorUserId` fra `req.user.id`.
   - Et ukendt id giver 404 "Medarbejderen findes ikke".
-- [ ] T033 [US2] Opret `backend/src/users/employees.route.js` med `GET`, `POST /api/employees` og `PATCH /api/employees/:id`, alle med `requireAdmin` (`requireAuth` er allerede mountet i app.js). `id` parses med `Number(req.params.id)`. Mount den i `backend/src/app.js`.
+- [X] T033 [US2] Opret `backend/src/users/employees.route.js` med `GET`, `POST /api/employees` og `PATCH /api/employees/:id`, alle med `requireAdmin` (`requireAuth` er allerede mountet i app.js). `id` parses med `Number(req.params.id)`. Mount den i `backend/src/app.js`.
 - [X] T034 [P] [US2] Opret `frontend/src/pages/EmployeesPage.jsx` inde i `Layout`:
   - Tabel med Navn, Mail, Rolle (`roleName`) og Status.
   - Formularen "Ny medarbejder" med navn, mail og rolle-select. Rolle-select bruger værdierne `admin` og `employee`, og etiketterne tages fra listen af eksisterende `roleName`. Rollerne hentes ikke separat.
@@ -349,7 +349,7 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Tests for User Story 3
 
-- [ ] T035 [P] [US3] Skriv `backend/test/freelancers.test.js`, med sessioner fra `sessionFor`. Den skal dække:
+- [X] T035 [P] [US3] Skriv `backend/test/freelancers.test.js`, med sessioner fra `sessionFor`. Den skal dække:
   - En medarbejder opretter en freelancer og får 201.
   - En mail, der tilhører en medarbejder, giver 409.
   - En ugyldig telefon giver 400.
@@ -361,19 +361,19 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Implementation for User Story 3
 
-- [ ] T036 [US3] Opret `backend/src/repositories/freelancers.js` med:
+- [X] T036 [US3] Opret `backend/src/repositories/freelancers.js` med:
   - `list`
   - `insert`: `app_user` med kind `'freelancer'` og `freelancer` med phone.
   - `update(client, id, { name, email, phone })`
   - `findById`, som returnerer `id`, `name`, `email`, `phone`, `isActive` og `createdAt`.
   - `remove(client, id)`: `DELETE FROM app_user WHERE id = $1 AND kind = 'freelancer'`.
-- [ ] T037 [US3] Opret `backend/src/users/freelancers.service.js`:
+- [X] T037 [US3] Opret `backend/src/users/freelancers.service.js`:
   - Mailen normaliseres, og `23505` bliver til 409.
   - Deaktivering sletter sessioner.
   - Sletning sker i én transaktion: først `freelancer_deleted` med subject, derefter DELETE. Subject bliver NULL via `SET NULL`.
   - Hændelserne `user_created`, `user_updated`, `user_deactivated` og `user_reactivated` logges.
   - Et ukendt id giver 404 "Freelanceren findes ikke".
-- [ ] T038 [US3] Opret `backend/src/users/freelancers.route.js` og mount den i `app.js`:
+- [X] T038 [US3] Opret `backend/src/users/freelancers.route.js` og mount den i `app.js`:
   - `GET`, `POST /api/freelancers` og `PATCH /api/freelancers/:id` med `requireInternal`.
   - `DELETE /api/freelancers/:id` med `requireAdmin`.
 - [X] T039 [P] [US3] Opret `frontend/src/pages/FreelancersPage.jsx` inde i `Layout`:
@@ -395,7 +395,7 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Tests for User Story 4
 
-- [ ] T040 [P] [US4] Skriv `backend/test/freelancerLogin.test.js`. Kodeanmodning er asynkron, så brug en hjælper, der venter på mail (poll Mailpit i op til 3 sekunder) eller på en `login_code`-række. Den skal dække:
+- [X] T040 [P] [US4] Skriv `backend/test/freelancerLogin.test.js`. Kodeanmodning er asynkron, så brug en hjælper, der venter på mail (poll Mailpit i op til 3 sekunder) eller på en `login_code`-række. Den skal dække:
   - En kodeanmodning giver 202, og Mailpit modtager en mail med 6 cifre og teksten om 10 minutter.
   - Verificering giver 204 og cookie, og `/api/me` returnerer `kind: 'freelancer'`.
   - Samme kode igen giver 401.
@@ -412,17 +412,17 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Implementation for User Story 4
 
-- [ ] T041 [P] [US4] Opret `backend/src/repositories/loginCodes.js` med:
+- [X] T041 [P] [US4] Opret `backend/src/repositories/loginCodes.js` med:
   - `insert(client, freelancerId, codeHash)`
   - `latestForUpdate(client, freelancerId)`: `ORDER BY created_at DESC LIMIT 1 FOR UPDATE`
   - `countSince(client, freelancerId, minutes)`
   - `incrementFailed(client, id)`
   - `markUsed(client, id)`
   - `deleteOlderThan(client, freelancerId, hours)`
-- [ ] T042 [P] [US4] Opret `backend/src/mail/sendMail.js`. Det er det eneste afsendermodul: én nodemailer-transport fra `config.smtpHost`/`smtpPort` (uden auth lokalt) og `sendMail({ to, subject, text })`.
+- [X] T042 [P] [US4] Opret `backend/src/mail/sendMail.js`. Det er det eneste afsendermodul: én nodemailer-transport fra `config.smtpHost`/`smtpPort` (uden auth lokalt) og `sendMail({ to, subject, text })`.
 
   Opret også `backend/src/mail/loginCodeMail.js` med `loginCodeMail(code)`, som returnerer `{ subject: 'Din login-kode', text }`. Teksten bruger `CODE_TTL_MIN`: "Din kode til The Back Office er 123456. Den virker i 10 minutter." Koden må aldrig logges.
-- [ ] T043 [US4] Opret `backend/src/auth/freelancer/code.service.js`.
+- [X] T043 [US4] Opret `backend/src/auth/freelancer/code.service.js`.
 
   `requestCode(email)` normaliserer mailen og kører i én transaktion:
   - Kun aktive freelancere (`findActiveByEmail(…, 'freelancer')`) går videre. Ellers logges `login_code_requested` uden subject.
@@ -442,7 +442,7 @@ description: "Tasks for 001-back-office-foundation"
   - Rigtig kode: `markUsed`, `login_succeeded` og returnerer `userId`.
 
   Servicen sætter **aldrig** cookies.
-- [ ] T044 [US4] Opret `backend/src/auth/freelancer/code.route.js` og mount den i `app.js`:
+- [X] T044 [US4] Opret `backend/src/auth/freelancer/code.route.js` og mount den i `app.js`:
   - `POST /api/auth/freelancer/code` svarer `res.status(202).end()` **først** og kalder derefter `requestCode(email).catch(err => console.error('login code request failed', err.message))`, uden at logge koden eller mailen.
   - `POST /api/auth/freelancer/verify` kalder `verifyCode`, derefter `startSession(res, userId)`, og svarer 204.
 - [X] T045 [US4] Udvid `frontend/src/pages/LoginPage.jsx` med freelancer-fanen:
@@ -459,7 +459,7 @@ description: "Tasks for 001-back-office-foundation"
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T047 Skriv `backend/test/permissions.test.js` (SC-005). Lav én tabel over alle beskyttede operationer i `backend/openapi.yaml` × {anonym, freelancer, medarbejder, administrator}, med forventet status (401, 403 eller tilladt) efter tabellen "Rettigheder" i spec.md. Gennemløb den i en løkke. Brug gyldige bodies og unikke mails per kørsel, så kun auth og rettigheder bestemmer resultatet.
+- [X] T047 Skriv `backend/test/permissions.test.js` (SC-005). Lav én tabel over alle beskyttede operationer i `backend/openapi.yaml` × {anonym, freelancer, medarbejder, administrator}, med forventet status (401, 403 eller tilladt) efter tabellen "Rettigheder" i spec.md. Gennemløb den i en løkke. Brug gyldige bodies og unikke mails per kørsel, så kun auth og rettigheder bestemmer resultatet.
 - [X] T048 [P] Opret `.github/workflows/ci.yml`. Det er ét workflow:
   - Kører på `push: { branches: [main] }` og `pull_request`.
   - `paths-ignore: ['docs/**', 'specs/**', '**/*.md']`.
