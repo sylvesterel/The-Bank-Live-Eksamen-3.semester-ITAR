@@ -46,6 +46,9 @@ Begrundelse: Patches og duplikeret logik er den primære kilde til fejl, der kom
   `.env` MUST aldrig committes; en `.env.example` uden værdier er sandheden for hvilke
   variabler der findes.
 - Medarbejdere MUST logge ind med Office 365. Systemet MUST ikke gemme medarbejderpasswords.
+  Undtagelse: Indtil Office 365-login er implementeret, må en lokal udviklings-login bruges i
+  udviklingsmiljøet. Backend MUST nægte at starte i produktion, hvis den er slået til, og den
+  MUST ligge isoleret, så Office 365 kan erstatte den uden ændringer i resten af systemet.
 - Links til freelancere MUST være uforudsigelige, tidsbegrænsede og kun give adgang til den
   pågældende freelancers egne datoer.
 - Adgang MUST være rollebaseret og tjekkes på backend for hver beskyttet ressource, også
@@ -152,4 +155,4 @@ MAJOR ved fjernede eller omdefinerede principper, MINOR ved nye principper eller
 PATCH ved præciseringer. Kompleksitet, der bryder et princip, MUST begrundes eksplicit i
 den pågældende plan.
 
-**Version**: 2.2.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
+**Version**: 2.2.1 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
