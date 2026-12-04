@@ -56,7 +56,7 @@ paths:
               properties:
                 email: { $ref: '#/components/schemas/Email' }
       responses:
-        '202': { description: Hvis mailen er registreret, er der sendt en kode }
+        '202': { description: 'Hvis mailen er registreret, er der sendt en kode' }
         '400': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
 
@@ -85,7 +85,7 @@ paths:
     post:
       summary: Afslut sessionen
       responses:
-        '204': { description: Logget ud, cookie ryddet }
+        '204': { description: 'Logget ud, cookie ryddet' }
         '401': { $ref: '#/components/responses/Error' }
 
   /me:
@@ -268,7 +268,7 @@ components:
             code:
               type: string
               enum: [bad_request, unauthorized, forbidden, not_found, conflict, too_many_requests, internal]
-            message: { type: string, description: Dansk, brugervenlig. Ingen interne detaljer. }
+            message: { type: string, description: 'Dansk, brugervenlig. Ingen interne detaljer.' }
 
     Me:
       type: object
