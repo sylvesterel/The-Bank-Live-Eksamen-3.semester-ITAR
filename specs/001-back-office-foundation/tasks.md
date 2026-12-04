@@ -40,22 +40,22 @@ description: "Tasks for 001-back-office-foundation"
 
 **Purpose**: Repo-skelet, så `make up` kan starte alle containere.
 
-- [ ] T001 Flyt kontrakten med `git mv specs/001-back-office-foundation/contracts/openapi.yaml backend/openapi.yaml`, så der kun findes ét eksemplar. Opret `specs/001-back-office-foundation/contracts/README.md` med linjen "Kontrakten ligger i `backend/openapi.yaml`." Ret linket i `quickstart.md` til `../../backend/openapi.yaml`. Omdøb den tomme `readme.md` med `git mv readme.md README.md` (indholdet skrives i T050).
-- [ ] T002 [P] Opret `.gitignore` (`node_modules/`, `dist/`, `.env`, `coverage/`) og `.env.example`. `.env.example` indeholder kun nøgler, ingen værdier, og en kort kommentar om formålet med hver: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `LOGIN_CODE_SECRET` (mindst 32 tegn), `INITIAL_ADMIN_EMAIL` og `INITIAL_ADMIN_NAME`. Alle andre variabler er faste udviklingsværdier i `docker-compose.yml` (T006).
-- [ ] T003 [P] Opret `backend/package.json`:
+- [X] T001 Flyt kontrakten med `git mv specs/001-back-office-foundation/contracts/openapi.yaml backend/openapi.yaml`, så der kun findes ét eksemplar. Opret `specs/001-back-office-foundation/contracts/README.md` med linjen "Kontrakten ligger i `backend/openapi.yaml`." Ret linket i `quickstart.md` til `../../backend/openapi.yaml`. Omdøb den tomme `readme.md` med `git mv readme.md README.md` (indholdet skrives i T050).
+- [X] T002 [P] Opret `.gitignore` (`node_modules/`, `dist/`, `.env`, `coverage/`) og `.env.example`. `.env.example` indeholder kun nøgler, ingen værdier, og en kort kommentar om formålet med hver: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `LOGIN_CODE_SECRET` (mindst 32 tegn), `INITIAL_ADMIN_EMAIL` og `INITIAL_ADMIN_NAME`. Alle andre variabler er faste udviklingsværdier i `docker-compose.yml` (T006).
+- [X] T003 [P] Opret `backend/package.json`:
   - `"type": "module"`, `"engines": {"node": ">=26"}`.
   - Dependencies: `express@^5`, `pg@^8`, `express-openapi-validator@^5.6`, `helmet@^8`, `cors@^2`, `express-rate-limit@^8`, `nodemailer@^10`.
   - Scripts: `start` = `node src/server.js`, `dev` = `node --watch src/server.js`, `migrate` = `node src/db/migrate.js`, `test` = `node --import ./test/env.js --test --test-concurrency=1 'test/**/*.test.js'`.
 
   Generér `backend/package-lock.json` i en container. Opret `backend/Dockerfile` (`node:26-alpine`, `WORKDIR /app`, `COPY package*.json`, `npm ci`, `COPY . .`, `CMD ["npm","start"]`) og `backend/.dockerignore` (`node_modules`).
-- [ ] T004 [P] Opret frontend-skelettet:
+- [X] T004 [P] Opret frontend-skelettet:
   - `frontend/package.json`, `"type": "module"`. Dependencies: `react@^19`, `react-dom@^19`, `react-router@^8`, `@fontsource/dm-mono`, `@fontsource/inter-tight`. devDependencies: `vite@^8`, `@vitejs/plugin-react@^6`, `tailwindcss@^4`, `@tailwindcss/vite@^4`. Scripts: `dev` = `vite --host 0.0.0.0`, `build` = `vite build`.
   - `frontend/package-lock.json`, genereret i en container.
   - `frontend/vite.config.js` med plugins `react()` og `tailwindcss()`, port 5173 og `server.proxy['/api'] = { target: 'http://backend:3000', xfwd: true }`.
   - `frontend/index.html` med `lang="da"`, titlen "The Back Office" og `<div id="root">` samt `src/main.jsx`.
   - `frontend/Dockerfile` (`node:26-alpine`, `npm ci`, `CMD ["npm","run","dev"]`) og `frontend/.dockerignore`.
-- [ ] T005 [P] Opret `db/init/01-test-db.sql` med `CREATE DATABASE backoffice_test;`. Den køres automatisk af postgres-imaget første gang, volumen oprettes.
-- [ ] T006 Opret `docker-compose.yml` med fem services. Afhænger af T001–T005.
+- [X] T005 [P] Opret `db/init/01-test-db.sql` med `CREATE DATABASE backoffice_test;`. Den køres automatisk af postgres-imaget første gang, volumen oprettes.
+- [X] T006 Opret `docker-compose.yml` med fem services. Afhænger af T001–T005.
   - **db**: `postgres:18-alpine`.
     - `environment`: `POSTGRES_USER`, `POSTGRES_PASSWORD` og `POSTGRES_DB` fra `${…}`.
     - Healthcheck: `pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}`, interval 2s, retries 15.
@@ -70,7 +70,7 @@ description: "Tasks for 001-back-office-foundation"
   - **frontend**: build `./frontend`, port `5173:5173`. Mounts `./frontend/src`, `./frontend/public`, `./frontend/index.html` og `./frontend/vite.config.js`. `depends_on: backend`.
   - **mailpit**: `axllent/mailpit`, porte `1025:1025` og `8025:8025`.
   - **swagger**: `swaggerapi/swagger-ui`, `SWAGGER_JSON: /spec/openapi.yaml`, `./backend/openapi.yaml:/spec/openapi.yaml:ro` og port `8080:8080`.
-- [ ] T007 Opret `Makefile` som eneste indgang. Alle mål er `.PHONY`. Afhænger af T006.
+- [X] T007 Opret `Makefile` som eneste indgang. Alle mål er `.PHONY`. Afhænger af T006.
   - `up`: `docker compose up -d --build --wait`
   - `down`: `docker compose down`
   - `reset`: `docker compose down -v`
@@ -78,7 +78,7 @@ description: "Tasks for 001-back-office-foundation"
   - `migrate`: `docker compose exec backend npm run migrate`
   - `test`: `docker compose exec backend npm test`
   - `lint`: `docker run --rm -v "$(CURDIR)":/app -w /app node:26-alpine sh -c "npm ci && npx eslint ."`
-- [ ] T008 [P] Opret root-`package.json` (private, `"type": "module"`, kun devDependencies `eslint@^10`, `@eslint/js`, `globals`, `eslint-plugin-react-hooks@^7`) og root-`package-lock.json` genereret i en container. Opret `eslint.config.js` med flad config:
+- [X] T008 [P] Opret root-`package.json` (private, `"type": "module"`, kun devDependencies `eslint@^10`, `@eslint/js`, `globals`, `eslint-plugin-react-hooks@^7`) og root-`package-lock.json` genereret i en container. Opret `eslint.config.js` med flad config:
   - `js.configs.recommended`
   - node-globals for `backend/**`
   - browser-globals og `languageOptions.parserOptions.ecmaFeatures.jsx` for `frontend/**`
