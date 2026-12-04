@@ -6,6 +6,7 @@ import Logo from './Logo.jsx';
 
 const menu = [
   { to: '/', label: 'Overblik' },
+  { to: '/artister', label: 'Artister' },
   { to: '/freelancere', label: 'Freelancere' },
   { to: '/medarbejdere', label: 'Medarbejdere', role: 'admin' },
 ];
@@ -26,7 +27,8 @@ export default function Layout() {
             <NavLink
               key={item.to}
               to={item.to}
-              end
+              // Kun forsiden kræver eksakt match; ellers er Artister ikke markeret på /artister/:id.
+              end={item.to === '/'}
               className={({ isActive }) =>
                 `-mx-2 flex items-center gap-3 border-b border-paper/15 px-2 py-3 ${isActive ? 'bg-mint font-medium text-ink' : 'hover:bg-paper/10'}`
               }

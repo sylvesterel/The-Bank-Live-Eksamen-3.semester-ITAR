@@ -12,6 +12,9 @@ import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import RequireUser from './auth/RequireUser.jsx';
 import Layout from './components/Layout.jsx';
+import ArtistImportPage from './pages/ArtistImportPage.jsx';
+import ArtistPage from './pages/ArtistPage.jsx';
+import ArtistsPage from './pages/ArtistsPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
 import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -28,6 +31,9 @@ const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { index: true, element: <OverviewPage /> },
+          { path: 'artister', element: <ArtistsPage /> },
+          { path: 'artister/import', element: <ArtistImportPage /> },
+          { path: 'artister/:id', element: <ArtistPage /> },
           { path: 'freelancere', element: <FreelancersPage /> },
           {
             element: <RequireUser kind="employee" role="admin" />,
