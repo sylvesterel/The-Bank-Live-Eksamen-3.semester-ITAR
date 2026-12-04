@@ -97,7 +97,7 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Backend
 
-- [ ] T009 Skriv `backend/migrations/001_init.sql` præcis efter data-model.md, med tabellerne nedenfor. Ingen afledte kolonner (ingen `expires_at`, ingen `is_valid`).
+- [X] T009 Skriv `backend/migrations/001_init.sql` præcis efter data-model.md, med tabellerne nedenfor. Ingen afledte kolonner (ingen `expires_at`, ingen `is_valid`).
   - `role (id smallint PK, key text UNIQUE NOT NULL, name text NOT NULL)`, seedet med `(1,'admin','Administrator')` og `(2,'employee','Medarbejder')`.
   - `app_user`:
     - `id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
@@ -128,12 +128,12 @@ description: "Tasks for 001-back-office-foundation"
     - `type_id smallint NOT NULL REFERENCES security_event_type(id)`
     - `occurred_at timestamptz NOT NULL DEFAULT now()`
     - `actor_user_id` og `subject_user_id bigint NULL REFERENCES app_user(id) ON DELETE SET NULL`
-- [ ] T010 [P] Opret `backend/src/db/pool.js` (poolen oprettes ved første brug med `getConfig().databaseUrl`). Øverst i filen: `pg.types.setTypeParser(20, Number)`, med en hvorfor-kommentar om at id'er er langt under 2^53. Filen eksporterer:
+- [X] T010 [P] Opret `backend/src/db/pool.js` (poolen oprettes ved første brug med `getConfig().databaseUrl`). Øverst i filen: `pg.types.setTypeParser(20, Number)`, med en hvorfor-kommentar om at id'er er langt under 2^53. Filen eksporterer:
   - `getPool()`
   - `query(text, params)`
   - `withTransaction(fn)`: `fn(client)` i BEGIN/COMMIT, ROLLBACK ved fejl og `client.release()` i `finally`.
-- [ ] T011 Opret `backend/src/db/migrate.js`. Den opretter `schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`, kører hver ny `*.sql` i `backend/migrations/` i sorteret rækkefølge, hver i sin egen transaktion, og eksporterer `migrate()`. Køres filen direkte (`import.meta.url` sammenlignet med `process.argv[1]`), migrerer den og afslutter. Afhænger af T010.
-- [ ] T012 [P] Opret `backend/src/config/env.js` med `loadConfig(env = process.env)`, som returnerer et frosset objekt. Det er det **eneste** sted, `process.env` læses.
+- [X] T011 Opret `backend/src/db/migrate.js`. Den opretter `schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`, kører hver ny `*.sql` i `backend/migrations/` i sorteret rækkefølge, hver i sin egen transaktion, og eksporterer `migrate()`. Køres filen direkte (`import.meta.url` sammenlignet med `process.argv[1]`), migrerer den og afslutter. Afhænger af T010.
+- [X] T012 [P] Opret `backend/src/config/env.js` med `loadConfig(env = process.env)`, som returnerer et frosset objekt. Det er det **eneste** sted, `process.env` læses.
   - Kræver `DATABASE_URL`, `LOGIN_CODE_SECRET` (mindst 32 tegn), `FRONTEND_ORIGIN`, `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `INITIAL_ADMIN_EMAIL` og `INITIAL_ADMIN_NAME`. Mangler en af dem, kastes en fejl, der navngiver den manglende nøgle men ikke værdien.
   - Felter:
     - `nodeEnv`
@@ -146,7 +146,7 @@ description: "Tasks for 001-back-office-foundation"
   - Eksportér også `getConfig()`, som kalder `loadConfig()` første gang og cacher resultatet. Moduler kalder `getConfig()` ved brug og ikke ved import, så tests kan sætte env først.
 
   Opret også `backend/src/config/auth.js` med konstanterne `CODE_TTL_MIN = 10`, `CODE_MAX_ATTEMPTS = 5`, `CODE_REQUESTS_PER_WINDOW = 3`, `CODE_REQUEST_WINDOW_MIN = 15`, `CODE_RETENTION_HOURS = 24`, `SESSION_IDLE_HOURS = 8`, `SESSION_TOUCH_SECONDS = 60`, `SESSION_COOKIE = 'bo_session'`, `AUTH_IP_WINDOW_MIN = 15` og `AUTH_IP_LIMIT = 20`.
-- [ ] T013 [P] Opret `backend/src/http/errors.js`:
+- [X] T013 [P] Opret `backend/src/http/errors.js`:
   - `class HttpError(status, code, message)`.
   - `notFoundApi` er en JSON-404 for ukendte `/api`-stier.
   - `errorHandler` mapper `err.status`:
@@ -158,8 +158,8 @@ description: "Tasks for 001-back-office-foundation"
     - 429 → `too_many_requests`
   - Validator- og body-parser-fejl får en generisk dansk besked ("Ugyldigt input"). En `HttpError` beholder sin besked.
   - Alt andet bliver 500 `internal` med beskeden "Der skete en fejl" og logges server-side med `console.error(err)`, uden request body.
-- [ ] T014 [P] Opret `backend/src/repositories/securityEvents.js` med `record(client, typeKey, { actorUserId = null, subjectUserId = null } = {})`. Den kører `INSERT INTO security_event (type_id, actor_user_id, subject_user_id) SELECT id, $2, $3 FROM security_event_type WHERE key = $1` og kaster en fejl, hvis `rowCount !== 1` (en ukendt nøgle må ikke tabe hændelser i stilhed).
-- [ ] T015 [P] Opret tre repository-filer.
+- [X] T014 [P] Opret `backend/src/repositories/securityEvents.js` med `record(client, typeKey, { actorUserId = null, subjectUserId = null } = {})`. Den kører `INSERT INTO security_event (type_id, actor_user_id, subject_user_id) SELECT id, $2, $3 FROM security_event_type WHERE key = $1` og kaster en fejl, hvis `rowCount !== 1` (en ukendt nøgle må ikke tabe hændelser i stilhed).
+- [X] T015 [P] Opret tre repository-filer.
 
   `backend/src/repositories/users.js`:
   - `findActiveByEmail(client, email, kind)`
@@ -178,16 +178,16 @@ description: "Tasks for 001-back-office-foundation"
   - `findByEmail(client, email)`: returnerer `userId`, `kind` og `isActive`, uanset kind.
   - `hasActiveAdmin(client)`
   - `makeActiveAdmin(client, userId)`: sætter `is_active = true` og rollen admin.
-- [ ] T016 Opret `backend/src/http/session.js`. Afhænger af T010, T012 og T015.
+- [X] T016 Opret `backend/src/http/session.js`. Afhænger af T010, T012 og T015.
   - `startSession(res, userId)`: token = `crypto.randomBytes(32)`. Gem `sha256(token)` via `sessions.insert`. Sæt cookien `SESSION_COOKIE` med base64url-token, `httpOnly`, `sameSite: 'strict'`, `secure: nodeEnv === 'production'` og `path: '/'`.
   - `requireAuth`: læser cookien med en lille parser af `req.headers.cookie`, kalder `sessions.findValid(…, SESSION_IDLE_HOURS)`, kører `touch` kun hvis `lastSeenAt` er ældre end `SESSION_TOUCH_SECONDS`, og sætter `req.user = { id, kind, role, sessionTokenHash }`. Ellers `HttpError(401, 'unauthorized', 'Du er ikke logget ind')`.
   - `endSession(req, res)`: `sessions.deleteByToken` og `res.clearCookie`.
-- [ ] T017 [P] Opret `backend/src/http/authorize.js` med `requireInternal` (`req.user.kind === 'employee'`, ellers 403 `forbidden` "Du har ikke adgang") og `requireAdmin` (`req.user.role === 'admin'`, ellers 403). Rettighedstabellen i spec.md er sandheden.
-- [ ] T018 Opret tre filer. Afhænger af T016.
+- [X] T017 [P] Opret `backend/src/http/authorize.js` med `requireInternal` (`req.user.kind === 'employee'`, ellers 403 `forbidden` "Du har ikke adgang") og `requireAdmin` (`req.user.role === 'admin'`, ellers 403). Rettighedstabellen i spec.md er sandheden.
+- [X] T018 Opret tre filer. Afhænger af T016.
   - `backend/src/users/me.route.js`: `GET /api/me` returnerer `users.findMe`.
   - `backend/src/auth/logout.service.js`: `logout(tokenHash, userId)` sletter sessionen og logger `logout` i én transaktion.
   - `backend/src/auth/logout.route.js`: `POST /api/auth/logout` kalder servicen, rydder cookien og svarer 204.
-- [ ] T019 Opret `backend/src/app.js` som `createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {})`. Afhænger af T012–T018.
+- [X] T019 Opret `backend/src/app.js` som `createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {})`. Afhænger af T012–T018.
   1. `app.set('trust proxy', config.trustProxy)`
   2. `helmet()`
   3. `cors({ origin: config.frontendOrigin, credentials: true })`
@@ -199,7 +199,7 @@ description: "Tasks for 001-back-office-foundation"
   9. Routes. Dev-login mountes kun hvis `config.authDevLogin`.
   10. `notFoundApi`
   11. `errorHandler`
-- [ ] T020 Opret `backend/src/bootstrap/initialAdmin.js` og `backend/src/server.js`. Afhænger af T011, T015 og T019.
+- [X] T020 Opret `backend/src/bootstrap/initialAdmin.js` og `backend/src/server.js`. Afhænger af T011, T015 og T019.
 
   `ensureInitialAdmin(config)` kører i `withTransaction`. Findes der allerede en aktiv administrator (`employees.hasActiveAdmin`), gøres intet. Ellers sker et af tre:
   - `findByEmail` finder intet: `insert` med rollen admin.
@@ -209,7 +209,7 @@ description: "Tasks for 001-back-office-foundation"
   Funktionen kan køres flere gange uden at ændre noget.
 
   `server.js` kører `getConfig()` → `migrate()` → `ensureInitialAdmin()` → `createApp(config).listen(config.port)`. Ved fejl i opstarten logges beskeden, og processen afslutter med `process.exit(1)`.
-- [ ] T021 Opret `backend/test/env.js` og `backend/test/helpers.js`. Afhænger af T019 og T020.
+- [X] T021 Opret `backend/test/env.js` og `backend/test/helpers.js`. Afhænger af T019 og T020.
 
   `env.js`:
   - Sætter `process.env.DATABASE_URL = process.env.TEST_DATABASE_URL`.
@@ -226,20 +226,20 @@ description: "Tasks for 001-back-office-foundation"
 
 ### Frontend
 
-- [ ] T022 [P] Opret `frontend/src/index.css`:
+- [X] T022 [P] Opret `frontend/src/index.css`:
   - `@import "tailwindcss";` og et `@theme` med farverne fra mockuppen: `--color-paper: #fffdf7`, `--color-ink: #000`, `--color-muted: #6b6a66`, `--color-soft: #ece9df`, `--color-canvas: #f2efe5`, `--color-mint: #b9fbc0` og `--color-alert: #ff4f2b`.
   - Kommentar på alert: "kun til ting der kræver handling".
   - `--font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif` og `--font-mono: "DM Mono", ui-monospace, monospace`.
   - `@layer base`: body bruger `font-mono`, 13px, `uppercase`, `tabular-nums` og `bg-paper text-ink`, ligesom mockuppen. Inputfelter er ikke uppercase.
 
   Det er det **eneste** sted, der må være farveværdier.
-- [ ] T023 [P] Opret `frontend/src/api.js` med `api(path, { method = 'GET', body } = {})`:
+- [X] T023 [P] Opret `frontend/src/api.js` med `api(path, { method = 'GET', body } = {})`:
   - Bruger fetch med `credentials: 'same-origin'` og JSON-headers.
   - Svarer serveren 204, returneres `null`.
   - Ved fejl kastes `ApiError { status, code, message }` med serverens danske `message`.
   - Ved 401 sendes brugeren til `/login`, **undtagen** for `/api/me` og `/api/auth/*`, hvor siden selv viser fejlen.
-- [ ] T024 [P] Opret komponenterne `Logo.jsx`, `Button.jsx`, `Field.jsx`, `Tabs.jsx`, `EmptyState.jsx` og `ErrorText.jsx` i `frontend/src/components/`. Logoet kopieres som asset fra `docs/design/mockup/logo.svg` til `frontend/public/logo.svg`. Mockuppens kode må ikke kopieres, og der må kun bruges theme-tokens (ingen hex-værdier). Formularfelter skal have `<label>`, så de er tilgængelige.
-- [ ] T025 Opret de sidste frontend-filer. Afhænger af T022–T024.
+- [X] T024 [P] Opret komponenterne `Logo.jsx`, `Button.jsx`, `Field.jsx`, `Tabs.jsx`, `EmptyState.jsx` og `ErrorText.jsx` i `frontend/src/components/`. Logoet kopieres som asset fra `docs/design/mockup/logo.svg` til `frontend/public/logo.svg`. Mockuppens kode må ikke kopieres, og der må kun bruges theme-tokens (ingen hex-værdier). Formularfelter skal have `<label>`, så de er tilgængelige.
+- [X] T025 Opret de sidste frontend-filer. Afhænger af T022–T024.
   - `frontend/src/auth/useMe.js`: henter `/api/me` og returnerer `{ me, loading, reload }`.
   - `frontend/src/main.jsx`: fontimport (`@fontsource/dm-mono/400.css`, `/500.css` og `@fontsource/inter-tight/500.css`, `/600.css`, `/700.css`, `/800.css`), `./index.css` og en router fra `react-router` med `createBrowserRouter` og `RouterProvider` fra `react-router/dom`. Ruter: `/login`, `/` (interne), `/freelancere` (interne), `/medarbejdere` (kun administrator) og `/mine-shows` (freelancer).
   - `frontend/src/auth/RequireUser.jsx`: guard med `{ kind, role }`, der sender brugeren til `/login` eller til sin egen forside (`/` eller `/mine-shows`).
