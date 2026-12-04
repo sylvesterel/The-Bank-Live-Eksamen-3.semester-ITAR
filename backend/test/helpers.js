@@ -1,0 +1,84 @@
+import { once } from 'node:events';
+import { createApp } from '../src/app.js';
+import { SESSION_COOKIE } from '../src/config/auth.js';
+import { getConfig } from '../src/config/env.js';
+import { migrate } from '../src/db/migrate.js';
+import { getPool, query } from '../src/db/pool.js';
+import { createSession } from '../src/http/session.js';
+import * as employees from '../src/repositories/employees.js';
+import * as users from '../src/repositories/users.js';
+
+export async function startTestApp() {
+  await migrate();
+  const server = createApp(getConfig(), { authIpLimit: 10_000 }).listen(0);
+  await once(server, 'listening');
+  return {
+    baseUrl: `http://localhost:${server.address().port}`,
+    close: async () => {
+      // fetch keeps connections alive, and an open pool would keep the test process running
+      server.closeAllConnections();
+      server.close();
+      await getPool().end();
+    },
+  };
+}
+
+export async function resetDb() {
+  const { rows } = await query('SELECT current_database() AS db');
+  if (!rows[0].db.endsWith('_test')) throw new Error(`Nægter at tømme ${rows[0].db}`);
+  await query('TRUNCATE app_user, session, login_code, security_event RESTART IDENTITY CASCADE');
+}
+
+let seq = 0;
+const uniqueEmail = (prefix) => `${prefix}${++seq}.${Date.now()}@test.local`;
+
+export async function createEmployee({ role = 'employee', active = true } = {}) {
+  const email = uniqueEmail(role);
+  const name = `Test ${role} ${seq}`;
+  const id = await employees.insert(getPool(), { name, email, roleKey: role });
+  if (!active) await users.setActive(getPool(), id, false);
+  return { id, email, name };
+}
+
+export async function createFreelancer({ active = true } = {}) {
+  const email = uniqueEmail('freelancer');
+  const name = `Test freelancer ${seq}`;
+  const { rows } = await query(
+    `WITH u AS (
+       INSERT INTO app_user (kind, email, name, is_active)
+       VALUES ('freelancer', $1, $2, $3) RETURNING id
+     )
+     INSERT INTO freelancer (user_id, phone) SELECT id, '+45 12345678' FROM u
+     RETURNING user_id AS id`,
+    [email, name, active],
+  );
+  return { id: rows[0].id, email, name };
+}
+
+export async function sessionFor(userId) {
+  return `${SESSION_COOKIE}=${await createSession(userId)}`;
+}
+
+export async function clearMail() {
+  await fetch(`${getConfig().mailpitApiUrl}/api/v1/messages`, { method: 'DELETE' });
+}
+
+export async function latestMail() {
+  const res = await fetch(`${getConfig().mailpitApiUrl}/api/v1/message/latest`);
+  return res.ok ? res.json() : null;
+}
+
+export function api(baseUrl, cookie) {
+  return async (path, { method = 'GET', body } = {}) => {
+    const res = await fetch(baseUrl + path, {
+      method,
+      headers: {
+        ...(cookie && { cookie }),
+        ...(body !== undefined && { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const isJson = res.headers.get('content-type')?.includes('json');
+    return { status: res.status, body: isJson ? await res.json() : null, headers: res.headers };
+  };
+}
