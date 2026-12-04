@@ -1,0 +1,69 @@
+# Quickstart: Fundament for The Back Office
+
+Bruges til at kontrollere, at featuren virker fra ende til anden. Endpoints er beskrevet i
+[contracts/openapi.yaml](contracts/openapi.yaml), og tabellerne i [data-model.md](data-model.md).
+
+## Forudsætninger
+
+- Docker Desktop (eller Docker Engine med Compose v2) og `make`
+- `cp .env.example .env`, og udfyld derefter `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME` og `LOGIN_CODE_SECRET` lokalt
+
+## Start (SC-001, FR-001)
+
+```bash
+make up          # bygger og starter db, backend (kører migrationer), frontend, mailpit, swagger
+```
+
+| Tjeneste | URL |
+|----------|-----|
+| App (login) | http://localhost:5173 |
+| API | http://localhost:3000/api/health → 200 |
+| Swagger UI | http://localhost:8080 |
+| Mailpit (fanger mails) | http://localhost:8025 |
+
+## Scenarier
+
+1. **Første administrator og lokal login (US1)**
+   - Vælg "Medarbejder" og "Log ind (udvikling)", og skriv `INITIAL_ADMIN_EMAIL`.
+   - **Forventet:** Dashboardet viser dit navn, rollen "Administrator" og menuen Overblik, Freelancere og Medarbejdere. Overblikket viser en tom tilstand. "Log ud" sender dig tilbage til login.
+2. **Ukendt medarbejder (US1-3)**
+   - Brug udviklings-login med en mail, der ikke er registreret.
+   - **Forventet:** En neutral fejlbesked, og der oprettes ingen bruger.
+3. **Registrér medarbejder og test roller (US2)**
+   - Som administrator: registrér `test@thebank.dk` med rollen Medarbejder, log ud, og log ind som den nye medarbejder.
+   - **Forventet:** Menuen har ikke punktet Medarbejdere, og `GET /api/employees` giver 403.
+4. **Den sidste administrator kan ikke fjernes (US2-5)**
+   - Som eneste administrator: prøv at ændre din egen rolle til Medarbejder.
+   - **Forventet:** 409 med en forklarende besked.
+5. **Freelancer (US3 og US4)**
+   - Som medarbejder: registrér en freelancer med navn, mail og telefon.
+   - Log ud. Vælg "Freelancer", skriv freelancerens mail og tryk "Send kode".
+   - Find koden i Mailpit på http://localhost:8025.
+   - Skriv koden.
+   - **Forventet:** "Mine shows" vises med en tom tilstand. `/api/freelancers` giver 403.
+6. **Kode kan ikke genbruges og forkerte forsøg tælles (US4)**
+   - Log ud og prøv den samme kode igen. **Forventet:** 401.
+   - Bed om en ny kode og tast forkert 5 gange. **Forventet:** Den rigtige kode virker heller ikke bagefter.
+7. **Deaktivering afslutter adgang med det samme (FR-014)**
+   - Log ind som freelancer i ét vindue.
+   - Deaktivér freelanceren som medarbejder i et andet vindue.
+   - **Forventet:** Freelancerens næste handling giver 401, og freelanceren sendes til login.
+8. **Udviklings-login er blokeret i produktion (FR-008)**
+   - Kør `NODE_ENV=production AUTH_DEV_LOGIN=true` mod backend.
+   - **Forventet:** Processen stopper med en fejl ved opstart.
+
+## Automatiske tests og lint
+
+```bash
+make test        # backend-tests mod en rigtig PostgreSQL-testdatabase
+make lint
+```
+
+**Forventet:** Begge er grønne. Testene dækker auth-flows, rettighedstabellen, den sidste administrator og blokeringen af udviklings-login i produktion. Se [plan.md](plan.md), afsnittet om test.
+
+## Stop
+
+```bash
+make down        # stopper; data bevares i et navngivet volume
+make reset       # stopper og sletter volume (ren database)
+```

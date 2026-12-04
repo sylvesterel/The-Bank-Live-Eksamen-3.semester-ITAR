@@ -1,0 +1,326 @@
+openapi: 3.0.3
+info:
+  title: The Back Office API
+  version: 0.1.0
+  description: >
+    Fundament: login, sessioner, brugerhåndtering. Denne fil er eneste kilde til
+    request-validering og Swagger UI. Ved implementering flyttes den til backend/openapi.yaml.
+    Rettigheder: se spec.md "Rettigheder". Alle fejl har formen Error.
+servers:
+  - url: /api
+security:
+  - session: []
+
+paths:
+  /health:
+    get:
+      summary: Liveness og databaseforbindelse
+      security: []
+      responses:
+        '200': { description: OK }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /auth/dev-login:
+    post:
+      summary: Lokal udviklings-login for medarbejdere (findes kun når AUTH_DEV_LOGIN=true og ikke i produktion)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { $ref: '#/components/schemas/Email' }
+      responses:
+        '204': { $ref: '#/components/responses/SessionCreated' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/freelancer/code:
+    post:
+      summary: Send engangskode til freelancerens mail. Svarer altid 202 (afslører ikke om mailen findes).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { $ref: '#/components/schemas/Email' }
+      responses:
+        '202': { description: Hvis mailen er registreret, er der sendt en kode }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/freelancer/verify:
+    post:
+      summary: Log ind med mail og engangskode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, code]
+              properties:
+                email: { $ref: '#/components/schemas/Email' }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '204': { $ref: '#/components/responses/SessionCreated' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      summary: Afslut sessionen
+      responses:
+        '204': { description: Logget ud, cookie ryddet }
+
+  /me:
+    get:
+      summary: Den indloggede bruger
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /employees:
+    get:
+      summary: Liste over medarbejdere (kun administrator)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Employee' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Registrér medarbejder (kun administrator)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeCreate' }
+      responses:
+        '201':
+          description: Oprettet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Employee' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /employees/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      summary: Ret navn, rolle eller aktiv-status (kun administrator). Afviser 409 hvis sidste aktive administrator ville forsvinde.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Employee' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /freelancers:
+    get:
+      summary: Liste over freelancere (administrator og medarbejder)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Freelancer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Registrér freelancer (administrator og medarbejder)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreelancerCreate' }
+      responses:
+        '201':
+          description: Oprettet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Freelancer' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /freelancers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      summary: Ret oplysninger eller aktiv-status (administrator og medarbejder)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreelancerUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Freelancer' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Slet freelancer permanent (kun administrator, GDPR)
+      responses:
+        '204': { description: Slettet }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: bo_session
+      description: HttpOnly, Secure (undtagen lokalt), SameSite=Strict. Opakt token; serveren gemmer kun SHA-256.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+
+  responses:
+    SessionCreated:
+      description: Session oprettet
+      headers:
+        Set-Cookie:
+          schema: { type: string }
+    Error:
+      description: Fejl
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    Phone:
+      type: string
+      pattern: '^\+?[0-9 ]{6,30}$'
+    RoleKey:
+      type: string
+      enum: [admin, employee]
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [bad_request, unauthorized, forbidden, not_found, conflict, too_many_requests, internal]
+            message: { type: string, description: Dansk, brugervenlig. Ingen interne detaljer. }
+
+    Me:
+      type: object
+      required: [id, kind, name, email]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [employee, freelancer] }
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        role:
+          allOf: [{ $ref: '#/components/schemas/RoleKey' }]
+          description: Kun for kind=employee
+
+    Employee:
+      type: object
+      required: [id, name, email, role, isActive, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        role: { $ref: '#/components/schemas/RoleKey' }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    EmployeeCreate:
+      type: object
+      additionalProperties: false
+      required: [name, email, role]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        role: { $ref: '#/components/schemas/RoleKey' }
+    EmployeeUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        role: { $ref: '#/components/schemas/RoleKey' }
+        isActive: { type: boolean }
+
+    Freelancer:
+      type: object
+      required: [id, name, email, phone, isActive, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        phone: { $ref: '#/components/schemas/Phone' }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    FreelancerCreate:
+      type: object
+      additionalProperties: false
+      required: [name, email, phone]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        phone: { $ref: '#/components/schemas/Phone' }
+    FreelancerUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        phone: { $ref: '#/components/schemas/Phone' }
+        isActive: { type: boolean }
