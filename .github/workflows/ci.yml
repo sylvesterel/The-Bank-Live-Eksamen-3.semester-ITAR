@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'specs/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['docs/**', 'specs/**', '**/*.md']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Samme Makefile-mål som lokalt, så kommandoerne kun er defineret ét sted
+      - name: Skriv CI-.env
+        run: |
+          cat > .env <<ENV
+          POSTGRES_USER=ci
+          POSTGRES_PASSWORD=ci
+          POSTGRES_DB=backoffice
+          LOGIN_CODE_SECRET=$(openssl rand -hex 32)
+          INITIAL_ADMIN_EMAIL=admin@ci.local
+          INITIAL_ADMIN_NAME=CI Admin
+          ENV
+      - run: make up
+      - run: make lint
+      - run: make test
+      - run: make down
+        if: always()
