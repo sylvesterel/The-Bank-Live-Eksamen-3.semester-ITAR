@@ -485,6 +485,160 @@ description: "Tasks for 001-back-office-foundation"
 
 ---
 
+## Phase 8: User Story 3 (udvidet) - Artister, setups og freelancere (Priority: P3)
+
+**Goal**: Freelancere oprettes under setups. Artister har setups, og freelancere er knyttet til setups mange-til-mange med en relation. Se spec US3, FR-020 og FR-029–FR-032, data-model.md og `backend/openapi.yaml` (`/artists`, `/setups`).
+
+**Independent Test**: Opret "Ella August - Band" og "Ella August - Duo", tilføj samme mail til begge, og bekræft, at der kun findes én freelancer med to setups. Fjern personen fra ét setup.
+
+- [ ] T052 Skriv `backend/migrations/002_artists.sql` præcis efter data-model.md:
+  - `artist (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL UNIQUE CHECK (char_length(name) BETWEEN 1 AND 200), created_at timestamptz NOT NULL DEFAULT now())`
+  - `setup`:
+    - `id bigint identity PK`
+    - `artist_id bigint NOT NULL REFERENCES artist(id) ON DELETE RESTRICT`
+    - `name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200)`
+    - `systemone_name text NOT NULL UNIQUE CHECK (char_length(systemone_name) BETWEEN 1 AND 300)`
+    - `created_at`
+    - `UNIQUE (artist_id, name)`
+  - `setup_member (setup_id bigint NOT NULL REFERENCES setup(id) ON DELETE CASCADE, freelancer_user_id bigint NOT NULL REFERENCES freelancer(user_id) ON DELETE CASCADE, relation text NOT NULL CHECK (char_length(relation) BETWEEN 1 AND 100), PRIMARY KEY (setup_id, freelancer_user_id))` med indeks på `freelancer_user_id`.
+  - `INSERT INTO security_event_type (id, key)` med det næste ledige id for `artists_imported`.
+
+  Opdatér `resetDb()` i `backend/test/helpers.js`, så den også tømmer `artist`, `setup` og `setup_member`.
+- [ ] T053 [P] [US3] Opret `backend/src/artists/systemoneName.js` med `parseSystemoneName(raw)`:
+  - Trimmer og deler ved den **sidste** `' - '`.
+  - Trimmer begge dele og returnerer `{ systemoneName, artistName, setupName }`.
+  - Kaster `HttpError(400, 'bad_request', 'Navnet skal have formen "Artist - Setup"')`, hvis skilletegnet mangler eller en del er tom.
+
+  Ren funktion uden database. Den bruges af både manuel oprettelse og import, så reglen findes ét sted.
+- [ ] T054 [US3] Skriv `backend/test/artists.test.js` (tests først). Den skal dække:
+  - `parseSystemoneName`: "Ella August - Band", "Jens - Hansen - Band" og afvisning af "Ella August" og " - Band".
+  - `POST /api/setups` opretter både artist og setup, og samme navn igen giver 409.
+  - `POST /api/setups/:id/members`:
+    - En ny mail giver en ny freelancer med 201.
+    - En eksisterende freelancer-mail i et andet setup genbruges, så der findes én freelancer med to tilknytninger.
+    - En medarbejdermail giver 409.
+    - Samme person i samme setup igen giver 409.
+  - PATCH relation giver 200.
+  - DELETE af en tilknytning giver 204, og freelanceren findes stadig.
+  - `GET /api/artists` og `GET /api/artists/:id` returnerer den forventede form.
+  - `GET /api/freelancers` indeholder `setups`.
+  - Admin-DELETE af en freelancer fjerner dens tilknytninger.
+  - En freelancer-session får 403 på alle artist- og setup-endpoints.
+  - `POST /api/freelancers` giver 404 eller 405, fordi den ikke findes længere.
+- [ ] T055 [US3] Opret repositories:
+  - `backend/src/repositories/artists.js`:
+    - `findOrCreateByName`
+    - `list` (med setups og `memberCount`)
+    - `findDetail(id)` (setups med members: freelancerId, name, email, phone, relation og isActive)
+  - `backend/src/repositories/setups.js`:
+    - `insert`, `findById`, `findBySystemoneName`
+    - `addMember`, `updateRelation`, `removeMember`
+    - `membersOf(setupIds)`
+
+  Udvid `backend/src/repositories/freelancers.js`: `list` returnerer `setups: [{ setupId, artistId, systemoneName, relation }]` via `json_agg`. `insert` genbruges af tilføjelse til setup.
+- [ ] T056 [US3] Opret `backend/src/artists/setups.service.js`:
+  - `createSetup(systemoneName, actor)`: bruger `parseSystemoneName`, finder eller opretter artisten og opretter setuppet i én transaktion. Postgres `23505` bliver 409 "Setuppet findes allerede".
+  - `addMember(setupId, { name, email, phone, relation }, actor)`:
+    - Mailen normaliseres. Findes den som freelancer, genbruges den, og navn og telefon ændres ikke.
+    - Findes den ikke, oprettes en freelancer (`user_created`).
+    - En medarbejdermail giver 409 "Mailen tilhører en medarbejder".
+    - En eksisterende tilknytning giver 409.
+  - `updateRelation` og `removeMember`: 404, hvis tilknytningen ikke findes.
+
+  Opret også `backend/src/artists/artists.service.js` (list og detail, 404 hvis artisten ikke findes).
+- [ ] T057 [US3] Opret routes og mount dem i `backend/src/app.js`:
+  - `backend/src/artists/artists.route.js`: `GET /api/artists` og `GET /api/artists/:id`.
+  - `backend/src/artists/setups.route.js`: `POST /api/setups`, `POST /api/setups/:id/members` og `PATCH`/`DELETE /api/setups/:id/members/:freelancerId`.
+  - Alle routes bruger `requireInternal`. Tilføj `/api/artists` og `/api/setups` til listen over stier med `requireAuth` før validatoren.
+- [ ] T058 [US3] Fjern standalone-oprettelsen af freelancere: `POST /api/freelancers` fjernes fra route og service, og `create` fjernes fra `freelancers.service.js`, hvis intet andet bruger den. `addMember` bruger repository-funktionen direkte. Opdatér `backend/test/freelancers.test.js` og `backend/test/permissions.test.js`, så de opretter freelancere via `createFreelancer()` og ikke via POST, og så matrixen dækker de nye endpoints.
+- [ ] T059 [P] [US3] Opret `frontend/src/pages/ArtistsPage.jsx` (`/artister`):
+  - Liste over artister med deres setups (SystemOne-navn og antal personer), hvor hver artist linker til `/artister/:id`.
+  - Formularen "Nyt setup" med ét felt "Navn fra SystemOne" (placeholder "Ella August - Band").
+  - Knappen "Importér udtræk" til `/artister/import`.
+- [ ] T060 [P] [US3] Opret `frontend/src/pages/ArtistPage.jsx` (`/artister/:id`):
+  - Ét afsnit per setup med SystemOne-navn som overskrift og en tabel med Navn, Mail, Telefon, Relation og Status.
+  - Relationen kan rettes inline.
+  - "Fjern fra setup" (ghost-knap, ikke rød).
+  - Formularen "Tilføj person" med navn, mail, telefon og relation. Fejl fra serveren vises.
+- [ ] T061 [US3] Opdatér `frontend/src/pages/FreelancersPage.jsx`:
+  - Formularen "Ny freelancer" fjernes. Tilføj en kort tekst: "Freelancere oprettes under et setup på Artister."
+  - Tilføj kolonnen "Setups" med SystemOne-navne, der linker til artisten.
+  - Ret, deaktivér og slet (administrator) bevares.
+
+  Tilføj `/artister`, `/artister/:id` og `/artister/import` i `frontend/src/main.jsx`, og menupunktet "Artister" i `Layout.jsx` (numrene bliver /01 Overblik, /02 Artister, /03 Freelancere, /04 Medarbejdere).
+
+**Checkpoint**: Artister, setups og tilknytninger virker manuelt.
+
+---
+
+## Phase 9: User Story 5 - Import af artistudtræk (Priority: P5)
+
+**Goal**: Upload af .xlsx/.csv → forhåndsvisning → godkendelse. Se spec US5, FR-033–FR-038 og research.md §14–16.
+
+**Independent Test**: Quickstart-scenariet for import med eksempelfilerne i `backend/test/fixtures/`.
+
+- [ ] T062 [P] [US5] Opret syntetiske testfiler i `backend/test/fixtures/`. De må ikke indeholde rigtige persondata, og der bruges kun `@example.com`-mails.
+  - `artists.csv` (UTF-8 med `;` og BOM): samme struktur som brugerens eksempel, med artisten "Testartist" og setups "Band", "Duo" og "Solo". Én person står i flere setups, og telefonnumre har 8 cifre.
+  - `artists.xlsx` med samme indhold. Generér den én gang med `read-excel-file`s søsterpakke `write-excel-file` i en midlertidig container. Den må **ikke** blive en dependency i repoet; kun den genererede fil committes.
+  - `artists-invalid.csv` med en manglende mail, en ugyldig telefon, en Artist uden " - " og samme mail med to forskellige navne.
+- [ ] T063 [US5] Skriv `backend/test/artistImport.test.js` (tests først). Den skal dække:
+  - Preview af `.csv` og `.xlsx` giver samme plan, og databasen er uændret.
+  - Apply med token opretter alt. Samme fil igen giver en plan med 0 ændringer.
+  - En fil uden én person giver netop én `removedMember`, og artister uden for filen røres ikke.
+  - En ugyldig fil giver `errors` med rækkenumre, og apply giver 400.
+  - Data ændret mellem preview og apply giver 409.
+  - Forkert filtype (fx PNG-bytes som `text/csv`) giver 400.
+  - En CSV, der ikke er UTF-8, giver 400 med "CSV UTF-8".
+  - Ukendt `Content-Type` giver 415.
+  - Over 2 MB giver 413. Tom body giver 400. Manglende kolonne giver 400.
+  - En medarbejdermail i filen giver en fejlrække.
+  - En deaktiveret freelancer forbliver deaktiveret.
+  - `artists_imported` logges med actor.
+  - En freelancer-session giver 403.
+- [ ] T064 [US5] Tilføj `read-excel-file@^9.3` til `backend/package.json` og opdatér lockfilen i en container. Opret `backend/src/artists/import/readTable.js` med `readTable(buffer)`, som returnerer `string[][]`:
+  - En ZIP-signatur betyder `readSheet` fra `read-excel-file/node`.
+  - Ellers kører den egne CSV-parser med `TextDecoder('utf-8', { fatal: true })`, BOM, `;`/`,` og anførselstegn.
+  - Celler normaliseres med `String(c ?? '').trim()`, og tomme rækker fjernes.
+  - Tom buffer, over 5000 rækker, ugyldig UTF-8 eller ulæselig .xlsx giver `HttpError(400, …)` med en dansk besked.
+- [ ] T065 [US5] Opret `backend/src/artists/import/parseRows.js` med `parseRows(table)`, som returnerer `{ rows, errors }`:
+  - Overskriften matches uden hensyn til store og små bogstaver og rækkefølge. Mangler en kolonne, giver det `HttpError(400)`.
+  - Hver række valideres: `parseSystemoneName`, normaliseret og gyldig mail, telefon efter samme regex som `openapi.yaml` (`^\+?[0-9 ]{6,30}$`), samt længden af navn og relation.
+  - Samme mail med forskellige navne eller telefoner i filen giver fejl på alle de rækker.
+  - Samme (setup, mail) med forskellig relation giver en fejl. Identiske dubletter fjernes.
+  - Rækkenumre tæller overskriften som 1.
+- [ ] T066 [US5] Opret `backend/src/artists/import/planImport.js` med `planImport(client, rows)`, som returnerer en plan, der passer til `ImportPreview` (uden token):
+  - Læser artister, setups, freelancere (via mails i filen), medarbejdermails og tilknytninger for setups i filen.
+  - Beregner new/updated/added/changed/removed præcis efter FR-036. En medarbejdermail bliver en fejlrække.
+  - Ændrer intet i databasen.
+  - `tokenFor(plan)` er SHA-256 af kanonisk JSON med sorterede lister.
+- [ ] T067 [US5] Opret `backend/src/artists/import/applyImport.js` med `applyImport(buffer, token, actor)`. I én transaktion:
+  1. Lås med `pg_advisory_xact_lock` på en fast nøgle, så to importer ikke kører samtidig.
+  2. `readTable` → `parseRows` → `planImport`. Har planen fejl, giver det 400. Har den et andet token, giver det 409.
+  3. Planen udføres via repositories: artister, setups, freelancere (`user_created`/`user_updated`) og tilknytninger.
+  4. `artists_imported` logges med actor.
+
+  Returnerer `ImportSummary`. Ingen mails sendes.
+- [ ] T068 [US5] Opret `backend/src/artists/import/import.route.js`. `POST /api/artist-imports/preview` returnerer plan og token, og `POST /api/artist-imports/apply` returnerer summary. Begge bruger `requireInternal`. I `backend/src/app.js` mountes `requireAuth` og `express.raw({ type: IMPORT_TYPES, limit: '2mb' })` på `/api/artist-imports` før validatoren. `IMPORT_TYPES` og `IMPORT_MAX_BYTES` defineres ét sted (`backend/src/artists/import/limits.js`). Fejlhandleren giver 413 beskeden "Filen er for stor (maks 2 MB)".
+- [ ] T069 [P] [US5] Opret `frontend/src/pages/ArtistImportPage.jsx` (`/artister/import`):
+  - Filvælger (`accept=".xlsx,.csv"`). Ved upload sendes filen som body med `Content-Type` ud fra filendelsen, ikke `file.type`.
+  - Forhåndsvisningen viser summary-tal og sektioner for de 7 ændringslister. Fjernede tilknytninger er tydeligt markeret, men ikke med rød.
+  - Fejlrækker vises med `ErrorText` (rød, da de kræver handling).
+  - "Godkend import" er deaktiveret ved fejl eller 0 ændringer. Den sender `apply?token=…` med samme fil og viser derefter resultatet og et link til Artister. Ved 409 vises "Data er ændret – upload igen".
+
+  `api.js` udvides, så det kan sende en `Blob` med en given `Content-Type`.
+
+**Checkpoint**: Hele importen virker fra fil til godkendt data.
+
+---
+
+## Phase 10: Polish for artister og import
+
+- [ ] T070 Udvid `backend/test/permissions.test.js` med alle nye endpoints (`/artists`, `/setups`, `/artist-imports`).
+- [ ] T071 Tilføj scenarier i `specs/001-back-office-foundation/quickstart.md`: opret setup og tilføj person (US3), importér `backend/test/fixtures/artists.xlsx` → forhåndsvisning → godkend → samme fil igen giver 0 ændringer (US5). Tilføj SC-009 til måletabellen.
+- [ ] T072 Kør `make test` og `make lint`, og tag skærmbilleder af `/artister`, `/artister/:id` og `/artister/import` med preview. Tjek, at farveværdier kun findes i `index.css`, og at ingen fil er over ca. 200 linjer.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -498,6 +652,9 @@ description: "Tasks for 001-back-office-foundation"
   - Kræver alle Phase 2. Historierne er uafhængige, fordi test-hjælperne opretter brugere og sessioner direkte.
   - Delte filer er `backend/src/app.js` (én mount-linje per historie), `frontend/src/pages/LoginPage.jsx` (US1 opretter den, US4 udvider den), `backend/src/repositories/employees.js` (T015 opretter den, T031 udvider den) og `frontend/src/main.jsx` (ruterne findes fra T025, men siderne kobles på, når de findes). Sådanne ændringer sker sekventielt.
 - **Phase 7**: Kræver de historier, der skal leveres.
+- **Phase 8**: T052 først. T053 kan køre parallelt med T054. Derefter T055 → T056 → T057 → T058. Frontend (T059–T061) kan køre parallelt med backend.
+- **Phase 9**: Kræver Phase 8. T062 og T063 først (tests). Derefter T064 → T065 → T066 → T067 → T068. Frontend T069 kan køre parallelt.
+- **Phase 10**: Kræver Phase 8 og 9.
 
 ### Within Each User Story
 
