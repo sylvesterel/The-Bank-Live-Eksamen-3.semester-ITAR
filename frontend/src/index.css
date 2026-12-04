@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #fffdf7;
+  --color-ink: #000;
+  --color-muted: #6b6a66;
+  --color-soft: #ece9df;
+  --color-canvas: #f2efe5;
+  --color-mint: #b9fbc0;
+  /* Kun til ting der kræver handling. Aldrig pynt. */
+  --color-alert: #ff4f2b;
+
+  --font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink font-mono text-[13px] uppercase tabular-nums tracking-wide antialiased;
+  }
+
+  /* Det brugeren skriver, skal vises præcis som det er skrevet. */
+  input,
+  select,
+  textarea {
+    @apply normal-case;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ink;
+  }
+}
