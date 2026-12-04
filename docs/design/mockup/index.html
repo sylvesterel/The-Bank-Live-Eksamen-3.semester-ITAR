@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Back Office™</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <a class="logo" href="#overview" aria-label="The Back Office — forside"><span class="bar-ink">The Back<sup>™</sup></span><span class="bar-mint">Office</span></a>
+
+    <nav class="nav" aria-label="Hovedmenu">
+      <a href="#overview"><span class="num">/01</span>Overview<span class="badge alert" title="3 ting kræver dig">3</span></a>
+      <a href="#artists"><span class="num">/02</span>Artists</a>
+      <a href="#shows"><span class="num">/03</span>Shows</a>
+      <a href="#releases"><span class="num">/04</span>Releases</a>
+      <a href="#finance"><span class="num">/05</span>Finance</a>
+    </nav>
+
+    <div class="user">
+      <span class="label">Logget ind som</span>
+      <span>M. Jensen — Management</span>
+      <a class="btn ghost" href="login.html"><span>Log ud</span><span>→</span></a>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <label class="search">
+        <span aria-hidden="true">→</span>
+        <input type="search" placeholder="Søg artist, show eller faktura" aria-label="Søg">
+      </label>
+      <span class="label today">Fre 04.12.2026 — Uge 49</span>
+    </div>
+
+    <!-- ============ /01 OVERVIEW ============ -->
+    <section class="page" id="overview">
+      <header class="page-head"><h1 class="display">Overview</h1><span class="label">/01</span></header>
+
+      <section class="block">
+        <header><span class="num">01.1</span><h2 class="display">Kræver dig</h2><p class="label">3 ting i dag</p></header>
+        <ul class="inbox">
+          <li><span class="what"><span class="display">Faktura #2291 er 12 dage over forfald</span><span class="label">Store Vega — 184.000 kr.</span></span><a class="btn ghost" href="#finance"><span>Send rykker</span><span>→</span></a></li>
+          <li><span class="what"><span class="display">Ravnsborg, Royal Arena: kun 61% solgt</span><span class="label">Lør 12.12 — 6.240 billetter tilbage</span></span><a class="btn ghost" href="#shows"><span>Se show</span><span>→</span></a></li>
+          <li><span class="what"><span class="display">Teknisk rider venter på godkendelse</span><span class="label">Ravnsborg — produktion venter på dig</span></span><a class="btn ghost" href="#shows"><span>Godkend</span><span>→</span></a></li>
+        </ul>
+      </section>
+
+      <section class="block">
+        <header><span class="num">01.2</span><h2 class="display">December</h2><p class="label">Måneden indtil nu</p></header>
+        <div class="stats">
+          <div class="stat"><span class="label">Billetsalg</span><span class="display">1,24M</span><span class="delta bad">8% under plan</span></div>
+          <div class="stat"><span class="label">Shows</span><span class="display">18</span><span class="label">4 flere end sidste år</span></div>
+          <div class="stat"><span class="label">Streams</span><span class="display">4,6M</span><span class="label">12% op</span></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <header><span class="num">01.3</span><h2 class="display">Næste shows</h2><a class="label link" href="#shows">Alle shows →</a></header>
+        <table>
+          <tbody>
+            <tr><td class="date">Søn 06.12</td><td class="name">Nordlys Kollektiv</td><td class="label">Store Vega</td><td><span class="meter" style="--v:100%"><i></i><span>100%</span></span></td></tr>
+            <tr><td class="date">Ons 09.12</td><td class="name">Saga Holm</td><td class="label">Train</td><td><span class="meter" style="--v:82%"><i></i><span>82%</span></span></td></tr>
+            <tr><td class="date">Lør 12.12</td><td class="name">Ravnsborg</td><td class="label">Royal Arena</td><td><span class="meter risk" style="--v:61%"><i></i><span>61%</span></span></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="block">
+        <header><span class="num">01.4</span><h2 class="display">Opgaver</h2><p class="label">Kryds af når de er klaret</p></header>
+        <ul class="tasks">
+          <li><label><input type="checkbox"><span class="display">Pressebilleder til Vilde Vand</span><span class="label due late">I går</span></label></li>
+          <li><label><input type="checkbox"><span class="display">Book hotel, Aarhus 09.12</span><span class="label">I dag</span></label></li>
+          <li><label><input type="checkbox"><span class="display">Master til distribution — "Polar"</span><span class="label">Tir 08.12</span></label></li>
+          <li><label><input type="checkbox"><span class="display">Kontrakt: Saga Holm tour '27</span><span class="label">Tor 10.12</span></label></li>
+        </ul>
+      </section>
+    </section>
+
+    <!-- ============ /02 ARTISTS ============ -->
+    <section class="page" id="artists">
+      <header class="page-head"><h1 class="display">Artists</h1><span class="label">/02</span></header>
+
+      <section class="block">
+        <header><span class="num">02.1</span><h2 class="display">Roster</h2><p class="label">6 af 42</p></header>
+        <div class="stack">
+          <div class="filters" role="radiogroup" aria-label="Filtrér efter division">
+            <input type="radio" name="af" id="af-all" checked><label for="af-all">Alle</label>
+            <input type="radio" name="af" id="af-man"><label for="af-man">Management</label>
+            <input type="radio" name="af" id="af-rec"><label for="af-rec">Records</label>
+            <input type="radio" name="af" id="af-live"><label for="af-live">Live</label>
+          </div>
+          <div class="cards">
+            <a class="card man rec" href="#artists"><span class="display">Nordlys Kollektiv</span><span class="label">Management / Records</span><span class="more">Næste: Søn 06.12 <span>→</span></span></a>
+            <a class="card man live" href="#artists"><span class="display">Saga Holm</span><span class="label">Management / Live</span><span class="more">Næste: Ons 09.12 <span>→</span></span></a>
+            <a class="card live" href="#artists"><span class="display">Ravnsborg</span><span class="label">Live</span><span class="more">Næste: Lør 12.12 <span>→</span></span></a>
+            <a class="card rec" href="#artists"><span class="display">Ida Mørk</span><span class="label">Records</span><span class="more">Næste: Man 14.12 <span>→</span></span></a>
+            <a class="card man" href="#artists"><span class="display">Kastrup Kids</span><span class="label">Management</span><span class="more">Næste: Fre 18.12 <span>→</span></span></a>
+            <a class="card rec live" href="#artists"><span class="display">Vilde Vand</span><span class="label">Records / Live</span><span class="more">Næste: Søn 20.12 <span>→</span></span></a>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ============ /03 SHOWS ============ -->
+    <section class="page" id="shows">
+      <header class="page-head"><h1 class="display">Shows</h1><span class="label">/03</span></header>
+
+      <section class="block">
+        <header><span class="num">03.1</span><h2 class="display">December</h2><a class="btn ghost" href="#shows"><span>Nyt show</span><span>+</span></a></header>
+        <div class="stack">
+          <div class="filters" role="radiogroup" aria-label="Filtrér efter status">
+            <input type="radio" name="sf" id="sf-all" checked><label for="sf-all">Alle</label>
+            <input type="radio" name="sf" id="sf-risk"><label for="sf-risk">Lavt salg</label>
+            <input type="radio" name="sf" id="sf-hold"><label for="sf-hold">På hold</label>
+            <input type="radio" name="sf" id="sf-sold"><label for="sf-sold">Udsolgt</label>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Dato</th><th>Artist</th><th>Venue</th><th>Solgt</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr class="is-sold"><td class="date">Søn 06.12</td><td class="name">Nordlys Kollektiv</td><td class="label">Store Vega, KBH</td><td><span class="meter" style="--v:100%"><i></i><span>100%</span></span></td><td><span class="tag sold">Udsolgt</span></td></tr>
+                <tr><td class="date">Ons 09.12</td><td class="name">Saga Holm</td><td class="label">Train, Aarhus</td><td><span class="meter" style="--v:82%"><i></i><span>82%</span></span></td><td><span class="tag">Bekræftet</span></td></tr>
+                <tr class="is-risk"><td class="date">Lør 12.12</td><td class="name">Ravnsborg</td><td class="label">Royal Arena, KBH</td><td><span class="meter risk" style="--v:61%"><i></i><span>61%</span></span></td><td><span class="tag risk">Lavt salg</span></td></tr>
+                <tr class="is-hold"><td class="date">Man 14.12</td><td class="name">Ida Mørk</td><td class="label">Musikhuset, Aarhus</td><td class="label">—</td><td><span class="tag hold">På hold</span></td></tr>
+                <tr><td class="date">Fre 18.12</td><td class="name">Kastrup Kids</td><td class="label">Pumpehuset, KBH</td><td><span class="meter" style="--v:91%"><i></i><span>91%</span></span></td><td><span class="tag">Bekræftet</span></td></tr>
+                <tr class="is-hold"><td class="date">Søn 20.12</td><td class="name">Vilde Vand</td><td class="label">Posten, Odense</td><td class="label">—</td><td><span class="tag hold">På hold</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ============ /04 RELEASES ============ -->
+    <section class="page" id="releases">
+      <header class="page-head"><h1 class="display">Releases</h1><span class="label">/04</span></header>
+
+      <section class="block">
+        <header><span class="num">04.1</span><h2 class="display">Pipeline</h2><p class="label">Indspilning → Mix → Master → Distribution → Ude</p></header>
+        <ul class="pipe">
+          <li><span><span class="display">Nordlys Kollektiv — "Polar"</span><span class="sub">LP — 15.01</span></span><span class="track" data-s="3"><i></i><i></i><i></i><i></i><i></i></span><span class="label">Master</span></li>
+          <li><span><span class="display">Vilde Vand — "Strøm"</span><span class="sub">Single — 22.01</span></span><span class="track" data-s="2"><i></i><i></i><i></i><i></i><i></i></span><span class="label">Mix</span></li>
+          <li><span><span class="display">Saga Holm — "Nattog"</span><span class="sub">EP — Q2 2027</span></span><span class="track" data-s="1"><i></i><i></i><i></i><i></i><i></i></span><span class="label">Indspilning</span></li>
+          <li><span><span class="display">Ida Mørk — "Glas"</span><span class="sub">Single — 21.11</span></span><span class="track" data-s="5"><i></i><i></i><i></i><i></i><i></i></span><span class="label">Ude</span></li>
+        </ul>
+      </section>
+
+      <section class="block">
+        <header><span class="num">04.2</span><h2 class="display">Streams</h2><p class="label">Sidste 28 dage</p></header>
+        <table>
+          <tbody>
+            <tr><td class="name">Nordlys Kollektiv</td><td class="r">2,1M</td><td class="r label">+18%</td></tr>
+            <tr><td class="name">Ida Mørk</td><td class="r">1,4M</td><td class="r label">+64%</td></tr>
+            <tr><td class="name">Vilde Vand</td><td class="r">640K</td><td class="r label">−4%</td></tr>
+            <tr><td class="name">Saga Holm</td><td class="r">410K</td><td class="r"><span class="delta bad">−21%</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+    </section>
+
+    <!-- ============ /05 FINANCE ============ -->
+    <section class="page" id="finance">
+      <header class="page-head"><h1 class="display">Finance</h1><span class="label">/05</span></header>
+
+      <section class="block">
+        <header><span class="num">05.1</span><h2 class="display">2026</h2><p class="label">År til dato</p></header>
+        <div class="stats">
+          <div class="stat"><span class="label">Omsætning</span><span class="display">44,0M</span><span class="label">9% op ift. 2025</span></div>
+          <div class="stat"><span class="label">Udestående</span><span class="display">2,3M</span><span class="delta bad">184K forfalden</span></div>
+          <div class="stat"><span class="label">Margin</span><span class="display">18%</span><span class="label">2 pt. ned</span></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <header><span class="num">05.2</span><h2 class="display">Pr. måned</h2><p class="label">Mio. kr. Stiplet linje = mål</p></header>
+        <div class="bars" role="img" aria-label="Omsætning pr. måned. Over målet på 3,5 mio. i maj til august og november. Højest i juli med 6,9 mio.">
+          <span class="target" style="--t:48.6%"><span>Mål 3,5M</span></span>
+          <div class="miss" style="--h:29%" data-m="JAN" data-v="2,1"></div>
+          <div class="miss" style="--h:26%" data-m="FEB" data-v="1,9"></div>
+          <div class="miss" style="--h:36%" data-m="MAR" data-v="2,6"></div>
+          <div class="miss" style="--h:43%" data-m="APR" data-v="3,1"></div>
+          <div style="--h:60%" data-m="MAJ" data-v="4,3"></div>
+          <div style="--h:85%" data-m="JUN" data-v="6,1"></div>
+          <div style="--h:96%" data-m="JUL" data-v="6,9"></div>
+          <div style="--h:81%" data-m="AUG" data-v="5,8"></div>
+          <div class="miss" style="--h:47%" data-m="SEP" data-v="3,4"></div>
+          <div class="miss" style="--h:42%" data-m="OKT" data-v="3,0"></div>
+          <div style="--h:50%" data-m="NOV" data-v="3,6"></div>
+          <div class="now" style="--h:17%" data-m="DEC" data-v="1,2"></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <header><span class="num">05.3</span><h2 class="display">Fakturaer</h2><p class="label">4 åbne</p></header>
+        <table>
+          <thead><tr><th>Nr.</th><th>Kunde</th><th class="r">Beløb</th><th>Forfald</th></tr></thead>
+          <tbody>
+            <tr><td>#2291</td><td class="name">Store Vega</td><td class="r">184.000</td><td><span class="tag risk">12 dage over</span></td></tr>
+            <tr><td>#2302</td><td class="name">Train</td><td class="r">96.500</td><td class="date">11.12</td></tr>
+            <tr><td>#2310</td><td class="name">Royal Arena</td><td class="r">1.420.000</td><td class="date">31.12</td></tr>
+            <tr><td>#2314</td><td class="name">Musikhuset Aarhus</td><td class="r">600.000</td><td class="date">15.01</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </section>
+  </main>
+</div>
+</body>
+</html>
