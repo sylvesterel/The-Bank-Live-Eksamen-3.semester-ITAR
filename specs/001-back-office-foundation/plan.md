@@ -55,7 +55,7 @@ Featuren leverer:
 | I. Produkt og kunde | Ingen showdata og ingen skrivning til SystemOne. Freelancere opretter ikke selv en konto. Svar via mail og link forbliver muligt uden login (senere feature). Honorar indgår ikke. | ✅ |
 | II. Rodårsag, genbrug, én kilde | `openapi.yaml` er eneste kilde til validering og dokumentation. Roller og hændelsestyper ligger i opslagstabeller. Auth-konstanter ligger i én config-fil. Stdlib bruges til crypto, test og fetch. Der er intet provider-interface, kun ét modul for medarbejder-login. | ✅ |
 | III. Sikkerhed | Skemavalidering ved grænsen og `additionalProperties: false`. Parametriserede queries. Hemmeligheder i env med `.env.example`. Ingen passwords. Koder og tokens gemmes kun som HMAC eller SHA-256. Rettighedstjek i backend for hver route. Rate limiting på auth. `helmet` og `cors` begrænset til frontendens origin. Fejl er generiske uden stack traces. Persondata er kun navn, mail og telefon, og sletteregel er defineret (FR-023). | ✅ |
-| III. "Medarbejdere MUST logge ind med Office 365" | Udviklings-login er en midlertidig afvigelse, som er begrænset til udviklingsmiljøet og blokeret i produktion. Se Complexity Tracking. | ⚠️ begrundet |
+| III. "Medarbejdere MUST logge ind med Office 365" | Udviklings-login er dækket af undtagelsen i constitution v2.2.1: kun i udviklingsmiljøet, backend nægter at starte i produktion med den slået til, og den ligger isoleret i `auth/employee/`. | ✅ |
 | III. "Links til freelancere … tidsbegrænsede" | Engangskoder har samme egenskaber: uforudsigelige, tidsbegrænsede og kun adgang til egne data. | ✅ |
 | IV. Små filer, lag | Strukturen er routes → services → repositories. Ingen forretningslogik i routes eller komponenter. Én fil per ansvar, ca. 200 linjer. | ✅ |
 | V. Kun nødvendig dokumentation | README med kun formål og `make up`. CLAUDE.md er kort med henvisninger. Ingen ekstra docs ud over spec-mappen. | ✅ |
@@ -108,12 +108,14 @@ backend/
 │   ├── http/
 │   │   ├── errors.js        # HttpError og fejlhandler (ingen lækage)
 │   │   ├── session.js       # læs og sæt cookie, requireAuth
-│   │   └── authorize.js     # requireEmployee, requireAdmin
+│   │   └── authorize.js     # requireInternal, requireAdmin
 │   ├── auth/
-│   │   ├── employee/devLogin.route.js
+│   │   ├── employee/devLogin.route.js    # kun HTTP: kald service, startSession
+│   │   ├── employee/devLogin.service.js  # find aktiv medarbejder, hændelser
 │   │   ├── freelancer/code.route.js
-│   │   ├── freelancer/code.service.js
-│   │   └── logout.route.js
+│   │   ├── freelancer/code.service.js    # returnerer userId; sætter aldrig cookies
+│   │   ├── logout.route.js
+│   │   └── logout.service.js
 │   ├── users/
 │   │   ├── me.route.js
 │   │   ├── employees.route.js
@@ -121,14 +123,17 @@ backend/
 │   │   ├── freelancers.route.js
 │   │   └── freelancers.service.js
 │   ├── repositories/        # kun SQL: users, employees, freelancers, sessions, loginCodes, securityEvents
-│   ├── mail/sendMail.js     # nodemailer-transport, eneste mailmodul
+│   ├── mail/sendMail.js     # nodemailer-transport, eneste afsendermodul
+│   ├── mail/loginCodeMail.js # tekst til kodemail (bruger CODE_TTL_MIN)
 │   └── bootstrap/initialAdmin.js
 └── test/
-    ├── helpers.js           # start app, reset db, login-hjælpere, læs Mailpit
-    ├── freelancerLogin.test.js
+    ├── env.js               # sætter DATABASE_URL=TEST_DATABASE_URL, kræver *_test
+    ├── helpers.js           # start app, reset db, brugere og sessioner via repositories, læs Mailpit
     ├── devLogin.test.js
-    ├── permissions.test.js  # tabeldrevet over rettighedstabellen
-    └── users.test.js        # den sidste administrator, deaktivering, GDPR-sletning
+    ├── employees.test.js    # roller, den sidste administrator, deaktivering
+    ├── freelancers.test.js  # CRUD, GDPR-sletning
+    ├── freelancerLogin.test.js
+    └── permissions.test.js  # tabeldrevet over rettighedstabellen
 
 frontend/
 ├── Dockerfile
@@ -167,7 +172,10 @@ Frontendens routing er kun UX, og backend afviser alt uden adgang (FR-016). Ved 
 
 - **Fejlkoder**: 401 betyder ikke logget ind, og 403 betyder logget ind uden adgang. En freelancer, der kalder en intern route, får 403.
 - **Mails**: Alle mails normaliseres med `trim().toLowerCase()` i service-laget, før de valideres og gemmes.
-- **Ens svar**: Ved kodeanmodning er svaret ens for ukendt, deaktiveret og intern mail: 202 og samme arbejde. Mailen sendes uden at blokere svaret, og fejl logges uden selve koden.
+- **Ens svar**: Ved kodeanmodning svarer routen 202 med det samme, og selve arbejdet kører efter svaret. Svar og svartid er derfor ens for kendt, ukendt, deaktiveret og intern mail. Fejl logges uden selve koden.
+- **Kode-verificering**: Sker i én transaktion med `FOR UPDATE` på den nyeste kode, og kun for aktive freelancere. Ukendt mail giver samme 401 som en forkert kode.
+- **Middleware-rækkefølge**: `requireAuth` på beskyttede stier, derefter validator (`validateSecurity: false`) og så routes. Ukendte `/api`-stier giver en JSON-404.
+- **Lag**: Services returnerer data eller `userId` og sætter aldrig cookies. Kun routes kalder `startSession` og `endSession`.
 - **Logning**: Request-logging må ikke logge bodies på `/api/auth/*`.
 - **Hemmeligheder**: Kun `LOGIN_CODE_SECRET` er en hemmelighed. Sessionstokens er tilfældige og kræver ingen nøgle.
 
@@ -175,5 +183,5 @@ Frontendens routing er kun UX, og backend afviser alt uden adgang (FR-016). Ved 
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
-| Midlertidig udviklings-login for medarbejdere (III: Office 365) | Entra ID er bevidst udskudt, jf. brugerens krav. Uden udviklings-login kan featuren ikke testes. | At implementere Entra ID nu er uden for scope. Tvinges blokeringen i produktion (FR-008) og det isolerede modul (FR-009) igennem, kan afvigelsen ikke nå produktion. |
 | Root-`package.json` ud over de to apps | Én ESLint-config for begge apps (constitution II, én kilde) | En config per app ville duplikere reglerne. |
+| Navnelængde og telefonformat står både i `openapi.yaml` og som `CHECK` i migrationen | Databasen er sidste forsvar for dataintegritet. Den beskytter også mod fejl i service-koden og manuelle indgreb. | Kun API-validering ville lade ugyldige data ind via andre veje. Kun DB-`CHECK` ville give 500 i stedet for en pæn 400. Grænserne ændres sjældent, og en ændring kræver alligevel en migration. |

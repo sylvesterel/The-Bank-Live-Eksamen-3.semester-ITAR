@@ -88,7 +88,7 @@ Regler, der beregnes i stedet for at blive gemt:
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` |
 | `last_seen_at` | `timestamptz` | NOT NULL DEFAULT `now()` |
 
-En session er gyldig, når `last_seen_at > now() - 8 timer`, og brugeren har `is_active`. Det tjekkes i den samme query ved hver forespørgsel (FR-014). Deaktivering og log ud sletter brugerens sessioner. `last_seen_at` opdateres højst én gang per minut for at undgå en skrivning per forespørgsel.
+En session er gyldig, når `last_seen_at > now() - 8 timer`, og brugeren har `is_active`. Det tjekkes i den samme query ved hver forespørgsel (FR-014). Log ud sletter den aktuelle session. Deaktivering sletter alle brugerens sessioner. `last_seen_at` opdateres højst én gang per minut for at undgå en skrivning per forespørgsel.
 
 ### `security_event_type` (opslagstabel)
 
@@ -130,4 +130,10 @@ login_code:           udstedt ─┬─ korrekt kode ─────────
 
 - **Mindst én aktiv administrator (FR-019)**: Ved rolleændring eller deaktivering af en administrator låses administrator-rækkerne med `SELECT … FOR UPDATE`. Ændringen afvises, hvis resultatet ville være 0 aktive administratorer.
 - **Unik mail i hele systemet (FR-021)**: Håndhæves af UNIQUE på `app_user.email`. Service-laget oversætter brud på den til 409.
-- **Første administrator (FR-004)**: Ved opstart oprettes `INITIAL_ADMIN_EMAIL` og `INITIAL_ADMIN_NAME`, hvis der ikke findes nogen administrator. Det er idempotent.
+- **Første administrator (FR-004)**: Hvis der ved opstart ikke findes nogen **aktiv** administrator, gøres `INITIAL_ADMIN_EMAIL` til aktiv administrator:
+  - Er mailen ny, oprettes medarbejderen med `INITIAL_ADMIN_NAME`.
+  - Er den allerede en medarbejder, aktiveres vedkommende og får rollen admin.
+  - Tilhører den en freelancer, stopper processen med en klar fejl.
+  Det kan køres flere gange uden at ændre noget.
+- **Id'er**: `bigint` returneres som `Number` i JS. Det sættes én gang med `pg.types.setTypeParser(20, Number)` og er sikkert under 2^53.
+- **Rollenavn**: API'et returnerer både `role` (key) og `roleName` (fra `role.name`), så frontend aldrig mapper selv.

@@ -6,7 +6,7 @@ Bruges til at kontrollere, at featuren virker fra ende til anden. Endpoints er b
 ## Forudsætninger
 
 - Docker Desktop (eller Docker Engine med Compose v2) og `make`
-- `cp .env.example .env`, og udfyld derefter `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME` og `LOGIN_CODE_SECRET` lokalt
+- `cp .env.example .env`, og udfyld derefter **alle** nøgler i `.env`: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `LOGIN_CODE_SECRET` (mindst 32 tegn, fx `openssl rand -hex 32`), `INITIAL_ADMIN_EMAIL` og `INITIAL_ADMIN_NAME`. Resten (database-URL, SMTP, origin) er faste udviklingsværdier i `docker-compose.yml`.
 
 ## Start (SC-001, FR-001)
 
@@ -49,7 +49,7 @@ make up          # bygger og starter db, backend (kører migrationer), frontend,
    - Deaktivér freelanceren som medarbejder i et andet vindue.
    - **Forventet:** Freelancerens næste handling giver 401, og freelanceren sendes til login.
 8. **Udviklings-login er blokeret i produktion (FR-008)**
-   - Kør `NODE_ENV=production AUTH_DEV_LOGIN=true` mod backend.
+   - Kør `docker compose run --rm --no-deps -e NODE_ENV=production -e AUTH_DEV_LOGIN=true backend node src/server.js`.
    - **Forventet:** Processen stopper med en fejl ved opstart.
 
 ## Automatiske tests og lint

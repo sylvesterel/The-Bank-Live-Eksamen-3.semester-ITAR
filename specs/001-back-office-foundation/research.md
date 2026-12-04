@@ -13,7 +13,7 @@ dokumenteres kun de valg, der ligger inden for den ramme.
 
 ## 2. Request-validering og API-dokumentation (én kilde)
 
-- **Decision**: `backend/openapi.yaml` er eneste kilde. `express-openapi-validator` (5.6.x, understøtter Express 5) validerer alle requests mod filen ved grænsen. Swagger UI kører som containeren `swaggerapi/swagger-ui` med `SWAGGER_JSON=/spec/openapi.yaml` på port 8080. `additionalProperties: false` på alle request bodies.
+- **Decision**: `backend/openapi.yaml` er eneste kilde. Validatoren kører med `validateSecurity: false`, fordi cookie-tjekket kræver `cookie-parser` og ellers ville være et andet sted end `requireAuth`. Det er derfor `requireAuth` alene, der håndhæver auth. `requireAuth` mountes på beskyttede stier *før* validatoren, så anonyme kald får 401 og ikke 400 med skemadetaljer. `express-openapi-validator` (5.6.x, understøtter Express 5) validerer alle requests mod filen ved grænsen. Swagger UI kører som containeren `swaggerapi/swagger-ui` med `SWAGGER_JSON=/spec/openapi.yaml` på port 8080. `additionalProperties: false` på alle request bodies.
 - **Rationale**: Constitution II kræver ét sted per regel, og constitution III kræver skemavalidering på backend. Kravene i ClickUp (A3, A4, I7) kræver OpenAPI og Swagger UI i en container. Med zod plus en separat OpenAPI-fil ville skemaerne findes to steder.
 - **Alternatives**: zod plus en håndskrevet OpenAPI-fil (dobbelt definition) og zod-to-openapi (ekstra lag og en ekstra dependency).
 - **Kendt begrænsning**: På Express 5 konverteres query-parametre ikke til skemaets typer (issue #969). Featuren har ingen query-parametre. Kommer der nogen senere, konverteres de i handleren.
@@ -26,7 +26,7 @@ dokumenteres kun de valg, der ligger inden for den ramme.
 
 ## 4. Engangskode på mail (freelancere)
 
-- **Decision**: Koden laves med `crypto.randomInt(0, 1_000_000)` og nulfyldes til 6 cifre. Serveren gemmer `HMAC-SHA256(kode, LOGIN_CODE_SECRET)`, og koder sammenlignes med `crypto.timingSafeEqual`. Konstanterne ligger i `backend/src/config/auth.js`: gyldighed 10 minutter, 5 forsøg per kode og 3 anmodninger per 15 minutter. For en ukendt mail beregnes en HMAC alligevel, og der svares 202, så svartiden er den samme.
+- **Decision**: Koden laves med `crypto.randomInt(0, 1_000_000)` og nulfyldes til 6 cifre. Serveren gemmer `HMAC-SHA256(kode, LOGIN_CODE_SECRET)`, og koder sammenlignes med `crypto.timingSafeEqual`. Konstanterne ligger i `backend/src/config/auth.js`: gyldighed 10 minutter, 5 forsøg per kode og 3 anmodninger per 15 minutter. Routen svarer 202 med det samme og kører arbejdet (opslag, kode, mail) efter svaret. Svartiden afslører derfor ikke, om mailen findes. Fejl i det efterfølgende arbejde logges uden koden. Verificering sker i én transaktion med `SELECT … FOR UPDATE` på den nyeste kode, så samtidige gæt ikke kan omgå grænsen på 5 forsøg, og kun aktive freelancere kan logge ind.
 - **Rationale**: En almindelig hash af 6 cifre kan knækkes øjeblikkeligt. Med en HMAC og en hemmelig nøgle fra env er en lækket database ikke nok. Alt bygger på standardbiblioteket.
 - **Alternatives**: bcrypt/argon2 (unødigt for koder, der lever i 10 minutter og er begrænset til 5 forsøg), magic link (brugeren har valgt kode) og TOTP-app (fravalgt i afklaringen).
 
@@ -38,7 +38,7 @@ dokumenteres kun de valg, der ligger inden for den ramme.
 
 ## 6. Rate limiting
 
-- **Decision**: `express-rate-limit` (8.x) per IP på `/api/auth/*`: 20 forespørgsler per 15 minutter. Grænserne per mail og per kode tælles i databasen (se data-model). Standard-MemoryStore bruges.
+- **Decision**: `express-rate-limit` (8.x) per IP på `/api/auth/*`: 20 forespørgsler per 15 minutter. Konstanterne ligger i `config/auth.js`, og `createApp(config, { authIpLimit })` lader testene sætte en høj grænse. `app.set('trust proxy', TRUST_PROXY)`, og Vite-proxyen sender `X-Forwarded-For` (`xfwd: true`). Så er "per afsender" den rigtige klient og ikke proxyen. Grænserne per mail og per kode tælles i databasen (se data-model). Standard-MemoryStore bruges.
 - **Rationale**: Constitution III kræver rate limiting på auth-endpoints. Én backend-instans er nok til 11 interne brugere og 500 freelancere. Grænserne per konto skal overleve en genstart og ligger derfor i databasen.
 - **Alternatives**: Redis-store (der er ingen behov for flere instanser) og en egen limiter (genopfinder).
 - Markeres i koden med `ponytail: in-memory store, skift til delt store ved flere instanser`.
@@ -68,13 +68,13 @@ dokumenteres kun de valg, der ligger inden for den ramme.
 
 ## 11. Test
 
-- **Decision**: Backend bruger `node:test` (stabil i Node 26) og global `fetch` mod appen startet på en tilfældig port, mod en rigtig PostgreSQL-database `backoffice_test` (oprettet af et init-script i db-containeren) og mod Mailpit. Der laves ingen frontend-tests i denne feature, fordi den kun er UI-markup (constitution VI).
+- **Decision**: Backend bruger `node:test` (stabil i Node 26) og global `fetch` mod appen startet på en tilfældig port, mod en rigtig PostgreSQL-database `backoffice_test` (oprettet af et init-script i db-containeren) og mod Mailpit. `node --import ./test/env.js --test 'test/**/*.test.js'`: `env.js` sætter `DATABASE_URL` til `TEST_DATABASE_URL` og stopper, hvis databasenavnet ikke ender på `_test`, så testene aldrig kan tømme udviklingsdatabasen. Test-hjælperne opretter brugere og sessioner direkte via repositories og afhænger derfor ikke af routes fra senere historier. Der laves ingen frontend-tests i denne feature, fordi den kun er UI-markup (constitution VI).
 - **Testområder**: freelancer-kodeflow (ok, genbrug, 5 forkerte, ny kode ugyldiggør gammel, grænse for anmodninger, ens svar for ukendt mail), udviklings-login (afvist for ukendt eller deaktiveret, blokeret i produktion), rettighedstabellen (én tabeldrevet test over alle endpoints og roller), den sidste administrator, øjeblikkelig deaktivering og GDPR-sletning (sletning med SET NULL).
 - **Alternatives**: Jest/Vitest og supertest (overflødige med `node:test` og `fetch`).
 
 ## 12. Lint og CI
 
-- **Decision**: ESLint 10 med flad config, én `eslint.config.js` i roden (backend og frontend, plus `eslint-plugin-react-hooks` flat preset). Den ligger i en root-`package.json`, der kun har lint-devDependencies. GitHub Actions bruger ét workflow, `.github/workflows/ci.yml`, med `push: main` og `pull_request`, `concurrency` med cancel-in-progress og `paths`-filtre (ikke `docs/**`, `specs/**` eller `*.md`). Jobbet kører lint og backend-tests med en `postgres:18`- og en `mailpit`-servicecontainer.
+- **Decision**: ESLint 10 med flad config, én `eslint.config.js` i roden. `make lint` kører den i en `node:26-alpine`-container, så kun Docker og make kræves på værten. Lockfiles genereres i en container og committes, så `npm ci` virker. (backend og frontend, plus `eslint-plugin-react-hooks` flat preset). Den ligger i en root-`package.json`, der kun har lint-devDependencies. GitHub Actions bruger ét workflow, `.github/workflows/ci.yml`, med `push: main` og `pull_request`, `concurrency` med cancel-in-progress og `paths`-filtre (ikke `docs/**`, `specs/**` eller `*.md`). Jobbet skriver en CI-`.env` og kører de samme Makefile-mål som lokalt: `make up`, `make lint`, `make test` og `make down`. Kommandoerne er dermed defineret ét sted.
 - **Rationale**: Det opfylder constitution "Udviklingsworkflow" (et simpelt og billigt workflow).
 
 ## 13. Første administrator
