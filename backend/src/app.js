@@ -4,6 +4,8 @@ import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { artistsRouter } from './artists/artists.route.js';
+import { setupsRouter } from './artists/setups.route.js';
 import { devLoginRouter } from './auth/employee/devLogin.route.js';
 import { freelancerCodeRouter } from './auth/freelancer/code.route.js';
 import { logoutRouter } from './auth/logout.route.js';
@@ -42,7 +44,10 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use('/api/auth/freelancer/code', limiter());
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
-  app.use(['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers'], requireAuth);
+  app.use(
+    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups'],
+    requireAuth,
+  );
 
   app.use(
     OpenApiValidator.middleware({
@@ -69,6 +74,8 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(logoutRouter);
   app.use(employeesRouter);
   app.use(freelancersRouter);
+  app.use(artistsRouter);
+  app.use(setupsRouter);
 
   app.use('/api', notFoundApi);
   app.use(errorHandler);
