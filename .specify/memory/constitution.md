@@ -1,12 +1,16 @@
 <!--
 Sync Impact Report
-- Version: 1.1.0 → 1.2.0 (MINOR: commit-regler i Udviklingsworkflow — små commits,
-  co-authors Nola + Johanne, ingen AI-co-author, agenter pusher aldrig)
-- Earlier: 1.0.0 → 1.1.0 (MINOR: udvidet vejledning)
-- Modified principles: I (abstraktion præciseret), II (rate limiting, helmet, CORS),
-  III (blød filgrænse ~200 linjer)
-- Modified sections: Udviklingsworkflow (CI-gate uden krav om branch protection)
-- Added/removed sections: none
+- Version: 1.2.0 → 2.0.0 (MAJOR: sikkerhedsprincippet omdefineret fra "bankapplikation"
+  til musikbureauets Back Office; nyt produktprincip; principper omnummereret)
+- Added principles: I. Produktet og kunden (SystemOne som eneste sandhed, mennesket bevares,
+  korrekthed før hastighed, synlighed pr. modtager, processen må ikke hænge, mail og link)
+- Modified principles: I → II (Rodårsag, genbrug og single source of truth, uændret indhold);
+  II → III (Sikkerhed først: pengeoverførsler og passwords fjernet; Office 365-login,
+  tidsbegrænsede links, rollebaseret adgang, CSV-validering og GDPR tilføjet);
+  III → IV, IV → V, V → VI (kun omnummereret)
+- Modified sections: Udviklingsworkflow ("før aflevering" → "før merge")
+- Removed sections: none
+- Templates: plan-template "Constitution Check" læser constitutionen ved kørsel; ingen ændring
 - Deferred TODOs: none
 -->
 
@@ -14,7 +18,28 @@ Sync Impact Report
 
 ## Core Principles
 
-### I. Rodårsag, genbrug og single source of truth
+### I. Produktet og kunden
+
+- SystemOne MUST være eneste sandhed for showdata. Back Office MUST aldrig rette showdata
+  selv, men foreslå rettelser, som udføres i SystemOne. Back Office MUST aldrig skrive til
+  SystemOne eller gøre ikke-offentlige shows offentlige.
+- Showdata MUST komme ind gennem ét udskifteligt importmodul, så CSV-upload kan erstattes af
+  SystemOnes API uden ændringer i resten af systemet.
+- Mennesket MUST bevares: intet sendes fuldautomatisk til artister, musikere eller crew. En
+  medarbejder godkender før udsendelse og kan tilføje sin egen personlige tekst.
+- Korrekthed går forud for hastighed. Dato, tid, sted og honorar i en udsendt tourplan MUST
+  stemme med seneste import. En faktuel fejl i en udsendt plan er en kritisk fejl.
+- Hver modtager MUST kun se de datoer, der er udgivet til dem. Honorar MUST aldrig vises for
+  band, crew eller produktion.
+- Processen må ikke hænge: alt, der venter, MUST have en synlig ansvarlig og en frist. En
+  freelancer, der ikke svarer inden fristen, regnes som ledig.
+- Freelancere MUST kunne læse og svare via mail og link uden at oprette en konto.
+
+Begrundelse: Kundens værdi er relationen til artister og hold. Artisten er arbejdsgiver og
+bestemmer, og freelancere arbejder under usikre vilkår, hvor én forkert dato koster dem
+arbejde. Løsningen må gøre processen hurtigere, men aldrig upersonlig eller upræcis.
+
+### II. Rodårsag, genbrug og single source of truth
 
 - Fejl MUST løses ved rodårsagen. Patches, workarounds og symptombehandling er ikke tilladt.
 - Før ny kode skrives, MUST eksisterende kode, standardbibliotek og installerede dependencies
@@ -28,25 +53,31 @@ Sync Impact Report
 
 Begrundelse: Patches og duplikeret logik er den primære kilde til fejl, der kommer igen.
 
-### II. Sikkerhed først (NON-NEGOTIABLE)
+### III. Sikkerhed først (NON-NEGOTIABLE)
 
 - Al input fra klienten MUST valideres på backend ved grænsen (route/controller) med et skema.
-  Frontend-validering er kun UX.
+  Frontend-validering er kun UX. CSV-upload MUST valideres på filtype, størrelse og kolonner.
 - Databaseadgang MUST bruge parametriserede queries. SQL må aldrig bygges via string-konkatenering.
-- Hemmeligheder MUST komme fra environment-variabler. `.env` MUST aldrig committes; en
-  `.env.example` uden værdier er sandheden for hvilke variabler der findes.
-- Passwords MUST hashes med en anerkendt algoritme (bcrypt eller argon2). Aldrig egen kryptografi.
-- Pengebeløb MUST lagres og regnes som heltal (øre) eller `NUMERIC`, aldrig som float.
-  Pengeoverførsler MUST ske i én databasetransaktion.
-- Autorisation MUST tjekkes på backend for hver beskyttet ressource, også ejerskab af data.
+- Hemmeligheder (fx DB-kodeord og Office 365-nøgler) MUST komme fra environment-variabler.
+  `.env` MUST aldrig committes; en `.env.example` uden værdier er sandheden for hvilke
+  variabler der findes.
+- Medarbejdere MUST logge ind med Office 365. Systemet MUST ikke gemme medarbejderpasswords.
+- Links til freelancere MUST være uforudsigelige, tidsbegrænsede og kun give adgang til den
+  pågældende freelancers egne datoer.
+- Adgang MUST være rollebaseret og tjekkes på backend for hver beskyttet ressource, også
+  ejerskab af data. Frontend skjuler kun; den beskytter ikke.
+- Persondata om freelancere MUST begrænses til det nødvendige (navn, mail, telefon), og der
+  MUST være en defineret regel for sletning (GDPR).
+- Honorarer MUST lagres og regnes som heltal (øre) eller `NUMERIC`, aldrig som float.
 - Fejlsvar til klienten MUST ikke lække stack traces, SQL eller interne detaljer.
 - Login og andre auth-endpoints MUST være rate-limited.
 - Backend MUST sætte security headers via `helmet`, og CORS MUST kun tillade frontendens
   egen origin.
 
-Begrundelse: Det er en bankapplikation. Én sikkerhedsfejl vejer tungere end enhver feature.
+Begrundelse: Systemet indeholder persondata om ca. 500 freelancere og fortrolige honorarer.
+Ét læk skader kundens tillidsforhold til artister og hold mere end enhver manglende feature.
 
-### III. Små filer, klar ansvarsfordeling
+### IV. Små filer, klar ansvarsfordeling
 
 - Arkitekturen er tre lag: frontend, backend, database. Lagene MUST kun kommunikere via
   backend-API'et. Frontend taler aldrig direkte med databasen.
@@ -60,7 +91,7 @@ Begrundelse: Det er en bankapplikation. Én sikkerhedsfejl vejer tungere end enh
 Begrundelse: Små filer med ét ansvar er lette at læse, teste og ændre for både mennesker og
 agenter.
 
-### IV. Kun nødvendig dokumentation
+### V. Kun nødvendig dokumentation
 
 - Kodekommentarer MUST forklare *hvorfor*, aldrig *hvad*. Koden skal kunne læses i sig selv.
   Agenter og udviklere skal læse koden, ikke stole blindt på kommentarer.
@@ -73,10 +104,10 @@ agenter.
 
 Begrundelse: Overflødig dokumentation forældes, modsiger koden og bliver støj.
 
-### V. Pragmatisk test
+### VI. Pragmatisk test
 
-- Kerne-logik (penge, auth, autorisation, validering) MUST have tests. Trivielle funktioner,
-  ren UI-markup og getters behøver ikke.
+- Kerne-logik (import og datarensning, honorar, auth, autorisation, synlighed, validering)
+  MUST have tests. Trivielle funktioner, ren UI-markup og getters behøver ikke.
 - Tests MUST være få, hurtige og meningsfulde: én test, der fejler, hvis logikken brydes,
   frem for mange tests af det samme.
 - Backend-tests SHOULD ramme API'et mod en rigtig PostgreSQL (via Docker) frem for tunge mocks.
@@ -113,7 +144,7 @@ Begrundelse: Tests skal fange regressioner i det, der betyder noget, uden at bli
   ```
 - Agenter MUST aldrig pushe. Push sker kun manuelt af en udvikler, hvilket også sparer
   GitHub Actions-compute.
-- CI MUST køre lint og tests. CI MUST være grøn på `main` før aflevering, og en rød kørsel
+- CI MUST køre lint og tests. CI MUST være grøn, før der merges til `main`, og en rød kørsel
   rettes ved rodårsagen før nyt arbejde.
 
 ## Governance
@@ -126,4 +157,4 @@ MAJOR ved fjernede eller omdefinerede principper, MINOR ved nye principper eller
 PATCH ved præciseringer. Kompleksitet, der bryder et princip, MUST begrundes eksplicit i
 den pågældende plan.
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-02
+**Version**: 2.0.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
