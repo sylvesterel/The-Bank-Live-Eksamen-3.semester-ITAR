@@ -1,20 +1,4 @@
-<!--
-Sync Impact Report
-- Version: 1.2.0 → 2.0.0 (MAJOR: sikkerhedsprincippet omdefineret fra "bankapplikation"
-  til musikbureauets Back Office; nyt produktprincip; principper omnummereret)
-- Added principles: I. Produktet og kunden (SystemOne som eneste sandhed, mennesket bevares,
-  korrekthed før hastighed, synlighed pr. modtager, processen må ikke hænge, mail og link)
-- Modified principles: I → II (Rodårsag, genbrug og single source of truth, uændret indhold);
-  II → III (Sikkerhed først: pengeoverførsler og passwords fjernet; Office 365-login,
-  tidsbegrænsede links, rollebaseret adgang, CSV-validering og GDPR tilføjet);
-  III → IV, IV → V, V → VI (kun omnummereret)
-- Modified sections: Udviklingsworkflow ("før aflevering" → "før merge")
-- Removed sections: none
-- Templates: plan-template "Constitution Check" læser constitutionen ved kørsel; ingen ændring
-- Deferred TODOs: none
--->
-
-# The Bank Live Constitution
+# The Back Office Constitution
 
 ## Core Principles
 
@@ -125,6 +109,13 @@ Begrundelse: Tests skal fange regressioner i det, der betyder noget, uden at bli
   (fx `make up`, `make down`, `make test`, `make migrate`). Kommandoer defineres ét sted.
 - Nye dependencies MUST begrundes: de skal løse noget, som stdlib, platformen eller en
   eksisterende dependency ikke allerede løser.
+- **Design**: Design-tokens (farver, typografi, afstande) MUST defineres ét sted, i
+  Tailwind-temaet. Komponenter bruger tokens, aldrig hårdkodede værdier.
+- Skrifttyper MUST hostes af applikationen selv. Ingen Google Fonts eller anden ekstern CDN,
+  da det sender brugernes IP-adresser til tredjepart (GDPR).
+- Alert-farven (rød) MUST kun bruges til ting, der kræver handling. Aldrig som pynt.
+- Mockups i `docs/design/` er kun visuel reference for udseende og flow. De følger hverken
+  stack eller principper og MUST ikke kopieres som kode.
 
 ## Udviklingsworkflow
 
@@ -157,4 +148,4 @@ MAJOR ved fjernede eller omdefinerede principper, MINOR ved nye principper eller
 PATCH ved præciseringer. Kompleksitet, der bryder et princip, MUST begrundes eksplicit i
 den pågældende plan.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
+**Version**: 2.1.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
