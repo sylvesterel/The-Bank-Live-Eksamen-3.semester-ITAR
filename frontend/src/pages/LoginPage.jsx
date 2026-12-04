@@ -1,13 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { api } from '../api.js';
 import useMe from '../auth/useMe.js';
 import Button from '../components/Button.jsx';
-import ErrorText from '../components/ErrorText.jsx';
-import Field from '../components/Field.jsx';
 import Logo from '../components/Logo.jsx';
 import MicrosoftLogo from '../components/MicrosoftLogo.jsx';
 import Tabs from '../components/Tabs.jsx';
+import DevLoginDialog from './DevLoginDialog.jsx';
 import FreelancerLogin from './FreelancerLogin.jsx';
 
 const today = new Date().toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -17,27 +15,15 @@ const tabs = [
   { id: 'freelancer', label: 'Freelancer' },
 ];
 
-// Indtil Entra ID er sat op, erstatter mailformularen Microsoft-redirect lokalt.
-// Flaget styrer kun UI; backend afviser dev-login uden for udvikling.
+// Indtil Entra ID er sat op, åbner knappen lokalt en mail-dialog i stedet for Microsoft-redirect.
 const devLoginAvailable = import.meta.env.DEV;
 
 function EmployeeLogin({ onLoggedIn }) {
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [showDevForm, setShowDevForm] = useState(false);
+  const dialogRef = useRef(null);
 
-  async function devLogin(event) {
-    event.preventDefault();
-    const { email } = Object.fromEntries(new FormData(event.currentTarget));
-    setError('');
-    setBusy(true);
-    try {
-      await api('/api/auth/dev-login', { method: 'POST', body: { email } });
-      await onLoggedIn('/');
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
+  function openDevLogin() {
+    dialogRef.current.showModal();
+    dialogRef.current.querySelector('input').focus();
   }
 
   return (
@@ -45,8 +31,8 @@ function EmployeeLogin({ onLoggedIn }) {
       <p className="max-w-[34ch] leading-relaxed">Brug den samme konto som til Outlook og Teams.</p>
       <Button
         disabled={!devLoginAvailable}
-        aria-expanded={devLoginAvailable ? showDevForm : undefined}
-        onClick={() => setShowDevForm(true)}
+        aria-haspopup={devLoginAvailable ? 'dialog' : undefined}
+        onClick={openDevLogin}
         size="lg"
         className="group w-full"
       >
@@ -60,17 +46,7 @@ function EmployeeLogin({ onLoggedIn }) {
           <span className="text-[11px]">Kommer snart</span>
         )}
       </Button>
-
-      {showDevForm && (
-        <form onSubmit={devLogin} className="flex flex-col gap-5 border-t border-soft pt-6">
-          <h2 className="text-[11px] text-muted">Lokal udvikling: skriv din arbejdsmail</h2>
-          <Field label="Mail" name="email" type="email" autoComplete="email" autoFocus required />
-          <Button type="submit" disabled={busy}>
-            Log ind <span aria-hidden="true">→</span>
-          </Button>
-          <ErrorText>{error}</ErrorText>
-        </form>
-      )}
+      {devLoginAvailable && <DevLoginDialog ref={dialogRef} onLoggedIn={onLoggedIn} />}
     </div>
   );
 }
@@ -104,7 +80,7 @@ export default function LoginPage() {
         </div>
         <div className="relative">
           <p className="mb-5 text-[11px] opacity-80">Iiiinternal since forever</p>
-          <Logo className="-ml-10 text-[clamp(48px,6.8vw,130px)]" />
+          <Logo className="-ml-10 w-[min(100%,620px)]" />
         </div>
         <footer className="relative flex items-center justify-between gap-4 text-[11px] opacity-80">
           <span>/00 — Medarbejdere &amp; freelancere</span>

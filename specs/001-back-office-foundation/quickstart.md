@@ -24,7 +24,7 @@ make up          # bygger og starter db, backend (kører migrationer), frontend,
 ## Scenarier
 
 1. **Første administrator og lokal login (US1)**
-   - Vælg "Medarbejder", klik "Log ind med Microsoft", og skriv `INITIAL_ADMIN_EMAIL` i mailfeltet, der kommer frem (kun lokalt).
+   - Vælg "Medarbejder", klik "Log ind med Microsoft", og skriv `INITIAL_ADMIN_EMAIL` i popup-vinduet (kun lokalt).
    - **Forventet:** Dashboardet viser dit navn, rollen "Administrator" og menuen Overblik, Freelancere og Medarbejdere. Overblikket viser en tom tilstand. "Log ud" sender dig tilbage til login.
 2. **Ukendt medarbejder (US1-3)**
    - Brug udviklings-login med en mail, der ikke er registreret.
