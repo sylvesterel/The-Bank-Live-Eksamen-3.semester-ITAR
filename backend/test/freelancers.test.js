@@ -17,38 +17,32 @@ beforeEach(async () => {
   asAdmin = api(app.baseUrl, await sessionFor((await createEmployee({ role: 'admin' })).id));
 });
 
-const newFreelancer = (email) => ({ name: 'Ny Freelancer', email, phone: '+45 11223344' });
-
-test('medarbejder opretter en freelancer og får 201', async () => {
-  const res = await asEmployee('/api/freelancers', {
-    method: 'POST',
-    body: newFreelancer('Fri@Test.local'),
-  });
-  assert.equal(res.status, 201);
-  assert.equal(res.body.email, 'fri@test.local');
-  assert.equal(res.body.phone, '+45 11223344');
-  assert.equal(res.body.isActive, true);
-
-  const list = await asEmployee('/api/freelancers');
-  assert.equal(list.status, 200);
+test('listen viser freelancere med setups', async () => {
+  const { id } = await createFreelancer();
+  const res = await asEmployee('/api/freelancers');
+  assert.equal(res.status, 200);
   assert.deepEqual(
-    list.body.map((f) => f.id),
-    [res.body.id],
+    res.body.map((f) => [f.id, f.setups]),
+    [[id, []]],
   );
 });
 
+test('standalone-oprettelse findes ikke længere (FR-020)', async () => {
+  const body = { name: 'Ny', email: 'ny@example.com', phone: '+45 11223344' };
+  assert.equal((await asEmployee('/api/freelancers', { method: 'POST', body })).status, 405);
+});
+
 test('en mail, der tilhører en medarbejder, giver 409', async () => {
+  const { id } = await createFreelancer();
   const employee = await createEmployee();
-  const res = await asEmployee('/api/freelancers', { method: 'POST', body: newFreelancer(employee.email) });
+  const res = await asEmployee(`/api/freelancers/${id}`, { method: 'PATCH', body: { email: employee.email } });
   assert.equal(res.status, 409);
   assert.equal(res.body.error.code, 'conflict');
 });
 
 test('ugyldig telefon giver 400', async () => {
-  const res = await asEmployee('/api/freelancers', {
-    method: 'POST',
-    body: { ...newFreelancer('tlf@test.local'), phone: 'ring til mig' },
-  });
+  const { id } = await createFreelancer();
+  const res = await asEmployee(`/api/freelancers/${id}`, { method: 'PATCH', body: { phone: 'ring til mig' } });
   assert.equal(res.status, 400);
 });
 

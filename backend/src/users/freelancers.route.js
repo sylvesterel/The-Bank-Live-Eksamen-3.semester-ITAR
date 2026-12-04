@@ -8,10 +8,6 @@ freelancersRouter.get('/api/freelancers', requireInternal, async (req, res) => {
   res.json(await freelancers.list());
 });
 
-freelancersRouter.post('/api/freelancers', requireInternal, async (req, res) => {
-  res.status(201).json(await freelancers.create(req.user.id, req.body));
-});
-
 freelancersRouter.patch('/api/freelancers/:id', requireInternal, async (req, res) => {
   res.json(await freelancers.update(req.user.id, Number(req.params.id), req.body));
 });

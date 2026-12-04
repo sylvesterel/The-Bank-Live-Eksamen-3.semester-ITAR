@@ -11,16 +11,6 @@ export function list() {
   return freelancers.list(getPool());
 }
 
-export function create(actorUserId, { name, email, phone }) {
-  return withTransaction(async (client) => {
-    const id = await freelancers
-      .insert(client, { name, email: normalizeEmail(email), phone })
-      .catch(rethrowEmailConflict);
-    await securityEvents.record(client, 'user_created', { actorUserId, subjectUserId: id });
-    return freelancers.findById(client, id);
-  });
-}
-
 export function update(actorUserId, id, { name, email, phone, isActive }) {
   return withTransaction(async (client) => {
     const current = await freelancers.findById(client, id);
