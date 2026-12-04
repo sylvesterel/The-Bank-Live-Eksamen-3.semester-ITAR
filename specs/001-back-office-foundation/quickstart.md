@@ -61,6 +61,27 @@ make lint
 
 **Forventet:** Begge er grønne. Testene dækker auth-flows, rettighedstabellen, den sidste administrator og blokeringen af udviklings-login i produktion. Se [plan.md](plan.md), afsnittet om test.
 
+## Målinger (succeskriterier)
+
+Tag tid med et stopur, og notér resultatet her, når scenarierne er kørt.
+
+| Kriterium | Måling | Mål | Resultat |
+|-----------|--------|-----|----------|
+| SC-001 | Fra `git clone` (med `.env` udfyldt) til login-siden vises | < 10 min | |
+| SC-002 | Fra login-siden til dashboardet (scenarie 1) | < 30 s | |
+| SC-003 | Freelancer fra login-siden til "Mine shows", inklusive at hente koden i Mailpit (scenarie 5) | < 2 min | |
+| SC-004 | Registrér en medarbejder og en freelancer (scenarie 3 og 5) | < 1 min hver | |
+
+## 3NF-gennemgang (SC-008)
+
+Gå hver tabel i `backend/migrations/001_init.sql` igennem og svar ja/nej:
+
+- Afhænger hver ikke-nøgle-kolonne af hele primærnøglen og kun af den (ingen transitive afhængigheder)?
+- Findes nogen oplysning to steder? For eksempel rollenavn uden for `role` eller e-mail uden for `app_user`.
+- Gemmes nogen afledt værdi, som kunne beregnes, fx udløb, "nyeste kode" eller "gyldig"?
+
+Resultat: _(udfyldes ved gennemgang)_
+
 ## Stop
 
 ```bash
