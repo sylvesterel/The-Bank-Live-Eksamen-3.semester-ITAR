@@ -24,7 +24,7 @@ make up          # bygger og starter db, backend (kører migrationer), frontend,
 ## Scenarier
 
 1. **Første administrator og lokal login (US1)**
-   - Vælg "Medarbejder" og "Log ind (udvikling)", og skriv `INITIAL_ADMIN_EMAIL`.
+   - Vælg "Medarbejder", klik "Log ind med Microsoft", og skriv `INITIAL_ADMIN_EMAIL` i mailfeltet, der kommer frem (kun lokalt).
    - **Forventet:** Dashboardet viser dit navn, rollen "Administrator" og menuen Overblik, Freelancere og Medarbejdere. Overblikket viser en tom tilstand. "Log ud" sender dig tilbage til login.
 2. **Ukendt medarbejder (US1-3)**
    - Brug udviklings-login med en mail, der ikke er registreret.
@@ -80,7 +80,12 @@ Gå hver tabel i `backend/migrations/001_init.sql` igennem og svar ja/nej:
 - Findes nogen oplysning to steder? For eksempel rollenavn uden for `role` eller e-mail uden for `app_user`.
 - Gemmes nogen afledt værdi, som kunne beregnes, fx udløb, "nyeste kode" eller "gyldig"?
 
-Resultat: _(udfyldes ved gennemgang)_
+Resultat (04.12.2026): Ja til første spørgsmål og nej til de to andre for alle 8 tabeller.
+- `role` og `security_event_type` er opslagstabeller. Navne og nøgler findes kun her.
+- `app_user` er den eneste kilde til mail, navn og aktiv-status.
+- `employee` og `freelancer` har kun subtype-attributter (rolle og telefon). Kolonnen `kind` i dem er en konstant, der kun bruges til den sammensatte fremmednøgle, som sikrer, at en bruger kun er én type. Den afhænger af nøglen og gentager ingen ændrelig oplysning.
+- `login_code` og `session` gemmer kun tidsstempler og tællere. Udløb, "nyeste" og "gyldig" beregnes ud fra konstanterne i `config/auth.js`.
+- `security_event` refererer kun til id'er.
 
 ## Stop
 

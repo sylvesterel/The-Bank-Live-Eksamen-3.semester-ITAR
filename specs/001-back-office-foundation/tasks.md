@@ -473,7 +473,7 @@ description: "Tasks for 001-back-office-foundation"
   Kommandoerne er dermed defineret ét sted.
 - [X] T049 Tilføj måling til `specs/001-back-office-foundation/quickstart.md`: tag tid på SC-001 (ny klon til login-side), SC-002 (login til dashboard), SC-003 (freelancer til overblik) og SC-004 (registrering). Tilføj et punkt "3NF-gennemgang" (SC-008), der tjekker hver tabel i `001_init.sql` for afledte eller gentagne værdier og noterer resultatet.
 - [X] T050 [P] Skriv `README.md` (hvad projektet er, `cp .env.example .env`, udfyld nøglerne og `make up`). Skriv også `CLAUDE.md` på højst 10 linjer med henvisninger til constitution, `specs/` og quickstart. Intet andet.
-- [ ] T051 Kør alle scenarier i quickstart manuelt efter `make reset && make up`, inklusive tidsmålinger og 3NF-gennemgang. Kør derefter et oprydningstjek **i `backend/src` og `frontend/src`**:
+- [X] T051 Kør alle scenarier i quickstart manuelt efter `make reset && make up`, inklusive tidsmålinger og 3NF-gennemgang. Kør derefter et oprydningstjek **i `backend/src` og `frontend/src`**:
   - Ingen fil over ca. 200 linjer uden begrundelse.
   - Ingen hex-farver uden for `frontend/src/index.css`.
   - Ingen `fonts.googleapis`.
