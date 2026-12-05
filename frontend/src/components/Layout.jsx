@@ -11,6 +11,7 @@ const menu = [
   { to: '/shows', label: 'Shows' },
   { to: '/opgaver', label: 'Opgaver' },
   { to: '/medarbejdere', label: 'Medarbejdere', role: 'admin' },
+  { to: '/indstillinger', label: 'Indstillinger', role: 'admin' },
 ];
 
 export default function Layout() {
