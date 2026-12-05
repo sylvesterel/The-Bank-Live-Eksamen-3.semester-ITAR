@@ -51,3 +51,5 @@ export function shortDate(start, end) {
 
 const monthFormat = new Intl.DateTimeFormat('da-DK', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const monthText = (date) => monthFormat.format(utc(date));
+
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

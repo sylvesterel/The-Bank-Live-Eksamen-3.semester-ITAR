@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router';
 import useList from './useList.js';
 
 // Fælles for koordinatorens gennemgang og agentens tjek-up: shows og åbne rettelser.
@@ -21,4 +22,27 @@ export default function useTourplan(showsPath) {
     run,
     load,
   };
+}
+
+// Kun ændringerne på ét trin (fx 'coordinator', 'sent', 'checked'); shows uden nogen falder fra.
+export const showsAt = (shows, step) =>
+  shows
+    .map((show) => ({ ...show, changes: show.changes.filter((c) => c.step === step) }))
+    .filter((show) => show.changes.length > 0);
+
+// Det åbne show står i URL'en (?show=), så en genindlæsning eller et delt link åbner samme show. replace, så
+// tilbage-knappen forlader siden i stedet for at gå gennem hvert show, man har kigget på.
+export function useOpenShow() {
+  const [params, setParams] = useSearchParams();
+  const id = Number(params.get('show')) || null;
+  const setId = (next) =>
+    setParams(
+      (p) => {
+        if (next) p.set('show', next);
+        else p.delete('show');
+        return p;
+      },
+      { replace: true },
+    );
+  return [id, setId];
 }

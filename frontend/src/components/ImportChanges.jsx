@@ -6,7 +6,7 @@ import Table from './Table.jsx';
 const artistOf = (name) => name.slice(0, name.lastIndexOf(' - ')) || name;
 
 // Samme nøgler som summary og changes i API'et; key er også mærket i Badges.
-const kinds = [
+export const kinds = [
   { key: 'new', label: 'Nye shows', count: 'nye' },
   { key: 'changed', label: 'Ændrede shows', count: 'ændrede' },
   { key: 'missing', label: 'Mangler i SystemOne', count: 'mangler' },
