@@ -4,6 +4,7 @@ import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { agentRouter } from './artists/agent.route.js';
 import { artistsRouter } from './artists/artists.route.js';
 import { importRouter } from './artists/import/import.route.js';
 import { setupsRouter } from './artists/setups.route.js';
@@ -52,7 +53,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
   app.use(
-    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks'],
+    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks', '/api/employee-options'],
     requireAuth,
   );
   app.use(['/api/artist-imports', '/api/show-imports'], requireAuth, importBody);
@@ -83,6 +84,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(employeesRouter);
   app.use(freelancersRouter);
   app.use(artistsRouter);
+  app.use(agentRouter);
   app.use(setupsRouter);
   app.use(importRouter);
   app.use(showImportRouter);

@@ -50,10 +50,17 @@ export async function findDetail(client, id) {
          ), '[]') AS members
          FROM setup s WHERE s.artist_id = a.id
        ) x
-     ), '[]') AS setups
+     ), '[]') AS setups,
+     (SELECT json_build_object('id', u.id, 'name', u.name, 'active', u.is_active)
+      FROM app_user u WHERE u.id = a.agent_user_id) AS agent
      FROM artist a
      WHERE a.id = $1`,
     [id],
   );
   return rows[0] ?? null;
+}
+
+export async function setAgent(client, id, userId) {
+  const { rowCount } = await client.query('UPDATE artist SET agent_user_id = $2 WHERE id = $1', [id, userId]);
+  return rowCount === 1;
 }

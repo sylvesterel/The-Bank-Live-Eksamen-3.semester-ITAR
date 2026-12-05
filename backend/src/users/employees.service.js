@@ -9,6 +9,10 @@ export function list() {
   return employees.list(getPool());
 }
 
+export function options() {
+  return employees.listActiveOptions(getPool());
+}
+
 export function create(actorUserId, { name, email, role }) {
   return withTransaction(async (client) => {
     const id = await employees

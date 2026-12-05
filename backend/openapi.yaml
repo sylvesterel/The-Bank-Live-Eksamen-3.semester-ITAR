@@ -130,6 +130,25 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /employee-options:
+    get:
+      summary: Aktive medarbejdere til valg af agent og koordinator (interne)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: { type: integer, format: int64 }
+                    name: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
   /employees/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -213,13 +232,35 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
-      summary: En artist med setups og tilknyttede freelancere (interne)
+      summary: En artist med agent, setups og tilknyttede freelancere (interne)
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ArtistDetail' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /artists/{id}/agent:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      summary: Vælg artistens agent, en aktiv medarbejder, eller null for ingen (interne)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId]
+              properties:
+                userId: { type: integer, format: int64, minimum: 1, nullable: true }
+      responses:
+        '204': { description: Gemt }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -766,10 +807,19 @@ components:
               memberCount: { type: integer }
     ArtistDetail:
       type: object
-      required: [id, name, setups]
+      required: [id, name, setups, agent]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
+        agent:
+          type: object
+          nullable: true
+          description: 'Artistens agent. active false betyder deaktiveret, og den tæller som ingen agent'
+          required: [id, name, active]
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+            active: { type: boolean }
         setups:
           type: array
           items:
