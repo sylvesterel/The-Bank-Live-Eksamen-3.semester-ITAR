@@ -7,16 +7,29 @@ import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import { dateText, feeText, weekday } from '../format.js';
 
+// Row og ShowRef har samme felter, så én linje beskriver både en række i filen og et eksisterende show.
 const show = (s) =>
-  `${weekday(s.startDate, s.endDate)} ${dateText(s.startDate, s.endDate)} · ${s.venue}, ${s.city} · ${s.systemoneName}`;
-const fieldChange = (f) => `${f.field}: ${f.from ?? '–'} → ${f.to ?? '–'}`;
+  [
+    `${weekday(s.startDate, s.endDate)} ${dateText(s.startDate, s.endDate)}`,
+    s.timeText,
+    `${s.venue}, ${s.city}`,
+    s.systemoneName,
+    feeText(s.fee),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+const fieldChange = (f) => `${f.label}: ${f.from ?? '–'} → ${f.to ?? '–'}`;
 
 // Samme nøgler som summary og changes i API'et, så tal og lister deler overskrifter.
 const kinds = [
-  { key: 'new', label: 'Nye shows', line: (r) => `Række ${r.row}: ${show(r)} · ${feeText(r.fee)}` },
-  { key: 'changed', label: 'Ændrede shows', line: (c) => `Række ${c.row}: ${c.fields.map(fieldChange).join(' · ')}` },
+  { key: 'new', label: 'Nye shows', line: (r) => `Række ${r.row}: ${show(r)}` },
+  {
+    key: 'changed',
+    label: 'Ændrede shows',
+    line: (c) => `Række ${c.row}: ${show(c.show)} — ${c.fields.map(fieldChange).join(' · ')}`,
+  },
   { key: 'missing', label: 'Mangler i SystemOne', line: show },
-  { key: 'returned', label: 'Tilbage i SystemOne', line: show },
+  { key: 'returned', label: 'Tilbage i SystemOne', line: (r) => `Række ${r.row}: ${show(r.show)}` },
   { key: 'possible', label: 'Mulige match' },
   { key: 'newSetups', label: 'Nye setups', line: (name) => name },
 ];
@@ -42,7 +55,7 @@ function PossibleMatches({ possible, choices, onChoose }) {
         <Field
           key={p.row}
           as="select"
-          label={`Række ${p.row}`}
+          label={`Række ${p.row}: ${show(p)}`}
           value={choices[p.row] ?? ''}
           onChange={(event) => onChoose(p.row, event.target.value)}
         >
