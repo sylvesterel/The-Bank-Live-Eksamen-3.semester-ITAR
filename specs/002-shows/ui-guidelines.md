@@ -146,7 +146,7 @@ Esc lukker, og fokus vender tilbage til rækken. Rækken bagved er markeret `bg-
 **Pipeline** (`RoundPipeline`): seks lige brede felter på én linje, `grid-cols-6`, adskilt af
 `border-l border-ink`. Hvert felt: `01` i label-stil, trinnavn i mono `font-medium`, og en linje under.
 - *Afsluttet:* `bg-mint`, ■, "Godkendt af Admin, man 07.12 09.14".
-- *Aktiv:* `bg-ink text-paper`, ▶, frist; blockers som kort `normal-case`-tekst.
+- *Aktiv:* `bg-ink text-paper`, ▶, frist. Blockers står ikke i feltet, men ét sted: ved trinnets godkendelsesknap, højst 2 dæmpede linjer med én samlet sætning per årsag (fx "10 artister mangler gennemgang").
 - *Låst:* `border-dashed border-muted text-muted`, ○.
 - *Overskredet frist:* kun fristen får `bg-alert text-ink`.
 

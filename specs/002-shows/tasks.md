@@ -562,7 +562,7 @@ description: "Tasks for 002-shows"
   - `frontend/src/pages/ArtistEditPage.jsx` (`/artister/:id/rediger`) til agentvalg. Setups og personer bliver på artistsiden (som FR-044).
   - `FreelancerEditPage` henter freelanceren fra den eksisterende liste (`GET /api/freelancers`), med en `ponytail:`-kommentar om at tilføje `GET /freelancers/{id}`, hvis listen bliver stor (L5).
   - Showsiden (`ShowPage.jsx`) åbner `CorrectionPanel` med knappen "Ret show". Shows rettes altid i sidepanelet (afklaret), og der er ingen separat redigeringsside for shows.
-- [ ] T066 [US3] Konventioner på tværs:
+- [X] T066 [US3] Konventioner på tværs:
   - `frontend/src/components/Breadcrumbs.jsx`, brugt på alle undersider.
   - Sidehovedet (`PageHead`) får en plads til den primære handling øverst til højre.
   - `frontend/src/components/Notice.jsx`, en kort kvittering via `aria-live`, efter gem og godkendelse.
@@ -574,8 +574,8 @@ description: "Tasks for 002-shows"
 
 ## Phase 14: Polish
 
-- [ ] T063 Kør hele backend-suiten og lint. Tag skærmbilleder med Playwright-containeren (som i analysen) af `/`, `/runde` på hvert trin, `/shows`, `/shows/:id`, `/shows/import` og `/opgaver/tjek-up/:id` med kundens testfil. Kontrollér SC-008, SC-009 og SC-010, og at ingen side har mere end én primær handling. Kundens testfil committes ikke.
-- [ ] T064 Opdatér quickstart.md (scenarie 4–7 til runden), contracts/README.md (hvis implementeringen afviger) og tasks.md.
+- [X] T063 Kør hele backend-suiten og lint. Tag skærmbilleder med Playwright-containeren (som i analysen) af `/`, `/runde` på hvert trin, `/shows`, `/shows/:id`, `/shows/import` og `/opgaver/tjek-up/:id` med kundens testfil. Kontrollér SC-008, SC-009 og SC-010, og at ingen side har mere end én primær handling. Kundens testfil committes ikke.
+- [X] T064 Opdatér quickstart.md (scenarie 4–7 til runden), contracts/README.md (hvis implementeringen afviger) og tasks.md.
 
 ---
 
