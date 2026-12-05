@@ -44,7 +44,7 @@ export default function EmployeesPage() {
           <Field label="Rolle" name="role" as="select" defaultValue="employee">
             <RoleOptions names={roleNames} />
           </Field>
-          <Button type="submit">
+          <Button type="submit" variant="ghost">
             Registrér <span aria-hidden="true">+</span>
           </Button>
         </form>

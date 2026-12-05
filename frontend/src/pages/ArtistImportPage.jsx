@@ -69,20 +69,33 @@ export default function ArtistImportPage() {
   }
 
   const total = preview ? kinds.reduce((sum, { key }) => sum + preview.summary[key], 0) : 0;
+  const blocked = preview?.errors.length > 0 ? 'Ret fejlene i filen, og upload igen.' : total === 0 && 'Filen giver ingen ændringer.';
 
   return (
     <>
-      <PageHead title="Importér udtræk" compact crumbs={[['/artister', 'Artister']]} />
+      <PageHead
+        title="Importér udtræk"
+        compact
+        crumbs={[['/artister', 'Artister']]}
+        action={
+          preview && (
+            <>
+              {blocked && <span className="text-muted normal-case">{blocked}</span>}
+              <Button disabled={Boolean(blocked)} onClick={approve}>
+                Godkend import <span aria-hidden="true">→</span>
+              </Button>
+            </>
+          )
+        }
+      />
       <ErrorText>{error}</ErrorText>
 
-      <Section title="Upload fil">
-        <form onSubmit={upload} className="grid items-end gap-5 md:grid-cols-[1fr_auto]">
-          <Field label="Artistudtræk (.xlsx eller .csv, maks 2 MB)" name="file" type="file" accept=".xlsx,.csv" required />
-          <Button type="submit">
-            Forhåndsvis <span aria-hidden="true">→</span>
-          </Button>
-        </form>
-      </Section>
+      <form onSubmit={upload} className="flex flex-wrap items-end gap-5">
+        <Field label="Artistudtræk (.xlsx eller .csv, maks 2 MB)" name="file" type="file" accept=".xlsx,.csv" required className="min-w-72 flex-1" />
+        <Button type="submit" variant={preview ? 'ghost' : 'primary'}>
+          Forhåndsvis <span aria-hidden="true">→</span>
+        </Button>
+      </form>
 
       {preview && (
         <Section title="Forhåndsvisning">
@@ -92,7 +105,6 @@ export default function ArtistImportPage() {
               Række {e.row}: {e.message}
             </ErrorText>
           ))}
-          {total === 0 && preview.errors.length === 0 && <p className="text-muted">Filen giver ingen ændringer.</p>}
           {kinds
             .filter(({ key }) => preview.changes[key].length > 0)
             .map(({ key, label, line, removed }) => (
@@ -108,9 +120,6 @@ export default function ArtistImportPage() {
                 </ul>
               </div>
             ))}
-          <Button className="self-start" disabled={preview.errors.length > 0 || total === 0} onClick={approve}>
-            Godkend import <span aria-hidden="true">→</span>
-          </Button>
         </Section>
       )}
 
