@@ -66,6 +66,12 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
 - **Round**:
   - `{ id, weekStart, openedAt, outcome: null|'done'|'up_to_date'|'skipped', closedAt, assignee, next: string }`
   - `steps: [{ key: 'upload'|'review'|'corrections'|'send'|'checkups'|'agentCorrections', label, status: 'done'|'active'|'locked', approvedBy: {id,name}|null, approvedAt, canApprove: bool, blockers: string[], dueAt, overdue }]`. Trin 5 og 6 har den tidligste frist blandt artister og rettelser. `next` er en kort tekst om næste skridt.
+  - `artists[].counts` følger artistens `state`:
+    - `pending` og `hasCorrections`: kun ændringer, der afventer koordinatoren.
+    - `approved`: koordinatorgodkendte, ikke sendte ændringer.
+    - `sent` og `checked`: ændringer sendt i runden.
+
+    `corrections` er åbne koordinatorrettelser før afsendelse og rundens åbne agentrettelser efter.
   - `artists`: rundens artister, dvs. dem med ændringer, der afventer koordinatoren, eller med ændringer sendt i runden. Status efter data-model.md. `[{ artistId, name, state: 'pending'|'hasCorrections'|'approved'|'sent'|'checked', counts: { new, changed, missing, returned, corrections }, agent: {id,name}|null, checkupDueAt, checkupOverdue }]`
 - **Task**:
   - `type`: `round` \| `corrections` \| `checkup`. `round` har `round: { id, activeStep, followUp: bool }` og linker til `/runde`. `corrections` findes kun for rettelser, som ingen rundes aktive trin viser
