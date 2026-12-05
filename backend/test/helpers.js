@@ -30,7 +30,7 @@ export async function resetDb() {
   if (!rows[0].db.endsWith('_test')) throw new Error(`Nægter at tømme ${rows[0].db}`);
   await query(
     `TRUNCATE app_user, session, login_code, security_event, artist, setup, setup_member,
-              show, show_import, show_change, correction, monday_task, app_setting RESTART IDENTITY CASCADE`,
+              show, show_import, show_change, correction, review_round, app_setting RESTART IDENTITY CASCADE`,
   );
   // The migration's single settings row; TRUNCATE takes it anyway, since it references employee
   await query('INSERT INTO app_setting DEFAULT VALUES');
