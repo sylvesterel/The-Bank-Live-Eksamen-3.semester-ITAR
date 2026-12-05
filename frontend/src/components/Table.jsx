@@ -1,15 +1,17 @@
+// overflow-x-auto kun på små skærme: på desktop ville den bryde position: sticky på overskrifterne.
+// border-separate, fordi en sticky celle mister sin kant med border-collapse.
 export default function Table({ label, headers, children }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse [&_td]:border-b [&_td]:border-soft [&_td]:py-3.5 [&_td]:pr-3.5">
+    <div className="overflow-x-auto lg:overflow-visible">
+      <table className="w-full border-separate border-spacing-0 [&_td]:border-b [&_td]:border-soft [&_td]:py-2 [&_td]:pr-3.5 [&_td]:whitespace-nowrap">
         <caption className="sr-only">{label}</caption>
         <thead>
           <tr>
-            {headers.map((header) => (
+            {headers.map((header, i) => (
               <th
-                key={header}
+                key={i}
                 scope="col"
-                className="border-b border-ink py-2.5 pr-3.5 text-left text-[11px] font-normal whitespace-nowrap text-muted"
+                className="sticky top-0 z-1 border-b border-ink bg-paper py-2.5 pr-3.5 text-left text-label font-normal whitespace-nowrap text-muted"
               >
                 {header}
               </th>

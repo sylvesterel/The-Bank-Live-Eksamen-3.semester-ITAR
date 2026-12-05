@@ -17,6 +17,9 @@
 
   --font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "DM Mono", ui-monospace, monospace;
+
+  /* Labels, tabeloverskrifter og mærker */
+  --text-label: 11px;
 }
 
 @layer base {
