@@ -14,8 +14,9 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
   const { shows, corrections, error, run, load } = useTourplan(`/api/shows?artistId=${artist.artistId}`);
   const [openId, setOpenId] = useOpenShow();
   const loaded = shows && corrections;
-  // Kun ændringer, der venter på koordinatoren; dem, der venter på agenten, er allerede godkendt.
-  const pending = loaded ? sortForReview(showsAt(shows, 'coordinator')) : [];
+  // Kun ændringer, der venter på koordinatoren; dem, der venter på agenten, er allerede godkendt. Et show taget ud af
+  // runden gennemgås ikke.
+  const pending = loaded ? sortForReview(showsAt(shows.filter((s) => !s.sendExcludedAt), 'coordinator')) : [];
   const open = pending.find((s) => s.id === openId) ?? null;
   // Rettelserne står allerede på showene og blokerer intet; de rettes i SystemOne i trin 3.
   const waiting = corrections?.filter((c) => c.artist?.id === artist.artistId && c.kind === 'coordinator') ?? [];

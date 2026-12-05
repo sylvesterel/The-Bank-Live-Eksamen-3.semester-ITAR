@@ -23,6 +23,23 @@ const flatten = (changes) => [
   ...changes.returned.map((r) => ({ key: 'returned', row: r.row, show: r.show })),
 ];
 
+// Nye rækker har endnu intet id, så de tages ud af runden med rækkenummeret (excludeRows/excludeShows i API'et).
+export const exclusionKey = (i) => (i.key === 'new' ? `r${i.row}` : `s${i.show.id}`);
+
+// Et show, der allerede er taget ud, tages med igen på showsiden, ikke her.
+function InRound({ item, excluded, onToggle }) {
+  if (item.show.sendExcluded) return <span className="text-label text-muted">Sendes ikke ud</span>;
+  const key = exclusionKey(item);
+  return (
+    <input
+      type="checkbox"
+      aria-label={`Med i ugens runde: ${item.show.venue ?? 'show'} ${dateText(item.show.startDate, item.show.endDate)}`}
+      checked={!excluded.has(key)}
+      onChange={() => onToggle(key)}
+    />
+  );
+}
+
 export function Counters({ summary }) {
   const shown = kinds.filter(({ key }) => summary[key] > 0);
   if (shown.length === 0) return <p className="normal-case">Udtrækket giver ingen ændringer.</p>;
@@ -46,7 +63,7 @@ function FieldChanges({ fields }) {
   ));
 }
 
-function ArtistChanges({ name, items }) {
+function ArtistChanges({ name, items, excluded, onToggle }) {
   const counts = kinds
     .filter(({ count }) => count)
     .map(({ key, count }) => [items.filter((i) => i.key === key).length, count])
@@ -58,9 +75,12 @@ function ArtistChanges({ name, items }) {
       <summary className="cursor-pointer normal-case">
         <span className="font-medium">{name}</span> <span className="text-muted">{counts}</span>
       </summary>
-      <Table label={`Ændringer for ${name}`} headers={['Status', 'Række', 'Dato', 'Tid', 'Venue', 'By', 'Setup', 'Ændring']}>
+      <Table label={`Ændringer for ${name}`} headers={['Med i runden', 'Status', 'Række', 'Dato', 'Tid', 'Venue', 'By', 'Setup', 'Ændring']}>
         {items.map((i) => (
-          <tr key={`${i.key}-${i.row ?? i.show.id}`} className="normal-case">
+          <tr key={`${i.key}-${i.row ?? i.show.id}`} className={`normal-case ${excluded.has(exclusionKey(i)) ? 'text-muted' : ''}`}>
+            <td>
+              <InRound item={i} excluded={excluded} onToggle={onToggle} />
+            </td>
             <td>
               <Badges show={{ badges: [i.key] }} />
             </td>
@@ -78,15 +98,16 @@ function ArtistChanges({ name, items }) {
   );
 }
 
-// Sammenfoldet per artist, så en stor import kan læses artist for artist.
-export function ChangesPerArtist({ changes }) {
+// Sammenfoldet per artist, så en stor import kan læses artist for artist. Et show taget ud af runden importeres
+// stadig, men dets ændringer gennemgås og sendes ikke.
+export function ChangesPerArtist({ changes, excluded, onToggle }) {
   const byArtist = Map.groupBy(flatten(changes), (i) => artistOf(i.show.systemoneName));
   if (byArtist.size === 0) return null;
   return (
     <div className="flex flex-col">
       <h3 className="border-b border-ink pb-2 text-label text-muted">Ændringer per artist</h3>
       {[...byArtist].map(([name, items]) => (
-        <ArtistChanges key={name} name={name} items={items} />
+        <ArtistChanges key={name} name={name} items={items} excluded={excluded} onToggle={onToggle} />
       ))}
     </div>
   );

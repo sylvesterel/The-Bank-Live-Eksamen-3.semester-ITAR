@@ -51,6 +51,7 @@ export default function ShowImportPage() {
   const [preview, setPreview] = useState(null);
   const [choices, setChoices] = useState({});
   const [mode, setMode] = useState('');
+  const [excluded, setExcluded] = useState(new Set());
   const [error, setError] = useState('');
 
   async function upload(event) {
@@ -60,6 +61,7 @@ export default function ShowImportPage() {
     setPreview(null);
     setChoices({});
     setMode('');
+    setExcluded(new Set());
     try {
       setPreview(await uploadFile('/api/show-imports/preview', chosen));
       setFile(chosen);
@@ -74,6 +76,10 @@ export default function ShowImportPage() {
     const params = new URLSearchParams({ token: preview.token });
     if (matches) params.set('matches', matches);
     if (mode) params.set('mode', mode);
+    for (const [prefix, name] of [['r', 'excludeRows'], ['s', 'excludeShows']]) {
+      const ids = [...excluded].filter((key) => key[0] === prefix).map((key) => key.slice(1));
+      if (ids.length) params.set(name, ids.join(','));
+    }
     try {
       const result = await uploadFile(`/api/show-imports/apply?${params}`, file);
       const notice = result.upToDate ? 'Ajourført: udtrækket giver ingen ændringer.' : 'Importen er gennemført.';
@@ -84,6 +90,12 @@ export default function ShowImportPage() {
       setError(err.message);
       setPreview(null);
     }
+  }
+
+  function toggleExcluded(key) {
+    const next = new Set(excluded);
+    if (!next.delete(key)) next.add(key);
+    setExcluded(next);
   }
 
   const undecided = preview?.possible.filter((p) => !choices[p.row]).length ?? 0;
@@ -147,7 +159,7 @@ export default function ShowImportPage() {
               {preview.changes.newSetups.join(', ')}
             </p>
           )}
-          <ChangesPerArtist changes={preview.changes} />
+          <ChangesPerArtist changes={preview.changes} excluded={excluded} onToggle={toggleExcluded} />
         </Section>
       )}
     </>
