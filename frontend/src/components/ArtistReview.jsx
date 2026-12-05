@@ -5,8 +5,8 @@ import Notice from './Notice.jsx';
 import ReviewShows from './ReviewShows.jsx';
 import ArtistState, { changeCount } from './round/ArtistState.jsx';
 
-// Kun ændringer, der venter på koordinatoren, kræver gennemgang. En artist med åbne rettelser er godkendt og venter
-// på, at rettelserne rettes i SystemOne (trin 3).
+// Kun ændringer, der venter på koordinatoren, kræver gennemgang. Åbne rettelser holder ingen artist tilbage: de står
+// allerede på showene og rettes i SystemOne ved siden af.
 const needsReview = (artist) => artist.state === 'pending';
 
 function ArtistList({ artists, selected, onSelect }) {
