@@ -80,10 +80,9 @@ export default function OverviewPage() {
         {data && rounds.length === 0 && (
           <>
             <p className={muted}>
-              {data.latest ? outcomeText(data.latest) : 'Der har ikke været en runde endnu.'} En ny runde åbner mandag kl. 07,
-              eller når nogen importerer et udtræk.
+              {data.latest ? outcomeText(data.latest) : 'Der har ikke været en runde endnu.'} En ny runde åbner af sig selv i
+              næste uge, eller når nogen importerer et udtræk.
             </p>
-            {data.latest && <RoundPipeline round={data.latest} />}
             {data.latest && (
               <Link to="/runde/historik" className="self-start text-label text-muted hover:text-ink">
                 Historik <span aria-hidden="true">→</span>
