@@ -9,6 +9,13 @@ import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
 import { artistsBlocker, evaluate, STEPS, stepRef } from './conditions.js';
 
+// Which open corrections the rounds show, so each stands in one place (FR-020, analyse C3): the
+// coordinator's while the active round is at steps 2-3, and the agents' in the follow-up rounds
+export function correctionsShown({ active, followUp }) {
+  const activeStep = active?.steps.find((s) => s.status === 'active').key;
+  return { coordinator: ['review', 'corrections'].includes(activeStep), roundIds: followUp.map((r) => r.id) };
+}
+
 // Nothing may wait without someone answering for it (constitution I, analyse M8)
 export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
 

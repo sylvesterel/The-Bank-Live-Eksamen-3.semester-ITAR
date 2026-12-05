@@ -688,6 +688,12 @@ paths:
   /corrections:
     get:
       summary: Åbne rettelser til "Ret i SystemOne" (interne)
+      parameters:
+        - name: outsideRounds
+          in: query
+          required: false
+          description: 'Kun dem, ingen runde viser (samme regel som opgaven "Ret i SystemOne")'
+          schema: { type: string, enum: ['true'] }
       responses:
         '200':
           description: OK
@@ -1304,9 +1310,11 @@ components:
       enum: [setup, venue, city, start_date, end_date, time_text, set_length, setup_text, notes, stage, systemone_status, fee, breakeven, currency, visibility]
     ShowFields:
       type: object
-      required: [systemoneName, startDate, endDate, timeText, venue, city, fee]
+      required: [systemoneName, artistName, setupName, startDate, endDate, timeText, venue, city, fee]
       properties:
         systemoneName: { type: string }
+        artistName: { type: string, description: 'Delt fra systemoneName ved sidste " - "' }
+        setupName: { type: string }
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         timeText: { type: string, nullable: true }

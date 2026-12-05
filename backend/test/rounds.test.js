@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { query } from '../src/db/pool.js';
+import { list as listCorrections } from '../src/shows/corrections.service.js';
 import { listTasks } from '../src/tasks/tasks.service.js';
 import { api, approveAllArtists, createEmployee, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
 import {
@@ -197,12 +198,15 @@ test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som 
     counts: {},
   });
   assert.deepEqual(await tasksAt(MONDAY), [['round', task.round]]);
+  // "Ret i SystemOne" lists what its task counts, so the page never shows a correction the round shows
+  assert.equal((await listCorrections(true, MONDAY)).length, 0);
 
   await approveAllArtists(call);
   await as.approveStep(active.id, 'review');
   await as.approveStep(active.id, 'corrections', { confirm: true });
   // After step 3 the coordinator's correction is no round's to show
   assert.deepEqual((await tasksAt(MONDAY)).map(([type]) => type), ['round', 'corrections']);
+  assert.deepEqual((await listCorrections(true, MONDAY)).map((c) => c.correctedValue), ['Nørresundby']);
 
   await as.send();
   assert.deepEqual(await tasksAt(MONDAY), [

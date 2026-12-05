@@ -7,6 +7,7 @@ import * as setups from '../repositories/setups.js';
 import * as showChanges from '../repositories/showChanges.js';
 import * as showFreelancers from '../repositories/showFreelancers.js';
 import * as shows from '../repositories/shows.js';
+import { correctionsShown, current } from '../rounds/rounds.service.js';
 import { correctionsNotice, sendNotice } from './correctionsNotice.js';
 import { displayValue as display, FIELDS } from './fields.js';
 
@@ -82,8 +83,10 @@ export async function create(showId, { field, value, checkup }, actorUserId) {
   return correction;
 }
 
-export async function list() {
-  return (await corrections.listOpen(getPool())).map(toCorrection);
+// outsideRounds: only those no round shows, for "Ret i SystemOne" (the same rule as its task)
+export async function list(outsideRounds, now = new Date()) {
+  const scope = outsideRounds ? correctionsShown(await current(now)) : null;
+  return (await corrections.listOpen(getPool(), scope)).map(toCorrection);
 }
 
 // FR-021: the show gets the value without a new change to approve, since SystemOne now has it

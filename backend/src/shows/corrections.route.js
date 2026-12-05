@@ -9,7 +9,7 @@ correctionsRouter.post('/api/shows/:id/corrections', requireInternal, async (req
 });
 
 correctionsRouter.get('/api/corrections', requireInternal, async (req, res) => {
-  res.json(await corrections.list());
+  res.json(await corrections.list(req.query.outsideRounds === 'true'));
 });
 
 correctionsRouter.post('/api/corrections/done', requireCoordinator, async (req, res) => {
