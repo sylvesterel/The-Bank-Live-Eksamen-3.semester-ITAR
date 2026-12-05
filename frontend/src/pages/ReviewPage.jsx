@@ -16,6 +16,9 @@ function pendingByArtist(shows) {
   return Object.values(Object.groupBy(pending, (show) => show.artistId));
 }
 
+// Altid de viste shows, så en import efter sidens indlæsning aldrig bliver godkendt uset.
+const ids = (shows) => shows.map((show) => show.id);
+
 export default function ReviewPage() {
   const { list: shows, error, run } = useList('/api/shows');
   const artists = shows ? pendingByArtist(shows) : [];
@@ -34,7 +37,7 @@ export default function ReviewPage() {
       {shows && artists.length === 0 && <EmptyState>Ingen ændringer venter på godkendelse.</EmptyState>}
 
       {artists.length > 0 && (
-        <Button className="self-start" onClick={() => approve({})}>
+        <Button className="self-start" onClick={() => approve({ showIds: ids(artists.flat()) })}>
           Godkend alle <span aria-hidden="true">→</span>
         </Button>
       )}
@@ -48,7 +51,7 @@ export default function ReviewPage() {
               shows={artistShows}
               onApprove={(showIds) => approve({ showIds })}
             />
-            <Button variant="ghost" className="self-start" onClick={() => approve({ artistId })}>
+            <Button variant="ghost" className="self-start" onClick={() => approve({ artistId, showIds: ids(artistShows) })}>
               Godkend artist <span aria-hidden="true">→</span>
             </Button>
           </Section>
