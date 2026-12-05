@@ -11,11 +11,13 @@ const KINDS = ['new', 'changed', 'missing', 'returned'];
 // Change values are already display text; label is null for kinds that cover the whole show
 const toChange = (c) => ({ ...c, label: FIELDS[c.field]?.label ?? null });
 
-// Showets status (data-model.md "Afledte værdier"): open agent corrections never block it
+// Showets status (data-model.md "Afledte værdier"): open agent corrections never block it, and a
+// change the agent has approved is done, even while the agent may still correct it
 function toShow(row) {
   const changes = row.changes.map(toChange);
-  const state = row.presence === 'cancelled' ? 'cancelled' : changes.length ? 'pending' : 'approved';
-  const badges = KINDS.filter((kind) => changes.some((c) => c.kind === kind));
+  const waiting = changes.filter((c) => c.step !== 'checked');
+  const state = row.presence === 'cancelled' ? 'cancelled' : waiting.length ? 'pending' : 'approved';
+  const badges = KINDS.filter((kind) => waiting.some((c) => c.kind === kind));
   return { ...row, changes, state, badges };
 }
 

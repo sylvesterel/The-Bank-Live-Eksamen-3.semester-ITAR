@@ -1275,7 +1275,7 @@ components:
     ShowChange:
       description: 'En afventende ændring. Værdier er visningstekst fra fields.js display().'
       type: object
-      required: [id, kind, field, label, oldValue, newValue, step]
+      required: [id, kind, field, label, oldValue, newValue, step, agentApprovedAt, agentApprovedBy]
       properties:
         id: { type: integer, format: int64 }
         kind: { type: string, enum: [new, changed, missing, returned] }
@@ -1285,8 +1285,10 @@ components:
         newValue: { type: string, nullable: true, description: Værdien fra seneste import }
         step:
           type: string
-          enum: [coordinator, ready, sent, approved]
-          description: 'ready = godkendt af koordinator, ikke sendt til agent'
+          enum: [coordinator, ready, sent, checked]
+          description: 'ready = godkendt af koordinator, ikke sendt til agent. checked = godkendt af agenten i en åben runde, hvor artisten ikke er sendt videre; agenten kan stadig rette, og showets state og badges tæller den ikke med.'
+        agentApprovedAt: { type: string, format: date-time, nullable: true, description: Kun for checked }
+        agentApprovedBy: { $ref: '#/components/schemas/UserRef' }
     ShowListItem:
       type: object
       required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, badges, notes, stage, changes]

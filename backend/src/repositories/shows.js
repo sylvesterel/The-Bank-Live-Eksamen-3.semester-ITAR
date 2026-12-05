@@ -1,5 +1,6 @@
 import { FIELDS } from '../shows/fields.js';
 import { SHOW_FREELANCERS } from './showFreelancers.js';
+import { correctableAfterCheck } from './showChanges.js';
 
 // Aliased to the field keys of shows/fields.js, so a show and a parsed row compare key by key.
 // Dates and amounts come back as text: no time zone shifts and no floats.
@@ -68,16 +69,20 @@ export async function insertImport(client, importedBy) {
   return rows[0].id;
 }
 
-// Steps are derived from the timestamps (data-model.md), never stored. Only changes the agent has
-// not approved: approved ones are history.
+// Steps are derived from the timestamps (data-model.md), never stored. Changes the agent has
+// approved are history, except while the agent may still correct them (checked).
 const PENDING_CHANGES = `
   COALESCE((
     SELECT json_agg(x ORDER BY x.id) FROM (
       SELECT c.id, c.kind, c.field_key AS field, c.old_value AS "oldValue", c.new_value AS "newValue",
-             CASE WHEN c.coordinator_approved_at IS NULL THEN 'coordinator'
+             CASE WHEN c.agent_approved_at IS NOT NULL THEN 'checked'
+                  WHEN c.coordinator_approved_at IS NULL THEN 'coordinator'
                   WHEN c.sent_to_agent_at IS NULL THEN 'ready'
-                  ELSE 'sent' END AS step
-      FROM show_change c WHERE c.show_id = s.id AND c.agent_approved_at IS NULL
+                  ELSE 'sent' END AS step,
+             c.agent_approved_at AS "agentApprovedAt",
+             CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.name) END AS "agentApprovedBy"
+      FROM show_change c LEFT JOIN app_user u ON u.id = c.agent_approved_by
+      WHERE c.show_id = s.id AND (c.agent_approved_at IS NULL OR ${correctableAfterCheck('c', 'a.id')})
     ) x
   ), '[]')`;
 

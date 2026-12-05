@@ -139,3 +139,22 @@ test('uden koordinator går mailen til alle aktive administratorer', async () =>
   const mail = await latestMail();
   assert.deepEqual(mail.To.map((t) => t.Address).sort(), admins.map((a) => a.email).sort());
 });
+
+test('agenten kan rette efter sin godkendelse, indtil koordinatoren sender artisten videre; rettelsen mailes straks', async () => {
+  const testartist = await artistId('Testartist');
+  await as.approveAgent(testartist);
+  const { body: show } = await call(`/api/shows/${kornhuset}`);
+  assert.deepEqual([show.state, show.badges], ['approved', []]);
+  assert.deepEqual(show.changes.map((c) => [c.step, c.agentApprovedBy]), [['checked', { id: employee.id, name: employee.name }]]);
+
+  await clearMail();
+  const late = await as.correct(kornhuset, 'time_text', '22.00', true);
+  assert.deepEqual([late.status, late.body.roundId], [201, roundId]);
+  const mail = await latestMail();
+  assert.deepEqual(mail.To.map((t) => t.Address), [coordinator.email]);
+  assert.match(mail.Text, /Tidspunkt: 21\.30 → 22\.00/);
+
+  assert.equal((await call(`/api/rounds/${roundId}/artists/${testartist}/release`, { method: 'POST' })).status, 204);
+  assert.equal((await as.correct(kornhuset, 'time_text', '23.00', true)).status, 409);
+  assert.deepEqual((await call(`/api/shows/${kornhuset}`)).body.changes, []);
+});

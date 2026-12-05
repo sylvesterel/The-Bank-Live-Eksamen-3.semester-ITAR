@@ -7,6 +7,7 @@ import * as setups from '../repositories/setups.js';
 import * as showChanges from '../repositories/showChanges.js';
 import * as showFreelancers from '../repositories/showFreelancers.js';
 import * as shows from '../repositories/shows.js';
+import { correctionsNotice, sendNotice } from './correctionsNotice.js';
 import { FIELDS } from './fields.js';
 
 // Constitution I (v2.3.0): Back Office changes its copy of a show only for an agent correction or a
@@ -49,9 +50,11 @@ async function setShowField(client, showId, field, value) {
   if (field === 'setup') await showFreelancers.copyFromSetup(client, [showId]);
 }
 
-// checkup comes from the page the correction is made on, not from the show's state (analyse C1)
-export function create(showId, { field, value, checkup }, actorUserId) {
-  return withTransaction(async (client) => {
+// checkup comes from the page the correction is made on, not from the show's state (analyse C1). The
+// agent corrects until the coordinator sends the artist on; one made after the agent's approval
+// goes to the coordinator at once, since no approval is left to send it (FR-026).
+export async function create(showId, { field, value, checkup }, actorUserId) {
+  const { correction, notice, artistId } = await withTransaction(async (client) => {
     await imports.lock(client);
     const show = await shows.findById(client, showId);
     if (!show) throw new HttpError(404, 'not_found', 'Showet findes ikke');
@@ -72,8 +75,14 @@ export function create(showId, { field, value, checkup }, actorUserId) {
     if (checkup) await setShowField(client, showId, field, correctedValue);
     else if (open?.applied) await setShowField(client, showId, field, systemoneValue);
     await securityEvents.record(client, 'correction_created', { actorUserId });
-    return toCorrection(await corrections.findById(client, id));
+    return {
+      correction: toCorrection(await corrections.findById(client, id)),
+      notice: checkup ? await correctionsNotice(client, checkupOf.artistId, [checkupOf.roundId]) : null,
+      artistId: checkupOf?.artistId,
+    };
   });
+  await sendNotice(notice, artistId);
+  return correction;
 }
 
 export async function list() {

@@ -129,12 +129,21 @@ export async function checkedInRound(client, artistId, roundId) {
   return rows[0].checked;
 }
 
-// An open check-up: changes sent to the agent and not yet approved by them (FR-018). Its round is the
-// agent correction's (analyse C3); a show sent in two rounds belongs to the newer.
+// An agent-approved change the agent may still correct: its round is open, and the coordinator has
+// not sent the artist on in it (step 5). Built from the caller's own aliases, never from input.
+export const correctableAfterCheck = (change, artistId) => `EXISTS (
+  SELECT 1 FROM review_round r WHERE r.id = ${change}.round_id AND r.outcome IS NULL
+    AND NOT EXISTS (SELECT 1 FROM round_artist ra WHERE ra.round_id = r.id AND ra.artist_id = ${artistId}))`;
+
+// An open check-up: changes sent to the agent and not yet approved by them (FR-018), or approved and
+// still correctable. Its round is the agent correction's (analyse C3); a show sent in two rounds
+// belongs to the newer.
 export async function checkupRound(client, showId) {
   const { rows } = await client.query(
-    `SELECT count(*) > 0 AS open, max(round_id) AS "roundId" FROM show_change
-     WHERE show_id = $1 AND sent_to_agent_at IS NOT NULL AND agent_approved_at IS NULL`,
+    `SELECT count(*) > 0 AS open, max(c.round_id) AS "roundId", max(st.artist_id) AS "artistId"
+     FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+     WHERE c.show_id = $1 AND c.sent_to_agent_at IS NOT NULL
+       AND (c.agent_approved_at IS NULL OR ${correctableAfterCheck('c', 'st.artist_id')})`,
     [showId],
   );
   return rows[0];
