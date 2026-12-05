@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import Button from '../components/Button.jsx';
+import Button, { quietLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
@@ -37,6 +37,37 @@ export default function EmployeesPage() {
       <PageHead title="Medarbejdere" />
       <ErrorText>{error}</ErrorText>
 
+      {list === null && !error && <p className="text-muted normal-case">Henter medarbejdere …</p>}
+      {list?.length === 0 && <EmptyState>Der er ingen medarbejdere endnu.</EmptyState>}
+      {list?.length > 0 && (
+        <Table label="Medarbejdere" headers={['Navn', 'Mail', 'Rolle', 'Status', '']} framed>
+          {list.map((e) => (
+            <tr key={e.id}>
+              <td className="font-medium normal-case">{e.name}</td>
+              <td className="normal-case">{e.email}</td>
+              <td>
+                <select
+                  aria-label={`Rolle for ${e.name}`}
+                  value={e.role}
+                  onChange={(event) => update(e.id, { role: event.target.value })}
+                  className="border-0 border-b border-ink bg-transparent py-1"
+                >
+                  <RoleOptions names={roleNames} />
+                </select>
+              </td>
+              <td>
+                <Status active={e.isActive} />
+              </td>
+              <td className="text-right">
+                <button type="button" className={quietLink} onClick={() => update(e.id, { isActive: !e.isActive })}>
+                  {e.isActive ? 'Deaktivér' : 'Genaktivér'}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+
       <Section title="Ny medarbejder">
         <form onSubmit={create} className="grid items-end gap-5 md:grid-cols-[1fr_1fr_200px_auto]">
           <Field label="Navn" name="name" autoComplete="off" required maxLength={200} />
@@ -48,38 +79,6 @@ export default function EmployeesPage() {
             Registrér <span aria-hidden="true">+</span>
           </Button>
         </form>
-      </Section>
-
-      <Section title="Alle medarbejdere">
-        {list?.length === 0 && <EmptyState>Der er ingen medarbejdere endnu.</EmptyState>}
-        {list?.length > 0 && (
-          <Table label="Medarbejdere" headers={['Navn', 'Mail', 'Rolle', 'Status', 'Handling']}>
-            {list.map((e) => (
-              <tr key={e.id}>
-                <td className="font-medium normal-case">{e.name}</td>
-                <td className="normal-case">{e.email}</td>
-                <td>
-                  <select
-                    aria-label={`Rolle for ${e.name}`}
-                    value={e.role}
-                    onChange={(event) => update(e.id, { role: event.target.value })}
-                    className="border-0 border-b border-ink bg-transparent py-1"
-                  >
-                    <RoleOptions names={roleNames} />
-                  </select>
-                </td>
-                <td>
-                  <Status active={e.isActive} />
-                </td>
-                <td>
-                  <Button variant="ghost" size="sm" onClick={() => update(e.id, { isActive: !e.isActive })}>
-                    {e.isActive ? 'Deaktivér' : 'Genaktivér'}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
       </Section>
     </>
   );
