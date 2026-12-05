@@ -7,3 +7,7 @@ export async function get(client) {
   );
   return { responsibleCoordinator: rows[0]?.id ? rows[0] : null };
 }
+
+export async function setCoordinator(client, userId) {
+  await client.query('UPDATE app_setting SET responsible_coordinator_user_id = $1', [userId]);
+}
