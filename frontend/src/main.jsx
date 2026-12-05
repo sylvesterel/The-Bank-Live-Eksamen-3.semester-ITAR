@@ -25,6 +25,7 @@ import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MyShowsPage from './pages/MyShowsPage.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
+import RoundHistoryPage from './pages/RoundHistoryPage.jsx';
 import RoundPage from './pages/RoundPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import ShowImportPage from './pages/ShowImportPage.jsx';
@@ -43,6 +44,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <OverviewPage /> },
           { path: 'runde', element: <RoundPage /> },
+          { path: 'runde/historik', element: <RoundHistoryPage /> },
           { path: 'artister', element: <ArtistsPage /> },
           { path: 'artister/import', element: <ArtistImportPage /> },
           { path: 'artister/:id', element: <ArtistPage /> },

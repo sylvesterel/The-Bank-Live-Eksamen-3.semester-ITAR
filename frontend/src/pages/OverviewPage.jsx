@@ -2,9 +2,7 @@ import { Link } from 'react-router';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
-import ArtistState, { CheckupDue } from '../components/round/ArtistState.jsx';
 import RoundPipeline, { outcomeText, weekText } from '../components/RoundPipeline.jsx';
-import Table from '../components/Table.jsx';
 import useList from '../useList.js';
 import { Due, taskKey, taskLink } from './TasksPage.jsx';
 
@@ -59,32 +57,6 @@ function RoundSummary({ round, label }) {
   );
 }
 
-function RoundArtists({ rounds }) {
-  const rows = rounds.flatMap((round) => round.artists.map((artist) => ({ round, artist })));
-  if (rows.length === 0) return <p className={muted}>Ingen artister har ændringer i runden.</p>;
-  return (
-    <Table label="Artister i runden" headers={['Artist', 'Agent', 'Status', 'Tjek-up-frist', 'Runde']}>
-      {rows.map(({ round, artist: a }) => (
-        <tr key={`${round.id}-${a.artistId}`}>
-          <td className="normal-case">
-            <Link to={`/artister/${a.artistId}`} className="font-medium underline-offset-4 hover:underline">
-              {a.name}
-            </Link>
-          </td>
-          <td className="normal-case">{a.agent?.name ?? <span className="text-muted">Ingen agent</span>}</td>
-          <td>
-            <ArtistState state={a.state} />
-          </td>
-          <td>
-            <CheckupDue artist={a} />
-          </td>
-          <td className="normal-case">{weekText(round)}</td>
-        </tr>
-      ))}
-    </Table>
-  );
-}
-
 export default function OverviewPage() {
   const { list: data, error } = useList('/api/rounds/current');
   const { list: tasks, error: taskError } = useList('/api/tasks');
@@ -112,15 +84,14 @@ export default function OverviewPage() {
               eller når nogen importerer et udtræk.
             </p>
             {data.latest && <RoundPipeline round={data.latest} />}
+            {data.latest && (
+              <Link to="/runde/historik" className="self-start text-label text-muted hover:text-ink">
+                Historik <span aria-hidden="true">→</span>
+              </Link>
+            )}
           </>
         )}
       </Block>
-
-      {rounds.length > 0 && (
-        <Block title="Artister i runden">
-          <RoundArtists rounds={rounds} />
-        </Block>
-      )}
     </>
   );
 }

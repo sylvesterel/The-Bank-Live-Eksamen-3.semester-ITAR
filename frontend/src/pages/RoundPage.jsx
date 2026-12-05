@@ -10,6 +10,7 @@ import PageHead from '../components/PageHead.jsx';
 import AgentCorrectionsStep from '../components/round/AgentCorrectionsStep.jsx';
 import CheckupsStep from '../components/round/CheckupsStep.jsx';
 import CorrectionsStep from '../components/round/CorrectionsStep.jsx';
+import RoundRecord from '../components/round/RoundRecord.jsx';
 import SendStep from '../components/round/SendStep.jsx';
 import StepApproval from '../components/round/StepApproval.jsx';
 import UploadStep from '../components/round/UploadStep.jsx';
@@ -68,7 +69,10 @@ export default function RoundPage() {
   const { list: data, error, load } = useList('/api/rounds/current');
   const [params, setParams] = useSearchParams();
   const rounds = data ? [data.active, ...data.followUp].filter(Boolean) : [];
-  const round = rounds.find((r) => String(r.id) === params.get('runde')) ?? rounds[0];
+  const wanted = params.get('runde');
+  // En runde, der ikke er åben, vises skrivebeskyttet: fra historikken, eller lige efter at den er lukket.
+  if (data && wanted && !rounds.some((r) => String(r.id) === wanted)) return <RoundRecord key={wanted} id={wanted} />;
+  const round = rounds.find((r) => String(r.id) === wanted) ?? rounds[0];
   const activeKey = round?.steps.find((s) => s.status === 'active')?.key;
   const stepKey = round?.steps.some((s) => s.key === params.get('trin')) ? params.get('trin') : activeKey;
   const Surface = surfaces[stepKey];
@@ -107,12 +111,13 @@ export default function RoundPage() {
         title={title}
         compact
         action={
-          round && (
-            <>
-              {canSkip && <SkipRound key={round.id} round={round} onDone={() => approved('Runden er sprunget over.')} />}
-              <StepApproval key={`${round.id}-${activeKey}`} round={round} onDone={approved} />
-            </>
-          )
+          <>
+            <Link to="/runde/historik" className="text-label text-muted hover:text-ink">
+              Historik <span aria-hidden="true">→</span>
+            </Link>
+            {canSkip && <SkipRound key={round.id} round={round} onDone={() => approved('Runden er sprunget over.')} />}
+            {round && <StepApproval key={`${round.id}-${activeKey}`} round={round} onDone={approved} />}
+          </>
         }
       />
       <NavigationNotice />

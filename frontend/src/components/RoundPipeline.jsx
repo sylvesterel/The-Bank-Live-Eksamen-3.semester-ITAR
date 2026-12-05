@@ -21,7 +21,7 @@ export function weekText(round) {
   return `uge ${1 + Math.round((thursday - firstThursday) / (7 * DAY_MS))}`;
 }
 
-const outcomes = { done: 'afsluttet', up_to_date: 'ajourført', skipped: 'sprunget over' };
+export const outcomes = { done: 'afsluttet', up_to_date: 'ajourført', skipped: 'sprunget over' };
 
 // "Runden for uge 48 blev ajourført." Bruges, når ingen runde er åben.
 export const outcomeText = (round) => `Runden for ${weekText(round)} blev ${outcomes[round.outcome] ?? 'lukket'}.`;
