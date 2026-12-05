@@ -35,7 +35,7 @@ function OutOfSync({ artist, run }) {
       {/* Manuelt ændrede shows er med vilje anderledes end setuppet, så masseopdateringen springer dem over. */}
       {edited > 0 && (
         <p className="flex flex-wrap items-center gap-3 text-muted normal-case">
-          {showsText(edited)} er manuelt ændret.
+          {edited === 1 ? '1 show' : `${edited} shows`} er manuelt ændret.
           <Link to={`/shows?artistId=${artist.id}&freelancere=manuelt`} className={actionLink}>
             Se {edited === 1 ? 'showet' : 'showene'} →
           </Link>

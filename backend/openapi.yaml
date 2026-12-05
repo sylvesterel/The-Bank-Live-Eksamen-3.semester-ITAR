@@ -1194,7 +1194,7 @@ components:
         id: { type: integer, format: int64 }
         name: { type: string }
         showsOutOfSync: { type: integer, description: 'Kommende shows, som masseopdateringen ville ændre (ikke manuelt ændrede)' }
-        showsFreelancersEdited: { type: integer, description: 'Kommende shows med manuelt ændrede freelancere; masseopdateringen springer dem over' }
+        showsFreelancersEdited: { type: integer, description: 'Shows med manuelt ændrede freelancere, også tidligere (som showlisten filtreret på dem); masseopdateringen springer de kommende over' }
         agent:
           type: object
           nullable: true

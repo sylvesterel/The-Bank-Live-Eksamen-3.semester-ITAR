@@ -67,11 +67,13 @@ const COMING = `
 // A show edited by hand is never part of the artist's mass update
 const COMING_OUT_OF_SYNC = `${COMING} AND s.freelancers_edited_at IS NULL AND ${OUT_OF_SYNC}`;
 
-// The artist's coming shows: those the mass update would change, and those it leaves alone
+// The coming shows the mass update would change, and every show edited by hand: the same shows as the
+// show list filtered on them, which the artist page links to
 export async function countComing(client, artistId, today) {
   const { rows } = await client.query(
     `SELECT (SELECT count(*) ${COMING_OUT_OF_SYNC})::int AS "outOfSync",
-            (SELECT count(*) ${COMING} AND s.freelancers_edited_at IS NOT NULL)::int AS edited`,
+            (SELECT count(*) FROM show s JOIN setup st ON st.id = s.setup_id
+             WHERE st.artist_id = $1 AND s.freelancers_edited_at IS NOT NULL)::int AS edited`,
     [artistId, today],
   );
   return rows[0];
