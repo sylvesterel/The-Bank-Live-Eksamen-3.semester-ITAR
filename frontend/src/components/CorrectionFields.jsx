@@ -21,12 +21,12 @@ function Summary({ show, open }) {
   return (
     <div className="flex flex-col gap-1 normal-case">
       {lines.length === 0 ? <p>Ingen ændringer i dette show.</p> : lines.map((line) => <p key={line}>{line}</p>)}
-      <p className="text-muted">Klik på et felt for at rette det.</p>
     </div>
   );
 }
 
-// En agentrettelse står allerede på showet; en koordinatorrettelse gælder først, når den er rettet i SystemOne.
+// En rettelse står på showet, så snart den er gemt; SystemOne rettes bagefter. Først når en import flytter
+// SystemOne til en tredje værdi, står rettelsen ikke længere på showet.
 function Value({ current, change, correction }) {
   if (!change && !correction) return <span>{current || '–'}</span>;
   return (
@@ -40,7 +40,7 @@ function Value({ current, change, correction }) {
         <span>
           <span className="text-muted">SystemOne:</span> {correction.systemoneValue || '–'} →{' '}
           <span className="text-muted">Rettet:</span> <Now>{correction.correctedValue}</Now>
-          <span className="block text-label text-muted uppercase">{correction.applied ? 'Står på showet' : 'Afventer SystemOne'}</span>
+          {!correction.applied && <span className="block text-label text-muted uppercase">SystemOne har en anden værdi</span>}
         </span>
       )}
     </span>
@@ -112,8 +112,7 @@ export default function CorrectionFields({ show, corrections, checkup, onSaved }
     setEditing(null);
     setSaved(field);
     // Et nyt setup giver showet setuppets freelancere, så snart rettelsen står på showet (agentens gør det med det samme).
-    const crew = checkup && field === 'setup' ? ' Showets freelancere er skiftet til det nye setups.' : '';
-    setNotice(checkup ? `Rettelsen er gemt og står på showet.${crew}` : 'Rettelsen er gemt og afventer SystemOne.');
+    setNotice('Rettelsen er gemt.');
     await onSaved?.();
     return true;
   }

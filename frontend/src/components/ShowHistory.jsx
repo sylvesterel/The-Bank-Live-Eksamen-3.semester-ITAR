@@ -45,7 +45,7 @@ export default function ShowHistory({ show }) {
                 </td>
                 <td>{c.createdBy.name}</td>
                 <td className="text-muted">
-                  {c.resolution ? resolutionText[c.resolution] : c.applied ? 'Agentrettelse, afventer SystemOne' : 'Afventer SystemOne'}
+                  {c.resolution ? resolutionText[c.resolution] : c.applied ? 'Står på showet, mangler i SystemOne' : 'SystemOne har en anden værdi'}
                   {c.rejectReason && `: ${c.rejectReason}`}
                 </td>
               </tr>

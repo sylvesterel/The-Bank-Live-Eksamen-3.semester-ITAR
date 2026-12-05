@@ -6,18 +6,15 @@ import ErrorText from '../ErrorText.jsx';
 const muted = 'max-w-prose leading-relaxed text-muted normal-case';
 const names = (artists) => artists.map((a) => a.name).join(', ');
 
-// Trin 3: ret koordinatorens rettelser i SystemOne. Artisterne er godkendt i trin 2, så der er ingen ny
-// godkendelse: en artist sendes til agenten, så snart dens rettelser er rettet.
+// Trin 3: ret koordinatorens rettelser i SystemOne. De står allerede på showene, så ingen artist venter på dem.
 export default function CorrectionsStep({ round, onChanged }) {
   const { list, error, load } = useList('/api/corrections');
   const corrections = list?.filter((c) => c.kind === 'coordinator');
-  const waiting = round.artists.filter((a) => a.state === 'hasCorrections');
   // En import efter trin 2 kan give nye ændringer; de gennemgås under trin 2.
   const pending = round.artists.filter((a) => a.state === 'pending');
 
   return (
     <>
-      {waiting.length > 0 && <p className="max-w-prose leading-relaxed normal-case">Venter på SystemOne: {names(waiting)}.</p>}
       {pending.length > 0 && (
         <p className={muted}>
           Nye ændringer hos {names(pending)}.{' '}

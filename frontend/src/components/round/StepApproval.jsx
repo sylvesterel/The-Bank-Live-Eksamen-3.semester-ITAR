@@ -15,8 +15,9 @@ export default function StepApproval({ round, onDone }) {
   const number = String(index + 1).padStart(2, '0');
   if (!step || !approvable.includes(step.key)) return null;
 
-  // Artister med åbne rettelser udskydes til næste runde, og det skal koordinatoren vide før godkendelsen.
-  const deferred = step.key === 'corrections' ? round.artists.filter((a) => a.state === 'hasCorrections') : [];
+  // Rettelser, der ikke er rettet i SystemOne, fortsætter i opgaven "Ret i SystemOne"; det bekræftes før godkendelsen.
+  const open = step.key === 'corrections' ? round.artists.filter((a) => a.counts.corrections > 0) : [];
+  const openCount = open.reduce((sum, a) => sum + a.counts.corrections, 0);
 
   async function approve(confirm) {
     setError('');
@@ -34,8 +35,7 @@ export default function StepApproval({ round, onDone }) {
     return (
       <div className="flex max-w-xl flex-wrap items-center justify-end gap-3">
         <span className="normal-case">
-          {deferred.length === 1 ? '1 artist udskydes' : `${deferred.length} artister udskydes`} til næste runde:{' '}
-          {deferred.map((a) => a.name).join(', ')}.
+          {openCount === 1 ? '1 rettelse fortsætter' : `${openCount} rettelser fortsætter`} i "Ret i SystemOne".
         </span>
         <Button onClick={() => approve(true)}>
           Godkend alligevel <span aria-hidden="true">→</span>
@@ -56,7 +56,7 @@ export default function StepApproval({ round, onDone }) {
       <Button
         variant={step.canApprove ? 'primary' : 'ghost'}
         disabled={!step.canApprove}
-        onClick={() => (deferred.length > 0 ? setConfirming(true) : approve(false))}
+        onClick={() => (open.length > 0 ? setConfirming(true) : approve(false))}
       >
         Godkend trin {number} <span aria-hidden="true">→</span>
       </Button>
