@@ -29,9 +29,20 @@ function OutOfSync({ artist, run }) {
     if (ok) setNotice(`Freelancerne er opdateret på ${showsText(result.shows)}.`);
   }
 
+  const edited = artist.showsFreelancersEdited;
+
   return (
     <>
       <Notice>{notice}</Notice>
+      {/* Manuelt ændrede shows er med vilje anderledes end setuppet, så masseopdateringen springer dem over. */}
+      {edited > 0 && (
+        <p className="flex flex-wrap items-center gap-3 text-muted normal-case">
+          {showsText(edited)} har manuelt ændrede freelancere og opdateres ikke herfra.
+          <Link to={`/shows?artistId=${artist.id}&freelancere=manuelt`} className={textLink}>
+            Se {edited === 1 ? 'showet' : 'showene'} →
+          </Link>
+        </p>
+      )}
       {n > 0 && !confirming && (
         <div className="flex flex-wrap items-center gap-3 normal-case">
           {showsText(n)} har andre freelancere end setuppet.

@@ -76,6 +76,11 @@ export default function ShowTable({ label, shows }) {
                   <div className="flex items-center gap-1.5">
                     {s.systemoneStatus && <span className="text-muted">{s.systemoneStatus}</span>}
                     <Badges show={s} />
+                    {s.freelancersEdited && (
+                      <span title="Freelancerne er ændret manuelt på showet" className="border border-dashed border-muted px-1.5 py-0.5 text-label leading-none whitespace-nowrap text-muted uppercase">
+                        Manuel bemanding
+                      </span>
+                    )}
                   </div>
                 </td>
               </tr>
