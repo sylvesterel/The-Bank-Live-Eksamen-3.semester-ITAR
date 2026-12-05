@@ -9,6 +9,7 @@ const menu = [
   { to: '/artister', label: 'Artister' },
   { to: '/freelancere', label: 'Freelancere' },
   { to: '/shows', label: 'Shows' },
+  { to: '/opgaver', label: 'Opgaver' },
   { to: '/medarbejdere', label: 'Medarbejdere', role: 'admin' },
 ];
 

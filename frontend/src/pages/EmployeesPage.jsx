@@ -34,7 +34,7 @@ export default function EmployeesPage() {
 
   return (
     <>
-      <PageHead title="Medarbejdere" num="/05" />
+      <PageHead title="Medarbejdere" num="/06" />
       <ErrorText>{error}</ErrorText>
 
       <Section title="Ny medarbejder">

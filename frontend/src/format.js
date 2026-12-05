@@ -25,3 +25,14 @@ export function feeText(fee) {
   const grouped = int.replace(/\B(?=(\d{3})+$)/g, '.');
   return /^0*$/.test(dec) ? grouped : `${grouped},${dec.padEnd(2, '0')}`;
 }
+
+// Frister er tidspunkter, ikke datoer, så de vises i browserens tidszone (brugerne sidder i Danmark).
+const dueFormat = new Intl.DateTimeFormat('da-DK', {
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export const dueText = (at) => dueFormat.format(new Date(at));
