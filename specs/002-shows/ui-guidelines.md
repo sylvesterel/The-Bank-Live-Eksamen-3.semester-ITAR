@@ -9,7 +9,7 @@ fra `frontend/src/index.css` (`@theme`) må bruges. Ingen nye dependencies.
 | Element | Token / komponent | Bruges til |
 |---|---|---|
 | Sort sidebar med logo | `bg-ink`, `text-paper`, `Logo`, `Layout` | Fast ramme. Sticky på desktop. Logoet står altid på mørkt. |
-| Menupunkter med `/01`-nummer | `Layout` | Nummeret er rækkefølgen i menuen og gentages som `num` i `PageHead`. Udled det af menuen, ikke hårdkodet (menuen får "Ugens runde" som `/02`). |
+| Menupunkter med `/01`-nummer | `Layout` | Nummeret er rækkefølgen i menuen og gentages som `num` i `PageHead`. Udled det af menuen, ikke hårdkodet. Menuen er grupperet i Arbejde (Overblik, Opgaver med tæller over egne opgaver, Ugens runde), Data (Shows, Artister, Freelancere) og Administration (kun admins, sidst, så numrene er ens for alle). |
 | Mint | `mint` (#c7fdc1, samme som logoet) | Betyder *valgt, godt eller nu*: aktivt menupunkt, valgt artist/række, godkendt trin, "Aktiv", mærket "Ny", hover på knapper, kvittering. |
 | Alert | `alert` | Kun det, der kræver handling nu: overskreden frist, fejl, "Kræver dig". Altid som baggrund med `text-ink`, aldrig som rød tekst. |
 | Inter Tight | `font-display`, semibold, `tracking-[-.03em]`, `normal-case` | Sidetitler, sektionstitler og store tal. Personligheden ligger her. |
