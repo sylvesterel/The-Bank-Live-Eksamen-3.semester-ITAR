@@ -11,12 +11,14 @@ import PageHead from '../components/PageHead.jsx';
 import TourplanTable, { sortForReview } from '../components/TourplanTable.jsx';
 import { dueText } from '../format.js';
 import useTourplan, { showsAt, useOpenShow } from '../useTourplan.js';
+import { taskLink } from './TasksPage.jsx';
 
-// "Godkend og næste": videre til agentens næste tjek-up; uden flere bliver hun her og ser sine godkendelser.
+// "Godkend og næste": videre til agentens næste tjek-up; uden flere bliver hun her og ser sine godkendelser. En
+// opgave uden agent er ikke et tjek-up, men koordinatorens valg af agent, så den springes over.
 async function nextPath(artistId) {
   const tasks = await api('/api/tasks').catch(() => []);
-  const next = tasks.find((t) => t.type === 'checkup' && t.mine && t.artist && String(t.artist.id) !== artistId);
-  return next ? `/opgaver/tjek-up/${next.artist.id}` : null;
+  const next = tasks.find((t) => t.type === 'checkup' && t.mine && !t.missingAgent && String(t.artist.id) !== artistId);
+  return next ? taskLink(next).to : null;
 }
 
 // Seneste godkendelse blandt de godkendte shows (GET /api/shows: agentApprovedAt/-By på ændringer i step checked).
