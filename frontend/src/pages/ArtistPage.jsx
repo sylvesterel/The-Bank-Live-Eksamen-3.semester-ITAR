@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
+import EmployeeSelect from '../components/EmployeeSelect.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
@@ -37,6 +38,17 @@ export default function ArtistPage() {
       </Link>
       <PageHead title={artist?.name ?? 'Artist'} num="/02" />
       <ErrorText>{error}</ErrorText>
+
+      {artist && (
+        <Section title="Agent">
+          <EmployeeSelect
+            label="Ansvarlig agent"
+            empty="Ingen agent"
+            value={artist.agent?.id}
+            onChange={(userId) => run(() => api(`/api/artists/${id}/agent`, { method: 'PUT', body: { userId } }))}
+          />
+        </Section>
+      )}
 
       {artist?.setups.map((setup) => (
         <Section key={setup.id} title={setup.systemoneName}>
