@@ -35,3 +35,15 @@ export async function api(path, { method = 'GET', body, contentType } = {}) {
     data?.error?.message ?? 'Noget gik galt. Prøv igen.',
   );
 }
+
+// Typen afgøres af filendelsen, fordi file.type er tom eller forkert for .csv på Windows.
+const fileTypes = {
+  csv: 'text/csv',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+export async function uploadFile(path, file) {
+  const contentType = fileTypes[file.name.split('.').pop().toLowerCase()];
+  if (!contentType) throw new Error('Vælg en .xlsx- eller .csv-fil.');
+  return api(path, { method: 'POST', body: file, contentType });
+}

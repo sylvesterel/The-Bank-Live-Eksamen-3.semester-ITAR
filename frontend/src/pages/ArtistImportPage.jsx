@@ -1,17 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { api } from '../api.js';
+import { uploadFile } from '../api.js';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
-
-// Typen afgøres af filendelsen, fordi file.type er tom eller forkert for .csv på Windows.
-const contentTypes = {
-  csv: 'text/csv',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-};
 
 const member = (m) => `${m.systemoneName}: ${m.name} (${m.email}) – ${m.relation}`;
 const change = (label, diff) => diff && `${label} ${diff.from} → ${diff.to}`;
@@ -50,12 +44,6 @@ export default function ArtistImportPage() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
 
-  async function send(path, chosen) {
-    const contentType = contentTypes[chosen.name.split('.').pop().toLowerCase()];
-    if (!contentType) throw new Error('Vælg en .xlsx- eller .csv-fil.');
-    return api(path, { method: 'POST', body: chosen, contentType });
-  }
-
   async function upload(event) {
     event.preventDefault();
     const chosen = new FormData(event.currentTarget).get('file');
@@ -63,7 +51,7 @@ export default function ArtistImportPage() {
     setPreview(null);
     setResult(null);
     try {
-      setPreview(await send('/api/artist-imports/preview', chosen));
+      setPreview(await uploadFile('/api/artist-imports/preview', chosen));
       setFile(chosen);
     } catch (err) {
       setError(err.message);
@@ -73,7 +61,7 @@ export default function ArtistImportPage() {
   async function approve() {
     setError('');
     try {
-      setResult(await send(`/api/artist-imports/apply?token=${encodeURIComponent(preview.token)}`, file));
+      setResult(await uploadFile(`/api/artist-imports/apply?token=${encodeURIComponent(preview.token)}`, file));
     } catch (err) {
       setError(err.status === 409 ? 'Data er ændret – upload igen' : err.message);
     }
