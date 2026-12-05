@@ -16,6 +16,15 @@ export async function findByNames(client, names) {
   return rows;
 }
 
+// Case-insensitive, so the import can refuse a name that differs only in case (FR-004)
+export async function findByNamesInsensitive(client, names) {
+  const { rows } = await client.query(
+    'SELECT id, name FROM artist WHERE lower(name) = ANY(SELECT lower(n) FROM unnest($1::text[]) n)',
+    [names],
+  );
+  return rows;
+}
+
 export async function list(client) {
   const { rows } = await client.query(
     `SELECT a.id, a.name, COALESCE((
