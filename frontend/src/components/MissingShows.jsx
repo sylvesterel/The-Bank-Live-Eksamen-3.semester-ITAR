@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { dateText } from '../format.js';
 import useList from '../useList.js';
-import Button from './Button.jsx';
+import Button, { quietLink } from './Button.jsx';
 import { useCanResolve } from './CorrectionList.jsx';
 import ErrorText from './ErrorText.jsx';
 import Field from './Field.jsx';
 import Notice from './Notice.jsx';
-import { linkClass } from './RejectForm.jsx';
 import Section from './Section.jsx';
 import Table from './Table.jsx';
 
@@ -78,7 +77,7 @@ export default function MissingShows() {
               <td className="text-label text-muted">{r.createdBy?.name}</td>
               <td className="text-right">
                 {canResolve && (
-                  <button type="button" className={`text-label text-muted hover:text-ink ${linkClass}`} onClick={() => close(r.id)}>
+                  <button type="button" className={quietLink} onClick={() => close(r.id)}>
                     Luk<span className="sr-only"> meldingen for {r.artist.name}</span>
                   </button>
                 )}

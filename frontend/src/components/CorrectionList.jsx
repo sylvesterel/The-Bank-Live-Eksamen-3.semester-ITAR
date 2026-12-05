@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { api } from '../api.js';
 import { shortDate } from '../format.js';
-import Button from './Button.jsx';
+import Button, { quietLink } from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
 import Notice from './Notice.jsx';
-import RejectForm, { linkClass } from './RejectForm.jsx';
+import RejectForm from './RejectForm.jsx';
 import useList from '../useList.js';
 import Table from './Table.jsx';
 
@@ -81,7 +81,7 @@ function ShowGroup({ rows, first, readOnly, selected, onToggle, rejecting, onRej
             {readOnly ? null : rejecting === c.id ? (
               <RejectForm correction={c} onReject={onReject} onCancel={() => onRejecting(null)} />
             ) : (
-              <button type="button" className={`text-label text-muted hover:text-ink ${linkClass}`} onClick={() => onRejecting(c.id)}>
+              <button type="button" className={quietLink} onClick={() => onRejecting(c.id)}>
                 Afvis<span className="sr-only"> rettelsen af {c.label}</span>
               </button>
             )}

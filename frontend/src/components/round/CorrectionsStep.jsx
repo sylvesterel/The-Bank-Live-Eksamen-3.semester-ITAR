@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import useList from '../../useList.js';
+import { textLink } from '../Button.jsx';
 import CorrectionList from '../CorrectionList.jsx';
 import ErrorText from '../ErrorText.jsx';
 import Section from '../Section.jsx';
@@ -19,7 +20,7 @@ export default function CorrectionsStep({ round, onChanged }) {
       {pending.length > 0 && (
         <p className={muted}>
           Nye ændringer hos {names(pending)}.{' '}
-          <Link to={`?runde=${round.id}&trin=review`} className="underline underline-offset-4 hover:bg-mint">
+          <Link to={`?runde=${round.id}&trin=review`} className={textLink}>
             Gennemgå dem under trin 02 →
           </Link>
         </p>

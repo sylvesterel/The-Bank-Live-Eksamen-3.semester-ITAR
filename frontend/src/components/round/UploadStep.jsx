@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { dueText } from '../../format.js';
-import Button from '../Button.jsx';
+import Button, { textLink } from '../Button.jsx';
 import Section from '../Section.jsx';
 
 // Efter upload er runden låst: et nyt udtræk starter den forfra, eller åbner en ny runde, når den er sendt.
@@ -26,7 +26,7 @@ export default function UploadStep({ round }) {
         </Button>
         {/* Et manglende show lader et nyt udtræk opdatere runden uden at starte forfra */}
         {done && !sent && (
-          <Link to="/opgaver/ret" className="underline underline-offset-4 hover:bg-mint normal-case">
+          <Link to="/opgaver/ret" className={`${textLink} normal-case`}>
             Meld et manglende show →
           </Link>
         )}

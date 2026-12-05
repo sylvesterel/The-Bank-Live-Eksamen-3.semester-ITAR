@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router';
-import Button from '../components/Button.jsx';
+import Button, { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
@@ -30,7 +30,7 @@ export default function FreelancerPage() {
         meta={
           freelancer && (
             <>
-              <a href={`mailto:${freelancer.email}`} className="underline underline-offset-4 hover:bg-mint">
+              <a href={`mailto:${freelancer.email}`} className={textLink}>
                 {freelancer.email}
               </a>
               <span className="text-muted">·</span>
@@ -39,7 +39,7 @@ export default function FreelancerPage() {
               {freelancer.setups.map((s) => (
                 <span key={s.setupId}>
                   <span className="text-muted">· </span>
-                  <Link to={`/artister/${s.artistId}`} className="underline underline-offset-4 hover:bg-mint">
+                  <Link to={`/artister/${s.artistId}`} className={textLink}>
                     {s.systemoneName}
                   </Link>
                   <span className="text-muted"> ({s.relation})</span>

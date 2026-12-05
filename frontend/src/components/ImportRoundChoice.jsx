@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { plural } from '../format.js';
-import Button from './Button.jsx';
-import { linkClass } from './RejectForm.jsx';
+import Button, { actionLink } from './Button.jsx';
 
 const box = 'flex flex-col items-start gap-3 border border-ink bg-paper px-4 py-3 leading-relaxed normal-case';
 
@@ -20,7 +19,7 @@ export default function ImportRoundChoice({ round, mode, onMode }) {
     return (
       <p className={box}>
         {chosen[mode]}
-        <button type="button" className={linkClass} onClick={() => onMode('')}>
+        <button type="button" className={actionLink} onClick={() => onMode('')}>
           Fortryd
         </button>
       </p>

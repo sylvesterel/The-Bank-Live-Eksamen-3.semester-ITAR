@@ -1,3 +1,9 @@
+// Tekstlinks. I en sætning beholder linket sætningens skrift; som handling står det med versaler; en sekundær
+// handling i en række er dæmpet, så rækkens data står stærkest.
+export const textLink = 'cursor-pointer underline underline-offset-4 hover:bg-mint';
+export const actionLink = `${textLink} uppercase`;
+export const quietLink = `${actionLink} text-label text-muted hover:text-ink`;
+
 const variants = {
   primary: 'border-ink bg-ink text-paper hover:bg-mint hover:text-ink',
   ghost: 'border-current hover:border-mint hover:bg-mint hover:text-ink',

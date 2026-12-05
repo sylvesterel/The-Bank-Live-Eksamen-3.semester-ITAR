@@ -1,4 +1,4 @@
-export const linkClass = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
+import { actionLink } from './Button.jsx';
 
 // Afvisning kræver en begrundelse, som går tilbage til den, der lavede rettelsen.
 export default function RejectForm({ correction, onReject, onCancel }) {
@@ -20,10 +20,10 @@ export default function RejectForm({ correction, onReject, onCancel }) {
         autoFocus
         className="min-w-40 border-0 border-b border-ink bg-transparent py-1"
       />
-      <button type="submit" className={linkClass}>
+      <button type="submit" className={actionLink}>
         Afvis
       </button>
-      <button type="button" className={linkClass} onClick={onCancel}>
+      <button type="button" className={actionLink} onClick={onCancel}>
         Annullér
       </button>
     </form>

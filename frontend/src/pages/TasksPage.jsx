@@ -1,5 +1,5 @@
 import { Link, useOutletContext, useSearchParams } from 'react-router';
-import Button from '../components/Button.jsx';
+import Button, { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
@@ -133,7 +133,7 @@ export default function TasksPage() {
         <p className="max-w-prose self-start border border-ink bg-paper px-4 py-3 leading-relaxed normal-case">
           Der er ikke valgt en ansvarlig koordinator, så administratorerne har opgaverne, og der kan ikke sendes til
           agenter.{' '}
-          <Link to="/indstillinger" className="underline underline-offset-4 hover:bg-mint">
+          <Link to="/indstillinger" className={textLink}>
             Vælg en under Indstillinger →
           </Link>
         </p>

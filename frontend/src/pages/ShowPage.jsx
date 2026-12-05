@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
-import Button from '../components/Button.jsx';
+import Button, { actionLink, textLink } from '../components/Button.jsx';
 import CorrectionPanel from '../components/CorrectionPanel.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
@@ -9,11 +9,8 @@ import Section from '../components/Section.jsx';
 import ShowFreelancers from '../components/ShowFreelancers.jsx';
 import ShowHistory from '../components/ShowHistory.jsx';
 import { Badges } from '../components/ShowTable.jsx';
-import { linkClass as textLink } from '../components/RejectForm.jsx';
 import { dateText, dueText, feeText, weekday } from '../format.js';
 import useList from '../useList.js';
-
-const linkClass = 'underline underline-offset-4 hover:bg-mint';
 
 function longDate(show) {
   const day = weekday(show.startDate, show.endDate);
@@ -38,7 +35,7 @@ function groups(show) {
       facts: [
         [
           'Artist',
-          <Link key="artist" to={`/artister/${show.artistId}`} className={linkClass}>
+          <Link key="artist" to={`/artister/${show.artistId}`} className={textLink}>
             {show.artistName}
           </Link>,
         ],
@@ -100,15 +97,15 @@ function SendExcluded({ show, run }) {
       {confirming ? (
         <>
           Ændringerne kommer med i runden og sendes til agenten.
-          <button type="button" className={textLink} onClick={include}>
+          <button type="button" className={actionLink} onClick={include}>
             Tag med
           </button>
-          <button type="button" className={textLink} onClick={() => setConfirming(false)}>
+          <button type="button" className={actionLink} onClick={() => setConfirming(false)}>
             Annullér
           </button>
         </>
       ) : (
-        <button type="button" className={textLink} onClick={() => setConfirming(true)}>
+        <button type="button" className={actionLink} onClick={() => setConfirming(true)}>
           Tag med i runden igen
         </button>
       )}

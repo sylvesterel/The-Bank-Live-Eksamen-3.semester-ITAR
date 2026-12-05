@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
-import Button from '../components/Button.jsx';
+import Button, { actionLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
@@ -11,7 +11,6 @@ import Section from '../components/Section.jsx';
 import Table, { Status } from '../components/Table.jsx';
 import useList from '../useList.js';
 
-const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
 const showsText = (n) => `${n} ${n === 1 ? 'kommende show' : 'kommende shows'}`;
 
 // Shows beholder deres freelancere, når setuppet ændres. Opdateringen rammer mange shows på én gang, så den bekræftes inline.
@@ -38,7 +37,7 @@ function OutOfSync({ artist, run }) {
       {edited > 0 && (
         <p className="flex flex-wrap items-center gap-3 text-muted normal-case">
           {showsText(edited)} er manuelt ændret.
-          <Link to={`/shows?artistId=${artist.id}&freelancere=manuelt`} className={textLink}>
+          <Link to={`/shows?artistId=${artist.id}&freelancere=manuelt`} className={actionLink}>
             Se {edited === 1 ? 'showet' : 'showene'} →
           </Link>
         </p>
@@ -54,10 +53,10 @@ function OutOfSync({ artist, run }) {
       {n > 0 && confirming && (
         <p className="flex flex-wrap items-center gap-3 normal-case">
           Giv {showsText(n)} setuppets nuværende freelancere?
-          <button type="button" className={textLink} onClick={sync}>
+          <button type="button" className={actionLink} onClick={sync}>
             Opdatér
           </button>
-          <button type="button" className={textLink} onClick={() => setConfirming(false)}>
+          <button type="button" className={actionLink} onClick={() => setConfirming(false)}>
             Annullér
           </button>
         </p>
@@ -145,7 +144,7 @@ export default function ArtistPage() {
                     <Status active={m.isActive} />
                   </td>
                   <td className="text-right whitespace-nowrap">
-                    <button type="button" className={textLink} onClick={() => member(setup.id, m.freelancerId, 'DELETE')}>
+                    <button type="button" className={actionLink} onClick={() => member(setup.id, m.freelancerId, 'DELETE')}>
                       Fjern fra setup
                     </button>
                   </td>

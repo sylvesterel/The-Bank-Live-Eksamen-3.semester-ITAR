@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import ArtistReview from '../components/ArtistReview.jsx';
-import Button from '../components/Button.jsx';
+import Button, { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
@@ -127,7 +127,7 @@ export default function RoundPage() {
         <EmptyState>
           {data.latest && `${outcomeText(data.latest)} `}
           Der er ingen åben runde. En ny åbner mandag kl. 07, eller når du{' '}
-          <Link to="/shows/import" className="underline underline-offset-4 hover:bg-mint">
+          <Link to="/shows/import" className={textLink}>
             importerer et udtræk →
           </Link>
         </EmptyState>
