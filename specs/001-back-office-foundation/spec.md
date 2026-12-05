@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Fundamentet for The Back Office: Docker-opsætning, grundelementer i database (3NF), frontend og backend. Fungerende login-side for medarbejdere og freelancere med forskellige rettigheder. Medarbejdere logger ind med Microsoft (lokal dev-bypass i stedet for Entra ID indtil videre), freelancere logger ind med TOTP. Brugerhåndtering: admin og normal medarbejder, samt håndtering af freelancere. Selve dashboardet (skal). Alt andet kommer senere." Præcisering: "Tanken er, at freelancer skriver deres e-mail, får en kode og kan logge ind. Altså ingen auth med password osv."
 
@@ -223,7 +223,7 @@ Intet ændres, før medarbejderen godkender. Ved godkendelse gennemføres alt p�
 |----------|---------------|-------------|------------|
 | Se dashboard for interne | Ja | Ja | Nej |
 | Se og registrere medarbejdere, ændre roller, deaktivere | Ja | Nej | Nej |
-| Se og registrere freelancere, rette, deaktivere | Ja | Ja | Nej |
+| Se freelancere, rette, deaktivere | Ja | Ja | Nej |
 | Slette freelancer permanent | Ja | Nej | Nej |
 | Se artister og setups, oprette setups, tilføje og fjerne personer | Ja | Ja | Nej |
 | Importere artistudtræk | Ja | Ja | Nej |

@@ -59,13 +59,13 @@ Featuren leverer:
 | III. "Links til freelancere … tidsbegrænsede" | Engangskoder har samme egenskaber: uforudsigelige, tidsbegrænsede og kun adgang til egne data. | ✅ |
 | IV. Små filer, lag | Strukturen er routes → services → repositories. Ingen forretningslogik i routes eller komponenter. Én fil per ansvar, ca. 200 linjer. | ✅ |
 | V. Kun nødvendig dokumentation | README med kun formål og `make up`. CLAUDE.md er kort med henvisninger. Ingen ekstra docs ud over spec-mappen. | ✅ |
-| VI. Pragmatisk test | Kun auth, autorisation, validering og den sidste administrator. Rigtig PostgreSQL og Mailpit, ingen mocks. Ingen UI-tests. | ✅ |
+| VI. Pragmatisk test | Kun auth, autorisation, validering, den sidste administrator og import. Rigtig PostgreSQL og Mailpit, ingen mocks. Ingen UI-tests. | ✅ |
 | Tech stack og rammer | React/Vite/Tailwind, Express, PostgreSQL, Compose, Makefile som eneste indgang, tokens i `@theme`, selvhostede fonte, rød kun til handling. Alle dependencies er begrundet i research.md. | ✅ |
 | Workflow | Agenter arbejder parallelt på uafhængige dele (se tasks). Små commits med co-author Nola og Johanne. Ingen push. Ét CI-workflow med concurrency og paths. | ✅ |
 
 **Re-check efter udvidelse med artister og import (2026-12-04)**: Upload valideres på type ud fra indhold, størrelse og kolonner (III). Importen er ét modul (`artists/import/`), som kan udskiftes, når SystemOne får et API (I). Intet sendes til freelancere (I: mennesket bevares), og importen kræver menneskelig godkendelse. Persondata er stadig kun navn, mail og telefon. Relation beskriver rollen i et setup og er ikke persondata ud over det nødvendige. `setup.systemone_name` er begrundet i Complexity Tracking. ✅
 
-**Post-design re-check (efter Phase 1)**: Datamodellen er i 3NF uden afledte kolonner, og kontrakten dækker alle krav fra FR-005 til FR-027. Der er ingen nye brud.
+**Post-design re-check (efter Phase 1)**: Datamodellen er i 3NF uden afledte kolonner, og kontrakten dækker alle krav fra FR-005 til FR-038. Der er ingen nye brud.
 
 ## Project Structure
 
@@ -98,6 +98,7 @@ backend/
 ├── package.json
 ├── openapi.yaml             # eneste kilde: validering og Swagger UI
 ├── migrations/001_init.sql
+├── migrations/002_artists.sql   # artist, setup, setup_member
 ├── src/
 │   ├── server.js            # start: config-check → migrate → første admin → listen
 │   ├── app.js               # express-app: helmet, cors, json, rate limit, validator, routes, fejl
@@ -127,6 +128,7 @@ backend/
 │   │       ├── parseRows.js       # kolonner, validering, dubletter → { rows, errors }
 │   │       ├── planImport.js      # sammenligner med databasen → forhåndsvisning + token (læser kun)
 │   │       ├── applyImport.js     # gennemfører planen i én transaktion
+│   │       ├── limits.js          # filtyper, maks. størrelse og rækker
 │   │       └── import.route.js    # POST preview / apply (rå filbody, express.raw)
 │   ├── users/
 │   │   ├── me.route.js
@@ -134,7 +136,7 @@ backend/
 │   │   ├── employees.service.js   # inkl. invarianten om den sidste administrator
 │   │   ├── freelancers.route.js
 │   │   └── freelancers.service.js
-│   ├── repositories/        # kun SQL: users, employees, freelancers, sessions, loginCodes, securityEvents
+│   ├── repositories/        # kun SQL: users, employees, freelancers, sessions, loginCodes, securityEvents, artists, setups
 │   ├── mail/sendMail.js     # nodemailer-transport, eneste afsendermodul
 │   ├── mail/loginCodeMail.js # tekst til kodemail (bruger CODE_TTL_MIN)
 │   └── bootstrap/initialAdmin.js
@@ -145,6 +147,10 @@ backend/
     ├── employees.test.js    # roller, den sidste administrator, deaktivering
     ├── freelancers.test.js  # CRUD, GDPR-sletning
     ├── freelancerLogin.test.js
+    ├── artists.test.js      # setups, tilknytninger, SystemOne-navn
+    ├── artistImport.test.js # preview, apply, filvalidering
+    ├── rateLimit.test.js
+    ├── fixtures/            # syntetiske udtræk (.csv, .xlsx)
     └── permissions.test.js  # tabeldrevet over rettighedstabellen
 
 frontend/
@@ -160,9 +166,13 @@ frontend/
     ├── components/          # Logo, Button, Field, Tabs, EmptyState, Layout (sidebar)
     └── pages/
         ├── LoginPage.jsx    # faner: Medarbejder / Freelancer (mail → kode)
+        ├── DevLoginDialog.jsx
         ├── OverviewPage.jsx
         ├── EmployeesPage.jsx
         ├── FreelancersPage.jsx
+        ├── ArtistsPage.jsx
+        ├── ArtistPage.jsx
+        ├── ArtistImportPage.jsx
         └── MyShowsPage.jsx
 ```
 
@@ -174,7 +184,7 @@ frontend/
 |-------|--------|---------|
 | `/login` | Alle | Faner Medarbejder / Freelancer |
 | `/` | Interne | Overblik (tom tilstand) |
-| `/freelancere` | Interne | Liste, opret, ret, (de)aktivér; slet kun for administrator |
+| `/freelancere` | Interne | Liste med setups, ret, (de)aktivér; slet kun for administrator. Oprettelse sker under et setup |
 | `/medarbejdere` | Administrator | Liste, opret, ret rolle, (de)aktivér |
 | `/mine-shows` | Freelancer | Tom tilstand |
 | `/artister` | Interne | Liste over artister og setups, opret setup ud fra SystemOne-navn, knap til import |

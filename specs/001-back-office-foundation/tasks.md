@@ -344,6 +344,8 @@ description: "Tasks for 001-back-office-foundation"
 
 **Goal**: Interne registrerer, retter og deaktiverer freelancere. Kun administratorer kan slette permanent (GDPR).
 
+**Note**: Den selvstændige oprettelse (`POST /api/freelancers`) blev senere erstattet af oprettelse under et setup i T058 (FR-020).
+
 **Independent Test**: Quickstart-scenarie 5, første del, og scenarie 7.
 
 ### Tests for User Story 3
