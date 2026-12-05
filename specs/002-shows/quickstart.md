@@ -49,7 +49,7 @@ make test     # inkl. matchShows, showImport, showApproval, corrections, permiss
 6. **Agent-tjek-up (US5)**
    - Artister → Ella August → vælg "Agent".
    - Godkend alt, og tryk "Send til agenter".
-   - **Forventet:** Mailpit (http://localhost:8025) har én mail til agenten med link. Artister uden agent har en opgave hos koordinatoren, markeret "mangler agent".
+   - **Forventet:** Mailpit (http://localhost:8025) har én mail til agenten med link. Artister uden agent får ingen mail; koordinatoren har opgaven "Vælg agent: <artist>".
    - Log ind som agenten, ret ét felt, og godkend alt.
    - **Forventet:** Showet viser den rettede værdi med det samme, rettelsen står i "Ret i SystemOne", og showene er "Godkendt", selvom rettelsen ikke er udført endnu (BPMN parallelt).
    - Upload et udtræk, der stadig har den gamle værdi.

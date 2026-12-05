@@ -26,13 +26,18 @@ Følgende gælder alle endpoints:
 | `GET /rounds/current` | Interne | | `{ active: Round \| null, followUp: Round[], latest: Round \| null }`. `active` er den åbne runde før trin 4, `followUp` er åbne runder på trin 5–6, og `latest` er den senest lukkede | FR-031, FR-032, FR-038 |
 | `POST /rounds/{id}/steps/{step}/approve` | Interne | `step`: `review`, `corrections`, `checkups` eller `agentCorrections`. Body `{ confirm?: bool }`, påkrævet for `corrections`, når artister udskydes | 204. 409 `ErrorWithBlockers`, hvis betingelsen ikke er opfyldt, det forrige trin mangler, eller bekræftelsen mangler. 404, hvis runden ikke er åben | FR-032 |
 | `POST /rounds/{id}/skip` | Interne | | 204. 409 efter trin 4 | FR-033 |
+| `GET /rounds` | Interne | | `[{ id, weekStart, openedAt, outcome, closedAt, activeStep, sentAt }]`, nyeste først | FR-047 |
+| `GET /rounds/{id}` | Interne | | `Round` (også lukkede, skrivebeskyttet). 404 hvis ukendt | FR-047 |
+| `POST /rounds/{id}/artists/{artistId}/release` | Interne | | 204. 409 med blockers, hvis artisten ikke er `checked` i en åben, sendt runde | FR-049 |
+| `POST /shows/{id}/freelancers/sync` | Interne | | `{ added, removed }` | FR-048 |
+| `POST /artists/{id}/freelancers/sync` | Interne | | `{ shows }` (kommende shows opdateret) | FR-048 |
 | `GET /tasks` | Interne | | `Task[]` (alle åbne, `mine: bool` per opgave) | FR-028–FR-032 |
 | `GET /employee-options` | Interne | | `[{ id, name }]`: aktive medarbejdere til valg af agent og koordinator (`GET /employees` er kun for administratorer) | FR-023, FR-030 |
 | `PUT /artists/{id}/agent` | Interne | `{ userId: int \| null }` | 204. 400 hvis ikke aktiv medarbejder | FR-023 |
 | `GET /settings` | Interne | | `{ responsibleCoordinator: {id,name} \| null }` | FR-030 |
 | `PUT /settings` | Administrator | `{ responsibleCoordinatorUserId: int \| null }` | 204 | FR-030 |
 
-`GET /artists/{id}` udvides med `agent: {id, name, active} | null`.
+`GET /artists/{id}` udvides med `agent: {id, name, active} | null` og `showsOutOfSync` (FR-048). I `POST /agent-checkups/send` er `assigneeUserId` `null` for artister uden agent (FR-025). Koordinatorens godkendelse giver ikke længere 409 for åbne rettelser (FR-015).
 
 Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på alt. `permissions.test.js` udvides tabeldrevet med de nye rækker (SC-007).
 
@@ -43,8 +48,9 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
 - **ShowDetail**: `ShowListItem` plus:
   - `notes`, `stage`, `breakeven` (string \| null), `currency`, `visibility`
   - `agent: {id,name} | null`
-  - `members: [{ freelancerId, name, email, phone, relation, isActive }]`
-  - `changes: [{ id, kind, field, label, oldValue, newValue, step: 'coordinator'|'ready'|'sent' }]` (kun ændringer, der ikke er agentgodkendt)
+  - `members: [{ freelancerId, name, email, phone, relation, isActive }]`: showets egne freelancere (FR-048)
+  - `freelancersLockedAt`, `freelancersLockedBy: {id,name} | null`, `freelancersDiff: { added: Member[], removed: Member[] }` i forhold til setuppet
+  - `changes: [{ id, kind, field, label, oldValue, newValue, step: 'coordinator'|'ready'|'sent'|'checked' }]`: ændringer, der ikke er agentgodkendt, plus agentgodkendte i en åben runde, hvor artisten ikke er sendt videre (`checked`, med `agentApprovedAt`, `agentApprovedBy`). Showets status og mærker regnes uden `checked` (FR-050)
   - `corrections: Correction[]`
 - Terminologi: UI-teksten for `resolution = done` er altid "Rettet i SystemOne". Trinnet `ready` betyder godkendt af koordinator, ikke sendt.
 - Værdier i `Correction` (`systemoneValue`, `correctedValue`) og i ændringer (`oldValue`, `newValue`, `from`, `to`) er visningstekst fra `fields.js` `display()`, som feltets `parse()` accepterer igen (fx `20.04.2026`, `42.500`).
@@ -64,15 +70,15 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
 - **ShowImportSummary**: `summary` som ovenfor og `upToDate: bool` (FR-032).
 - **ErrorWithBlockers**: `{ error: { code: 'conflict', message, blockers: string[] } }` (danske tekster).
 - **Round**:
-  - `{ id, weekStart, openedAt, outcome: null|'done'|'up_to_date'|'skipped', closedAt, assignee, next: string }`
+  - `{ id, weekStart, openedAt, outcome: null|'done'|'up_to_date'|'skipped', closedAt, closedBy: {id,name}|null, assignee, next: string }`
   - `steps: [{ key: 'upload'|'review'|'corrections'|'send'|'checkups'|'agentCorrections', label, status: 'done'|'active'|'locked', approvedBy: {id,name}|null, approvedAt, canApprove: bool, blockers: string[], dueAt, overdue }]`. Trin 5 og 6 har den tidligste frist blandt artister og rettelser. `next` er en kort tekst om næste skridt.
   - `artists[].counts` følger artistens `state`:
-    - `pending` og `hasCorrections`: kun ændringer, der afventer koordinatoren.
-    - `approved`: koordinatorgodkendte, ikke sendte ændringer.
-    - `sent` og `checked`: ændringer sendt i runden.
+    - `pending`: kun ændringer, der afventer koordinatoren.
+    - `hasCorrections` og `approved`: koordinatorgodkendte, ikke sendte ændringer.
+    - `sent`, `checked` og `released`: ændringer sendt i runden.
 
     `corrections` er åbne koordinatorrettelser før afsendelse og rundens åbne agentrettelser efter.
-  - `artists`: rundens artister, dvs. dem med ændringer, der afventer koordinatoren, eller med ændringer sendt i runden. Status efter data-model.md. `[{ artistId, name, state: 'pending'|'hasCorrections'|'approved'|'sent'|'checked', counts: { new, changed, missing, returned, corrections }, agent: {id,name}|null, checkupDueAt, checkupOverdue }]`
+  - `artists`: rundens artister, dvs. dem med ændringer, der afventer koordinatoren, eller med ændringer sendt i runden. Status efter data-model.md. `[{ artistId, name, state: 'pending'|'hasCorrections'|'approved'|'sent'|'checked'|'released', counts: { new, changed, missing, returned, corrections }, agent: {id,name}|null, checkupDueAt, checkupOverdue, releasedAt, releasedBy: {id,name}|null }]`
 - **Task**:
   - `type`: `round` \| `corrections` \| `checkup`. `round` har `round: { id, activeStep, followUp: bool }` og linker til `/runde`. `corrections` findes kun for rettelser, som ingen rundes aktive trin viser
   - `assignee: { kind: 'user', id, name } | { kind: 'role', role: 'admin', name: 'Administratorer' }` (aldrig null, constitution I), `dueAt`, `overdue`, `mine`

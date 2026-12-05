@@ -46,6 +46,17 @@
   - Shows rettes altid i sidepanelet, også fra showsiden, fordi det bevarer overblikket ved masse-godkendelse efter upload.
   - Generelt skal brugerfladen følge faste enterprise-konventioner.
 
+### Session 2026-12-05 (3): UI-rettelser og enterprise-funktioner
+
+- Q: Skal man kunne se tidligere runder? → A: Ja. Alle runder kan åbnes skrivebeskyttet under "Ugens runde" → "Historik" (FR-047).
+- Q: Skal Overblik vise rundens artister? → A: Nej. Overblik viser opgaver og rundens trin; artisterne står i runden (FR-038).
+- Q: Hvad sker der med showenes freelancere, når der uploades en ny freelancerliste? → A: Intet. Hvert show har sin egen kopi af setuppets freelancere fra importen. Den opdateres kun med en knap per show eller per artist, eller når showet skifter setup. "Send til agenter" låser listen, men den kan stadig opdateres bagefter (FR-048).
+- Q: Skal en artist med rettelser godkendes igen, når rettelserne er udført? → A: Nej. Artisten godkendes i trin 2, også med rettelser. Trin 3 er kun "Ret i SystemOne", så der er ingen dobbelt godkendelse (FR-015, FR-032).
+- Q: Hvem får tjek-up'en, når artisten ikke har en agent? → A: Ingen. Den står "uden agent", og koordinatoren har opgaven "Vælg agent". Når en agent vælges, får agenten mailen (FR-025).
+- Q: Skal én agent, der ikke svarer, holde de andre artister tilbage? → A: Nej. Koordinatoren kan sende en tjekket artist videre alene (FR-049).
+- Q: Kan agenten se og rette sine godkendelser? → A: Ja, indtil koordinatoren har sendt artisten videre (FR-050).
+- Q: Hvordan skal gennemgang, rettelser og tjek-up fokuseres? → A: Listen viser kun det, der er ændret, panelet viser resten, artist og setup vælges i en dropdown, og agenten ser sin fremdrift (FR-051, FR-052). Menuen grupperes i Arbejde, Data og Administration (FR-053).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Koordinator importerer shows uden dubletter (Priority: P1)
@@ -90,7 +101,7 @@ Et show har ikke noget id i udtrækket og kan skifte dato, tid, venue eller setu
 
 En medarbejder åbner "Shows" og ser én lang liste med alle shows i datoorden. Listen kan kun filtreres på artist. Hvert show viser dag, dato, tid, venue, by, artist, setup og status, og om det er "Ny", "Ændret" eller "Mangler i SystemOne".
 
-Medarbejderen åbner et show og ser alle showets oplysninger, inklusive honorar, artistens setup, setup-teksten fra SystemOne (fx "Solo - Laurits er med"), artistens ansvarlige agent og de freelancere, der er knyttet til setuppet, med deres relation (fx "Trommeslager"). Afventende ændringer og rettelser vises med gammel og ny værdi.
+Medarbejderen åbner et show og ser alle showets oplysninger, inklusive honorar, artistens setup, setup-teksten fra SystemOne (fx "Solo - Laurits er med"), artistens ansvarlige agent og showets freelancere med deres relation (fx "Trommeslager"). Freelancerne er kopieret fra setuppet, da showet blev importeret (FR-048). Afventende ændringer og rettelser vises med gammel og ny værdi.
 
 Under "Freelancere" kan medarbejderen åbne en freelancer og se de shows, freelanceren er knyttet til via sine setups.
 
@@ -117,17 +128,17 @@ Gennemgangen er trin 2 i ugens runde (US6). Til venstre står en liste over arti
 - Nye shows er markeret "Ny".
 - Manglende shows er markeret "Mangler i SystemOne".
 
-Finder koordinatoren en fejl, åbner et klik på showet et panel, hvor ét felt rettes ad gangen med værdien fra SystemOne ved siden af. Det gemmes som en rettelse (US4), og artisten står derefter som "har rettelser". Er artisten uden fejl, godkender koordinatoren hele artisten med ét valg. Der er ingen godkendelsesknapper per række.
+Finder koordinatoren en fejl, åbner et klik på showet et panel, hvor ét felt rettes ad gangen med værdien fra SystemOne ved siden af. Det gemmes som en rettelse (US4). Koordinatoren godkender derefter hele artisten med ét valg, også når der er rettelser, fordi rettelserne udføres i SystemOne i næste trin. Artisten står så som "har rettelser" (godkendt, venter på SystemOne). Der er ingen godkendelsesknapper per række.
 
 **Why this priority**: Godkendelsen er koordinatorens kvalitetstjek og erstatter print og manuel gennemlæsning.
 
-**Independent Test**: Importér testdata. Bekræft, at gennemgangen viser 10 artister, og at kun én artists shows vises ad gangen. Godkend "Saveus" med ét valg. Ret ét felt hos "Ella August" i panelet, og bekræft, at Ella August står som "har rettelser" og ikke kan godkendes, før rettelsen er udført (US4).
+**Independent Test**: Importér testdata. Bekræft, at gennemgangen viser 10 artister, og at kun én artists shows vises ad gangen. Godkend "Saveus" med ét valg. Ret ét felt hos "Ella August" i panelet, godkend Ella August, og bekræft, at Ella August står som "har rettelser" og ikke sendes til agenten, før rettelsen er udført (US4).
 
 **Acceptance Scenarios**:
 
 1. **Given** afventende ændringer, **When** koordinatoren åbner gennemgangen, **Then** vises en artistliste med tællere og status, og kun den valgte artists shows vises.
 2. **Given** en artist uden åbne koordinatorrettelser, **When** koordinatoren godkender artisten, **Then** godkendes præcis de viste ændringer, og det registreres, hvem og hvornår.
-3. **Given** en artist med en åben koordinatorrettelse, **When** koordinatoren vil godkende artisten, **Then** er det ikke muligt, før rettelsen er markeret "Rettet i SystemOne" (BPMN: "Ret SystemOne og Back Office" kommer før "Godkend shows").
+3. **Given** en artist med en åben koordinatorrettelse, **When** koordinatoren godkender artisten, **Then** godkendes ændringerne, artisten står som "har rettelser", og den sendes først til agenten, når rettelsen er markeret "Rettet i SystemOne" (trin 3).
 4. **Given** et show, **When** koordinatoren klikker på det, **Then** åbner et panel med showets felter, hvor ét felt ad gangen kan rettes, og værdien fra SystemOne står ved siden af.
 5. **Given** et ændret show, der ændres igen af en ny import, før det er godkendt, **When** gennemgangen vises, **Then** står showet én gang med den oprindelige godkendte værdi som gammel og den nyeste værdi som ny.
 6. **Given** et ændret show, der ændres tilbage til den godkendte værdi af en ny import, **When** gennemgangen vises, **Then** er ændringen væk.
@@ -175,7 +186,7 @@ Agentens rettelser opdaterer showet i Back Office med det samme og havner i den 
 
 1. **Given** en artist, **When** en medarbejder vælger en agent på artistsiden, **Then** er den medarbejder ansvarlig for artisten. En artist har højst én agent.
 2. **Given** alle ændringer er godkendt og alle koordinatorens rettelser markeret som rettet, **When** koordinatoren trykker "Send til agenter", **Then** får hver artists agent én opgave og én mail per artist med godkendte ændringer.
-3. **Given** en artist uden agent, **When** der sendes til agenter, **Then** går artistens tjek-up til den ansvarlige koordinator, og det vises tydeligt, at artisten mangler en agent.
+3. **Given** en artist uden agent, **When** der sendes til agenter, **Then** sendes ingen mail, tjek-up'en står "uden agent", og den ansvarlige koordinator får opgaven "Vælg agent". Når en agent vælges, får agenten tjek-up-mailen.
 4. **Given** en agentopgave, **When** agenten godkender et show eller alle, **Then** registreres det med hvem og hvornår.
 5. **Given** agenten har rettet et felt i sin tjek-up, **When** rettelsen gemmes, **Then** viser showet den rettede værdi med det samme, og rettelsen står i den ansvarlige koordinators "Ret i SystemOne"-opgave.
 6. **Given** en anden medarbejder end agenten, **When** medarbejderen åbner og godkender agentens opgave (fx fordi agenten er syg), **Then** er det tilladt, og det registreres, hvem der godkendte.
@@ -196,9 +207,9 @@ En administrator vælger under "Indstillinger" den ansvarlige koordinator. Hver 
 
 1. **Upload udtræk**: afsluttes af importens "OK". Giver importen ingen ændringer, og venter intet på koordinatoren, lukkes runden som "Ajourført" (BPMN: "Er der ændringer? Nej").
 2. **Gennemgå ændringer**: hver artist er enten godkendt eller har registrerede rettelser (US3).
-3. **Ret i SystemOne og godkend**: koordinatorens rettelser er markeret "Rettet i SystemOne", og de artister, der havde rettelser, er godkendt (BPMN: "Ret SystemOne og Back Office" → "Godkend shows").
+3. **Ret i SystemOne**: koordinatorens rettelser er markeret "Rettet i SystemOne" (BPMN: "Ret SystemOne og Back Office"). Artisterne er allerede godkendt i trin 2, så der er ingen ny godkendelse.
 4. **Send til agenter**: koordinatoren trykker "Send til agenter" (BPMN: "Send mail til Agent").
-5. **Agenternes tjek-up**: alle tjek-ups fra runden er godkendt af agenterne. Status vises per artist med frist.
+5. **Agenternes tjek-up**: alle tjek-ups fra runden er godkendt af agenterne. Status vises per artist med frist. Koordinatoren kan sende en tjekket artist videre uden at vente på de andre. Godkendelsen af trinnet sender resten videre.
 6. **Agentrettelser i SystemOne**: rundens agentrettelser er rettet i SystemOne (BPMN: "Send meddelelse med rettelser" → "Ret SystemOne" → "SystemOne opdateret"). Runden er derefter afsluttet.
 
 Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste trin åbner først, når det forrige er godkendt. Hver godkendelse gemmes med hvem og hvornår. Overblikket viser den åbne runde med trin, ansvarlig, frister og status per artist, så administratorer kan følge med. Har koordinatoren ikke tid, kan runden springes over indtil trin 4. Ændringerne venter så og indgår i næste runde.
@@ -237,7 +248,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - Flerdagsshows (fx øvedage 20.04–23.04) vises som "Flere dage" med datointerval, som i tourplanen.
 - Tidspunkt er fri tekst i SystemOne ("TBC", "ca. 20:15", "09.00 - 18.00", "Middag"). Det gemmes og vises, som det står.
 - En ny import ændrer et felt, der har en åben rettelse, til en tredje værdi. Rettelsen forbliver åben og viser den nye værdi fra SystemOne.
-- Agenten deaktiveres. Artisten har så ingen agent, og nye tjek-ups går til den ansvarlige koordinator. Åbne opgaver kan godkendes af enhver medarbejder.
+- Agenten deaktiveres. Artisten har så ingen agent. Nye tjek-ups står "uden agent", og koordinatoren har opgaven "Vælg agent". Åbne opgaver kan godkendes af enhver medarbejder.
 - Der er ikke valgt nogen ansvarlig koordinator. Runden åbner alligevel med administratorerne som ansvarlige. Trin 4 kan ikke godkendes, før en koordinator er valgt, og administratorerne ser en advarsel.
 - Ny import, mens agenterne har opgaver. Nye ændringer afventer koordinatoren og indgår i næste afsendelse. Ændres et felt, som agenten ikke har godkendt endnu, går det tilbage til koordinatoren (FR-014), så agenten aldrig godkender en forældet værdi.
 - En rettelse er forkert, eller agenten og koordinatoren er uenige. Den afvises med en begrundelse (FR-019) og hænger ikke.
@@ -270,7 +281,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 
 - **FR-013**: Hver ændring MUST have en type (Ny, Ændret, Mangler i SystemOne eller Tilbage i SystemOne) og en status. Status går fra "afventer koordinator" til "afventer agent", når koordinatoren godkender, og til "godkendt", når agenten godkender.
 - **FR-014**: Ændres et felt igen før endelig godkendelse, MUST der fortsat kun være én ændring for feltet, med den senest godkendte værdi som gammel. Ændringen MUST sættes tilbage til "afventer koordinator", også hvis den afventede agenten, og fjernes fra agentens åbne tjek-up. Ændres feltet tilbage til den godkendte værdi, MUST ændringen forsvinde. Har showet en afventende "Ny" eller "Tilbage i SystemOne", indgår feltændringer i den og giver ingen særskilt ændring.
-- **FR-015**: Koordinatoren MUST kunne godkende ændringer for én artist ad gangen med ét valg (US3). En artist med åbne koordinatorrettelser MUST ikke kunne godkendes. Agenten MUST kunne godkende ét show eller alle i sin tjek-up.
+- **FR-015**: Koordinatoren MUST kunne godkende ændringer for én artist ad gangen med ét valg (US3), også når artisten har åbne koordinatorrettelser. Rettelserne udføres i trin 3 uden ny godkendelse, og artisten sendes først til agenten, når de er udført (FR-024). Agenten MUST kunne godkende ét show eller alle i sin tjek-up.
 - **FR-016**: Hver godkendelse MUST registreres med hvem og hvornår.
 - **FR-017**: Gennemgang og tjek-up MUST vise én artist ad gangen i tourplanformatet: DAG (ugedag eller "Flere dage"), DATO (dato eller interval), TID, VENUE, BY, SETUP (setlængde og setup-tekst), NOTER (noter og scene), STATUS og HONORAR (en streg i stedet for 0, jf. ClickUp F19). Ændrede shows MUST vise de ændrede felter som "felt: gammel → ny". Nye og manglende shows MUST være markeret.
 
@@ -291,7 +302,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 
 - **FR-023**: Hver artist MUST kunne have højst én ansvarlig agent, som er en aktiv medarbejder. Interne MUST kunne vælge og skifte agent på artistsiden.
 - **FR-024**: En artist MUST være klar til agenten, når ingen af artistens ændringer afventer koordinatoren, og ingen af koordinatorens rettelser (dem, der ikke er anvendt på showet) er åbne. Åbne agentrettelser blokerer ikke (BPMN parallelt). "Send til agenter" MUST sende for alle klare artister. Artister, der ikke er klar, venter uden at blokere de andre (ClickUp F14). "Send til agenter" MUST afvises, når der ikke er valgt en ansvarlig koordinator.
-- **FR-025**: "Send til agenter" MUST give hver klar artist én åben tjek-up-opgave hos artistens agent og sende agenten én mail med link. Har artisten allerede en åben tjek-up, tilføjes de nye ændringer til den. Fristen regnes fra den ældste afsendelse, der endnu ikke er agentgodkendt, så nye ændringer forlænger den ikke. Artister uden agent MUST få opgaven tildelt den ansvarlige koordinator med en tydelig markering.
+- **FR-025**: "Send til agenter" MUST give hver klar artist én åben tjek-up-opgave hos artistens agent og sende agenten én mail med link. Har artisten allerede en åben tjek-up, tilføjes de nye ændringer til den. Fristen regnes fra den ældste afsendelse, der endnu ikke er agentgodkendt, så nye ændringer forlænger den ikke. Artister uden agent MUST ikke sendes til nogen anden: tjek-up'en står "uden agent", ingen mail sendes, og den ansvarlige koordinator har opgaven "Vælg agent" (constitution I: en synlig ansvarlig). Når en agent vælges for en artist med åben tjek-up, MUST agenten få tjek-up-mailen.
 - **FR-026**: En tjek-up MUST være afsluttet, når alle dens ændringer er godkendt af agenten. Den ansvarlige koordinator MUST så få én intern mail med de agentrettelser, der ikke tidligere er sendt i en mail (BPMN "Send meddelelse med rettelser"). Ingen nye rettelser giver ingen mail. Rettelserne MUST stå i rundens trin 6.
 - **FR-027**: Et show MUST være "Godkendt" (klar til næste led), når alle dets ændringer er godkendt af agenten. Åbne rettelser fra agenten blokerer ikke, fordi koordinatoren retter SystemOne parallelt (BPMN). En godkendt "Mangler i SystemOne" MUST give status "Aflyst", aldrig "Godkendt".
 
@@ -308,20 +319,17 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - **FR-031**: Hver mandag kl. 07 (dansk tid) MUST en ny runde åbne for den ansvarlige koordinator, medmindre der allerede er en aktiv runde (en åben runde før trin 4). Så fortsætter den og vises som overskredet. Runder på trin 5–6 forhindrer ikke en ny runde, så en agent, der ikke svarer, ikke blokerer næste uge. En import uden aktiv runde MUST åbne en. Der MUST højst være én aktiv runde.
 - **FR-032**: Runden MUST have de seks trin fra US6 i fast rækkefølge. Et trin MUST kun kunne godkendes, når dets betingelse er opfyldt og det forrige trin er godkendt. Godkendelsen gemmes med hvem og hvornår.
   - Trin 1 godkendes af importens "OK".
-  - Trin 3 kan godkendes, selvom nogle artister stadig har åbne rettelser. Disse artister udskydes til næste runde, så de ikke blokerer de andre, og godkendelsen kræver en bekræftelse.
+  - Trin 3 ("Ret i SystemOne") kræver ingen ny godkendelse af artisterne. Det kan godkendes, selvom nogle artister stadig har åbne rettelser. Disse artister udskydes til næste runde, så de ikke blokerer de andre, og godkendelsen kræver en bekræftelse.
   - Trin 4 godkendes af "Send til agenter".
+  - Trin 5's godkendelse sender alle tjekkede artister videre, som ikke allerede er sendt videre (FR-049).
   - En import med 0 ændringer lukker kun runden som "Ajourført", før trin 2 er godkendt, og når intet venter på koordinatoren.
-  - Rundens status beregnes kun ud fra rundens egne ændringer og rettelser.
-  - Ændringer fra en import efter trin 4 indgår i næste runde.
-  - Trin 1 godkendes af importens "OK".
-  - Trin 4 godkendes af "Send til agenter".
   - Rundens status beregnes kun ud fra rundens egne ændringer og rettelser, så åbne agenttrin fra tidligere runder hverken blokerer "Ajourført" eller lukker runden.
   - Ændringer fra en import efter trin 4 indgår i næste runde.
 - **FR-033**: Koordinatoren MUST kunne springe en runde over, indtil trin 4 er godkendt. Afventende ændringer MUST så blive og indgå i næste runde (ClickUp F7).
 
 **Brugerflade (oprydning)**
 
-- **FR-038**: Overblik MUST vise den åbne runde: trin, hvem der godkendte hvert trin og hvornår, frister, status per artist (afventer, har rettelser, godkendt, sendt, tjekket) og hvad der er næste skridt. Er der ingen åben runde, vises den seneste rundes udfald.
+- **FR-038**: Overblik MUST vise opgaverne, der kræver brugeren, og den åbne runde: trin, hvem der godkendte hvert trin og hvornår, frister og hvad der er næste skridt. Status per artist står i runden, ikke på Overblik. Er der ingen åben runde, vises den seneste rundes udfald.
 - **FR-039**: Showlisten MUST vise ét show per linje, grupperet per måned med antal, med kolonneoverskrifter, der bliver stående ved rulning. Status vises som et lille mærke. Et klik på linjen åbner showet. Artist er stadig eneste filter.
 - **FR-040**: Showsiden MUST gruppere felterne i "Hvornår og hvor", "Optræden", "Økonomi" og "SystemOne", vise freelancere kompakt og kun vise ændringer og rettelser, når der er nogen.
 - **FR-041**: Rettelser MUST laves i et panel per show, ét felt ad gangen, med værdien fra SystemOne ved siden af. Rækker i tabeller MUST ikke folde sig ud til redigering.
@@ -341,6 +349,16 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
   - tomme og indlæsende tilstande på alle lister
 
 - **FR-046**: Oprydningen MUST bevare The Bank Live-identiteten: den sorte sidebar med logo, mint som signaturfarve, Inter Tight-overskrifter, DM Mono-labels, de varme papirflader, de skarpe kanter og pileknapperne. Læsbarhed og UX forbedres gennem hierarki, tæthed og retning, ikke gennem et nyt visuelt sprog. Reglerne står i `ui-guidelines.md`.
+
+**Rettelsesrunde (Session 3)**
+
+- **FR-047**: Alle runder MUST kunne ses bagud. "Historik" viser alle runder, nyeste først, med uge, åbning, udfald og lukning. En lukket runde åbnes skrivebeskyttet med trin, hvem der godkendte hvert trin og hvornår, hvem der lukkede den, og rundens artister.
+- **FR-048**: Hvert show MUST have sin egen kopi af setuppets freelancere. En import giver nye shows setuppets freelancere. En senere artist- eller freelancerimport MUST ikke ændre eksisterende shows. Showet viser, om dets freelancere afviger fra setuppet (hvem der kommer til og går fra), og kan opdateres til setuppets med én knap. Artistsiden viser, hvor mange kommende shows der afviger, og kan opdatere dem alle med en bekræftelse. Skifter et show setup, får det det nye setups freelancere. "Send til agenter" MUST låse freelancerne på de sendte shows, og låsen vises med hvem og hvornår. De kan stadig opdateres bagefter.
+- **FR-049**: Koordinatoren MUST kunne sende en tjekket artist videre i runden uden at vente på de andre agenter. Afsendelsen gemmes med hvem og hvornår. En artist, der ikke er tjekket, kan ikke sendes videre.
+- **FR-050**: Agenten MUST kunne se sine godkendte tjek-ups ("Godkendt af mig" under Opgaver og på tjek-up-siden) og rette shows i dem, indtil koordinatoren har sendt artisten videre. En rettelse efter godkendelsen er en agentrettelse og MUST mailes til koordinatoren med det samme. Efter afsendelsen MUST serveren afvise rettelser fra tjek-up'en.
+- **FR-051**: Gennemgang og tjek-up MUST vise ændringerne, ikke hele tourplanen: dato, venue og by, type og hvad der er ændret ("felt: gammel → ny"). Alle felter står i rettelsespanelet, som er grupperet som showsiden og viser, hvad der er ændret og rettet. Listen MUST kunne rulles og må ikke dækkes af panelet. Feltet "Artist og setup" MUST vælges i en liste over eksisterende setups, ikke skrives som tekst.
+- **FR-052**: Agentens tjek-up MUST vise fremdriften over agentens tjek-ups i de åbne runder ("2 af 5 godkendt") med tekst og form, så den kan læses uden farvesyn. "Godkend og næste" bevares.
+- **FR-053**: Hovedmenuen MUST være grupperet i Arbejde (Overblik, Opgaver, Ugens runde), Data (Shows, Artister, Freelancere) og Administration (kun administratorer). Opgaver viser antallet af brugerens åbne opgaver og markerer med alert-farven, når en af dem er overskredet.
 
 **Adgang og sikkerhed**
 
@@ -393,7 +411,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - **Showdata opdateres ved "OK", og godkendelse er et kvalitetstjek.** SystemOne er sandheden, så Back Office viser altid seneste import. Godkendelse bekræfter, at ændringerne er set og korrekte. Fejl rettes i SystemOne via rettelser, ikke ved at afvise importen.
 - **Rettelser udføres i SystemOne, og BPMN TO-BE afgør rækkefølgen.** Koordinatorens rettelser er forslag, indtil koordinatoren bekræfter, at de er udført i SystemOne ("Ret SystemOne og Back Office"). Agentens rettelser opdaterer Back Office med det samme og går parallelt til koordinatoren og produktionen ("Lav rettelser i Back office"). En import overskriver ikke en åben agentrettelse med den gamle værdi. En senere import med en anden værdi fanges som en almindelig ændring (constitution I, v2.3.0).
 - **"Artist"-kolonnen er nøglen til setup.** Den har formen "Ella August - Band" og svarer til setuppets SystemOne-navn fra feature 001. "Setup"-kolonnen er fri tekst fra SystemOne (fx "Solo - Laurits er med") og gemmes på showet som setup-tekst.
-- **Freelancere er knyttet til shows via setuppet.** Alle freelancere i setuppet vises på showet. Bemanding per show (hvem der kan, hvem der er afløser) hører til availability i en senere feature.
+- **Freelancere kopieres fra setuppet til showet.** Showet beholder sin kopi, indtil den opdateres (FR-048). Bemanding per show (hvem der kan, hvem der er afløser) hører til availability i en senere feature.
 - **Én ansvarlig koordinator.** Ugens runde og "Ret i SystemOne"-opgaven går til den person, der er valgt i indstillinger. Andre interne kan stadig løse opgaverne.
 - **Agent er en jobfunktion, ikke en systemrolle.** Agent er en medarbejder valgt per artist. Systemrollerne Administrator og Medarbejder er uændrede.
 - **Mail til agenter er intern.** Den går gennem det eksisterende mailmodul og fanges lokalt i udviklingsmiljøet.

@@ -223,18 +223,19 @@ Hvert trin er en kolonne og ikke en række i en trintabel, fordi trinene er fast
 ### Trinenes betingelser (beregnes i `rounds/conditions.js`, gemmes ikke)
 
 **Rundens artister**: de artister, der har ændringer, som afventer koordinatoren, eller ændringer sendt i runden. Status vurderes i denne rækkefølge:
+- `released`: tjekket og sendt videre af koordinatoren (`round_artist`).
 - `checked`: alle rundens sendte ændringer er agentgodkendt.
 - `sent`: har sendte, ikke godkendte ændringer.
-- `hasCorrections`: har åbne koordinatorrettelser.
 - `pending`: har ændringer, der afventer koordinatoren.
+- `hasCorrections`: godkendt, men har åbne koordinatorrettelser, som venter på SystemOne.
 - `approved`: koordinatorgodkendt, ikke sendt.
 
 | Trin | Kan godkendes, når |
 |------|--------------------|
-| 2 Gennemgå | Trin 1 er godkendt, og ingen artist er `pending` (alle er godkendt eller har rettelser) |
-| 3 Ret og godkend | Trin 2 er godkendt, og ingen artist er `pending`. Artister, der stadig har åbne koordinatorrettelser, udskydes til næste runde. Godkendelsen kræver en bekræftelse, når der er sådanne artister (analyse H2) |
+| 2 Gennemgå | Trin 1 er godkendt, og ingen artist er `pending`. En artist kan godkendes, selvom den har åbne rettelser |
+| 3 Ret i SystemOne | Trin 2 er godkendt, og ingen artist er `pending`. Der er ingen ny godkendelse af artisterne. Artister, der stadig har åbne koordinatorrettelser, udskydes til næste runde. Godkendelsen kræver en bekræftelse, når der er sådanne artister (analyse H2) |
 | 4 Send | Trin 3 er godkendt. Godkendes af "Send til agenter", som sætter `round_id` på de koordinatorgodkendte, ikke sendte ændringer. Er ingen artister klar, sættes trin 4 alligevel, og trin 5–6 er opfyldt med det samme (analyse L2) |
-| 5 Tjek-up | Trin 4 er godkendt, og ingen ændring med `round_id` = runden mangler agentgodkendelse |
+| 5 Tjek-up | Trin 4 er godkendt, og ingen ændring med `round_id` = runden mangler agentgodkendelse. Koordinatoren kan sende en tjekket artist videre før det (`round_artist`). Godkendelsen sender resten af de tjekkede artister videre |
 | 6 Agentrettelser | Trin 5 er godkendt, trin 5's betingelse holder stadig, og ingen åben agentrettelse har `round_id` = runden. Godkendelse lukker runden med `done`. Listen i trin 6 kan bruges, så snart der er agentrettelser (BPMN parallelt, analyse M1) |
 
 **Ajourført (C1)**: En import med 0 ændringer lukker den aktive runde med `up_to_date`, men kun når trin 2 ikke er godkendt, ingen ændringer afventer koordinatoren, ingen koordinatorrettelser er åbne, og ingen ændringer er koordinatorgodkendt uden at være sendt. Ellers sætter importen kun trin 1, hvis det mangler. Opfølgende runder og agenttrin fra tidligere runder tæller ikke med.
@@ -263,3 +264,23 @@ Feltet står derfor igen i agentens tjek-up, og trin 6 kan først godkendes, nå
 ### Mail til koordinatoren (FR-026, analyse M2)
 
 Når agentens godkendelse gør artisten `checked` i runden, sendes efter commit én mail med de åbne agentrettelser for artisten i runden, der har `notified_at IS NULL`. `notified_at` sættes i samme transaktion. Er der ingen nye rettelser, sendes ingen mail.
+
+## Udvidelse: Freelancere per show og artister sendt videre (migrationer `005_round_artists.sql`, `006_show_freelancers.sql`)
+
+### `round_artist`
+
+En tjekket artist, som koordinatoren har sendt videre i runden. Kun afsendelsen gemmes; "tjekket" afledes stadig af `show_change`. PK (`round_id`, `artist_id`), `released_at`, `released_by`.
+
+Agenten kan rette sine shows (agentrettelse) i en åben tjek-up og efter sin godkendelse, så længe artisten ikke har en `round_artist` i runden. En rettelse efter godkendelsen mailes straks til koordinatoren.
+
+### `show_freelancer`
+
+Showets egen kopi af setuppets freelancere. Samme form, CHECK og kaskade som `setup_member`, så sletning af en freelancer (GDPR) fjerner alt.
+
+| Hændelse | Showets freelancere |
+|----------|---------------------|
+| Import opretter showet | Kopieres fra setuppet |
+| Showet skifter setup (import, agentrettelse eller rettelse udført i SystemOne) | Kopieres fra det nye setup, og låsen nulstilles |
+| Artist-/freelancerimport | Uændret. Afvigelsen fra setuppet vises på showet og som `showsOutOfSync` på artisten |
+| "Opdatér freelancere" per show eller per artist (kommende shows) | Kopieres fra setuppet, og låsen nulstilles. Et show, der allerede er som setuppet, røres ikke |
+| "Send til agenter" | Showene med ændringer sendt i runden låses (`show.freelancers_locked_at/_by`). Listen ændres ikke |
