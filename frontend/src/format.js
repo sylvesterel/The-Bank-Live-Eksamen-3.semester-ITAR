@@ -36,3 +36,18 @@ const dueFormat = new Intl.DateTimeFormat('da-DK', {
 });
 
 export const dueText = (at) => dueFormat.format(new Date(at));
+
+// Listeform "Lør 22.08"; året står i månedsgruppen over rækken.
+const shortWeekdayFormat = new Intl.DateTimeFormat('da-DK', { weekday: 'short', timeZone: 'UTC' });
+export function shortDate(start, end) {
+  const [, m, d] = start.split('-');
+  if (isRange(start, end)) {
+    const [, m2, d2] = end.split('-');
+    return `${d}.${m}–${d2}.${m2}`;
+  }
+  const day = shortWeekdayFormat.format(utc(start)).replace('.', '');
+  return `${day[0].toUpperCase()}${day.slice(1)} ${d}.${m}`;
+}
+
+const monthFormat = new Intl.DateTimeFormat('da-DK', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const monthText = (date) => monthFormat.format(utc(date));
