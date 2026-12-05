@@ -281,11 +281,11 @@ description: "Tasks for 002-shows"
   - Opret `backend/src/repositories/settings.js` med `get(client)` (kun læsning her).
 
   Beskriv `Task` i `openapi.yaml` efter `contracts/README.md`.
-- [ ] T025 [P] [US3] Opret `frontend/src/components/TourplanTable.jsx`, tourplanformatet fra FR-017:
+- [X] T025 [P] [US3] Opret `frontend/src/components/TourplanTable.jsx`, tourplanformatet fra FR-017:
   - Kolonner: DAG, DATO, TID, VENUE, BY, SETUP (setlængde – setup-tekst), NOTER (noter og scene), STATUS og HONORAR (`feeText`).
   - "Ny" er et mint-mærke. Ændrede felter vises fremhævet med den gamle værdi under. Rød bruges ikke, for det er ikke en fejl.
   - Props: `shows`, `onApprove(showIds)` og senere `onCorrect(showId, field, value)`.
-- [ ] T026 [P] [US3] Opret `frontend/src/pages/TasksPage.jsx` (`/opgaver`). Den viser mine opgaver og alle åbne opgaver med ansvarlig og frist, og overskredne frister i `alert`.
+- [X] T026 [P] [US3] Opret `frontend/src/pages/TasksPage.jsx` (`/opgaver`). Den viser mine opgaver og alle åbne opgaver med ansvarlig og frist, og overskredne frister i `alert`.
 
   Opret `frontend/src/pages/ReviewPage.jsx` (`/opgaver/godkend`): `TourplanTable` per artist med shows, der afventer koordinatoren, og knapperne "Godkend show", "Godkend artist" og "Godkend alle".
 

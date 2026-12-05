@@ -17,7 +17,7 @@ Følgende gælder alle endpoints:
 | `GET /shows?artistId=` | Interne | `artistId` valgfri, pattern `^[1-9][0-9]{0,17}$` | `ShowListItem[]` i dato- og tidsorden | US2, FR-034 |
 | `GET /shows/{id}` | Interne | | `ShowDetail` | US2 |
 | `GET /freelancers/{id}/shows` | Interne | | `ShowListItem[]` | US2-4 |
-| `POST /show-changes/approve` | Interne | `oneOf`: `{ stage: 'coordinator', showIds?: int[], artistId?: int }` (uden begge godkendes alt, der afventer koordinatoren) eller `{ stage: 'agent', artistId: int, showIds?: int[] }` (`artistId` påkrævet, kun artistens tjek-up) | `{ approved: int }` | FR-015, FR-016 |
+| `POST /show-changes/approve` | Interne | `oneOf`: `{ stage: 'coordinator', showIds?: int[], artistId?: int }` (uden begge godkendes alt, der afventer koordinatoren; UI'et sender altid `showIds` for det viste, så intet usét godkendes) eller `{ stage: 'agent', artistId: int, showIds?: int[] }` (`artistId` påkrævet, kun artistens tjek-up) | `{ approved: int }` | FR-015, FR-016 |
 | `POST /shows/{id}/corrections` | Interne | `{ field: ShowFieldKey, value: string (maxLength 2000), checkup: boolean }` | `Correction` (201). 400, hvis værdien ikke kan parses. 409, hvis `checkup: true` og showet ikke er i en åben tjek-up | FR-018, FR-019 |
 | `GET /corrections` | Interne | | Åbne `Correction[]` med show og artist | FR-020 |
 | `POST /corrections/done` | Interne | `{ ids: int[] }` (min 1) | `{ done: int }` | FR-020, FR-021 |
@@ -37,7 +37,7 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
 ## Skemaer (komponenter)
 
 - **ShowFieldKey**: enum med værdierne fra `show_field` (data-model.md).
-- **ShowListItem**: `id`, `artistId`, `artistName`, `setupName`, `systemoneName`, `startDate`, `endDate`, `timeText`, `venue`, `city`, `setupText`, `setLength`, `systemoneStatus`, `fee` (string), `presence`, `state` (`pending` \| `approved` \| `cancelled`), `badges` (`new` \| `changed` \| `missing` \| `returned`)[].
+- **ShowListItem**: `id`, `artistId`, `artistName`, `setupName`, `systemoneName`, `startDate`, `endDate`, `timeText`, `venue`, `city`, `setupText`, `setLength`, `systemoneStatus`, `fee` (string), `presence`, `state` (`pending` \| `approved` \| `cancelled`), `badges` (`new` \| `changed` \| `missing` \| `returned`)[]. Desuden `notes`, `stage` og `changes: [{ id, kind, field, label, oldValue, newValue, step }]` (afventende, som i ShowDetail), så tourplanoverblikket kan vises fra én liste.
 - **ShowDetail**: `ShowListItem` plus:
   - `notes`, `stage`, `breakeven` (string \| null), `currency`, `visibility`
   - `agent: {id,name} | null`
