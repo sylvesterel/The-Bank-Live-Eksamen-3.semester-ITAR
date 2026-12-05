@@ -142,13 +142,8 @@ export function approveStep(roundId, key, { confirm = false }, actorUserId, now 
     const step = steps.find((s) => s.key === key);
     if (step.status === 'done') throw conflict('Trinnet er allerede godkendt', []);
     if (!step.canApprove) throw conflict('Trinnet kan ikke godkendes endnu', step.blockers);
-    // Corrections not yet fixed in SystemOne go on in the task "Ret i SystemOne", which the coordinator confirms
-    const open = artists.filter((a) => a.counts.corrections > 0);
-    if (key === 'corrections' && open.length && !confirm) {
-      throw conflict(
-        'Bekræft, at rettelser, der ikke er rettet i SystemOne, fortsætter i opgaven "Ret i SystemOne"',
-        artistsBlocker(open, 'har rettelser, der ikke er rettet i SystemOne'),
-      );
+    if (step.confirm.length && !confirm) {
+      throw conflict('Bekræft, at rettelser, der ikke er rettet i SystemOne, fortsætter i opgaven "Ret i SystemOne"', step.confirm);
     }
     // Step 5 sends on every checked artist the coordinator has not already sent on one by one
     if (key === 'checkups') await rounds.release(client, roundId, artists.filter((a) => a.state === 'checked').map((a) => a.artistId), actorUserId);

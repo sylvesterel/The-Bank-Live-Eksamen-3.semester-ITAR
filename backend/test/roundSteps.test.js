@@ -90,6 +90,8 @@ test('trin 3 kræver bekræftelse, når rettelser fortsætter i "Ret i SystemOne
   assert.match(blockers(early), /Ret i SystemOne/);
 
   assert.equal((await as.approveStep(roundId, 'review')).status, 204);
+  // The page asks for exactly what the server will demand, from the step itself
+  assert.deepEqual(step(await round(), 'corrections').confirm, ['1 artist har rettelser, der ikke er rettet i SystemOne: Anden Artist']);
   const unconfirmed = await as.approveStep(roundId, 'corrections');
   assert.equal(unconfirmed.status, 409);
   assert.deepEqual(unconfirmed.body.error.blockers, ['1 artist har rettelser, der ikke er rettet i SystemOne: Anden Artist']);

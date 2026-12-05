@@ -1683,15 +1683,17 @@ components:
           type: array
           items:
             type: object
-            required: [key, label, status, approvedBy, approvedAt, canApprove, blockers, dueAt, overdue]
+            required: [key, label, status, approvedBy, approvedAt, byButton, canApprove, blockers, confirm, dueAt, overdue]
             properties:
               key: { $ref: '#/components/schemas/RoundStepKey' }
               label: { type: string }
               status: { type: string, enum: [done, active, locked] }
               approvedBy: { $ref: '#/components/schemas/UserRef' }
               approvedAt: { type: string, format: date-time, nullable: true }
+              byButton: { type: boolean, description: 'Godkendes med "Godkend trin". Trin 1 og 4 godkendes af importen og "Send til agenter".' }
               canApprove: { type: boolean }
               blockers: { type: array, items: { type: string }, description: 'Det, der mangler, på dansk' }
+              confirm: { type: array, items: { type: string }, description: 'Det, der skal bekræftes før godkendelsen (confirm: true), på dansk; kun trin 3 med rettelser, der ikke er rettet i SystemOne' }
               dueAt: { type: string, format: date-time, nullable: true, description: 'Trin 5-6: den tidligste frist blandt artister og rettelser' }
               overdue: { type: boolean }
         artists:

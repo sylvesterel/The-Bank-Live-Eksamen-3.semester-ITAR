@@ -2,13 +2,14 @@ import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter, ROUND_WORKDAYS } from
 
 // The six steps of BPMN TO-BE in their fixed order (FR-032). Pure: everything comes from counts the
 // repositories read, so the rules are in one place and stored only as who approved what and when.
+// byButton: approved with "Godkend trin"; steps 1 and 4 are approved by the import and "Send til agenter".
 export const STEPS = [
-  { key: 'upload', label: 'Upload udtræk', next: 'Upload ugens udtræk fra SystemOne' },
-  { key: 'review', label: 'Gennemgå ændringer', next: 'Gennemgå ændringerne artist for artist' },
-  { key: 'corrections', label: 'Ret i SystemOne', next: 'Ret rettelserne i SystemOne' },
-  { key: 'send', label: 'Send til agenter', next: 'Send til agenterne' },
-  { key: 'checkups', label: 'Agenternes tjek-up', next: 'Følg agenternes tjek-up' },
-  { key: 'agentCorrections', label: 'Agentrettelser i SystemOne', next: 'Ret agenternes rettelser i SystemOne' },
+  { key: 'upload', label: 'Upload udtræk', next: 'Upload ugens udtræk fra SystemOne', byButton: false },
+  { key: 'review', label: 'Gennemgå ændringer', next: 'Gennemgå ændringerne artist for artist', byButton: true },
+  { key: 'corrections', label: 'Ret i SystemOne', next: 'Ret rettelserne i SystemOne', byButton: true },
+  { key: 'send', label: 'Send til agenter', next: 'Send til agenterne', byButton: false },
+  { key: 'checkups', label: 'Agenternes tjek-up', next: 'Følg agenternes tjek-up', byButton: true },
+  { key: 'agentCorrections', label: 'Agentrettelser i SystemOne', next: 'Ret agenternes rettelser i SystemOne', byButton: true },
 ];
 
 // The active step as the short lists show it (tasks, history), so no client repeats the labels
@@ -87,7 +88,23 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
   const due = deadlines(round, artists, agentCorrections);
   const activeIndex = open ? STEPS.findIndex((s) => !round.approvals[s.key].at) : -1;
 
-  const steps = STEPS.map(({ key, label }, i) => {
+  const shown = artists.map((a) => ({
+    artistId: a.artistId,
+    name: a.name,
+    state: a.state,
+    // Before sending, the coordinator's corrections hold the artist; after, the agent's are the work
+    counts: { ...a.kinds[STAGE[a.state]], corrections: STAGE[a.state] === 'sent' ? a.agentCorrections : a.coordinatorCorrections },
+    agent: a.agent,
+    releasedAt: iso(a.releasedAt),
+    releasedBy: a.releasedBy,
+    checkupDueAt: iso(a.checkupDueAt),
+    checkupOverdue: a.checkupDueAt !== null && now > a.checkupDueAt,
+  }));
+  // Step 3 may be approved with corrections not yet fixed in SystemOne: they go on in the task "Ret i
+  // SystemOne", which the coordinator confirms first
+  const unfixed = artistsBlocker(shown.filter((a) => a.counts.corrections > 0), 'har rettelser, der ikke er rettet i SystemOne');
+
+  const steps = STEPS.map(({ key, label, byButton }, i) => {
     const { at, by } = round.approvals[key];
     const status = at ? 'done' : i === activeIndex ? 'active' : 'locked';
     let blockers = [];
@@ -100,8 +117,10 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
       status,
       approvedBy: by,
       approvedAt: iso(at),
+      byButton,
       canApprove: status === 'active' && !blockers.length,
       blockers,
+      confirm: status === 'active' && key === 'corrections' ? unfixed : [],
       dueAt: iso(dueAt),
       overdue: status !== 'done' && open && dueAt !== null && now > dueAt,
     };
@@ -117,17 +136,6 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
     assignee,
     next: open ? STEPS[activeIndex].next : null,
     steps,
-    artists: artists.map((a) => ({
-      artistId: a.artistId,
-      name: a.name,
-      state: a.state,
-      // Before sending, the coordinator's corrections hold the artist; after, the agent's are the work
-      counts: { ...a.kinds[STAGE[a.state]], corrections: STAGE[a.state] === 'sent' ? a.agentCorrections : a.coordinatorCorrections },
-      agent: a.agent,
-      releasedAt: iso(a.releasedAt),
-      releasedBy: a.releasedBy,
-      checkupDueAt: iso(a.checkupDueAt),
-      checkupOverdue: a.checkupDueAt !== null && now > a.checkupDueAt,
-    })),
+    artists: shown,
   };
 }
