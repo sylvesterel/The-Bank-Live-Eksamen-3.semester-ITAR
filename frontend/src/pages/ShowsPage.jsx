@@ -29,7 +29,7 @@ export default function ShowsPage() {
         title="Shows"
         action={
           <Button as={Link} to="/shows/import">
-            Importér udtræk <span aria-hidden="true">→</span>
+            Importér shows <span aria-hidden="true">→</span>
           </Button>
         }
       />
