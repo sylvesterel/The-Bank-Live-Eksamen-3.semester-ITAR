@@ -52,6 +52,15 @@ function Cell({ show, column, corrections }) {
   );
 }
 
+// ↑/↓ flytter fokus til naborækkens knap. Er panelet åbent, flytter det selv valget med samme taster, så de følges ad.
+function moveFocus(event) {
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  const row = event.currentTarget.closest('tr');
+  const next = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+  next?.querySelector('button')?.focus();
+}
+
 // Ingen knapper i rækkerne: et klik på rækken (eller Enter på dagen) vælger showet, og det rettes i panelet.
 export default function TourplanTable({ label, shows, corrections, selectedId, onSelect }) {
   return (
@@ -62,11 +71,18 @@ export default function TourplanTable({ label, shows, corrections, selectedId, o
         return (
           <tr
             key={show.id}
+            aria-current={selectedId === show.id ? 'true' : undefined}
             onClick={() => onSelect(show)}
             className={`cursor-pointer ${selectedId === show.id ? 'bg-mint' : 'hover:bg-soft'}`}
           >
             <td className="normal-case">
-              <button type="button" aria-label={`Ret show ${dateText(show.startDate, show.endDate)} ${show.venue ?? ''}`} className="cursor-pointer text-left">
+              <button
+                type="button"
+                aria-label={`Ret show ${dateText(show.startDate, show.endDate)} ${show.venue ?? ''}`}
+                aria-keyshortcuts="ArrowUp ArrowDown Enter"
+                onKeyDown={moveFocus}
+                className="cursor-pointer text-left"
+              >
                 {first.value(show)}
               </button>
             </td>
