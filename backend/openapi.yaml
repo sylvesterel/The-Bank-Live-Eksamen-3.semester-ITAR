@@ -684,6 +684,70 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /rounds/current:
+    get:
+      summary: 'Ugens runde: active er den åbne runde før trin 4, followUp de åbne runder på trin 5-6, latest den senest lukkede. Mandagens runde åbner ved første opslag efter kl. 07 (interne).'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [active, followUp, latest]
+                properties:
+                  active:
+                    allOf: [{ $ref: '#/components/schemas/Round' }]
+                    nullable: true
+                  followUp:
+                    type: array
+                    items: { $ref: '#/components/schemas/Round' }
+                  latest:
+                    allOf: [{ $ref: '#/components/schemas/Round' }]
+                    nullable: true
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /rounds/{id}/steps/{step}/approve:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: step
+        in: path
+        required: true
+        description: 'Trin 1 godkendes af importen og trin 4 af "Send til agenter"'
+        schema: { type: string, enum: [review, corrections, checkups, agentCorrections] }
+    post:
+      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. agentCorrections lukker runden (interne).'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirm: { type: boolean, description: 'Påkrævet for corrections, når artister med åbne rettelser venter til næste runde' }
+      responses:
+        '204': { description: Godkendt }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+
+  /rounds/{id}/skip:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: 'Spring en runde over før trin 4. Afventende ændringer kommer med i næste runde (interne).'
+      responses:
+        '204': { description: Sprunget over }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /settings:
     get:
       summary: Indstillinger. En deaktiveret koordinator vises som ingen (interne)
@@ -751,6 +815,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    ErrorWithBlockers:
+      description: Konflikt med det, der mangler
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorWithBlockers' }
 
   schemas:
     Email:
@@ -780,6 +849,18 @@ components:
               type: string
               enum: [bad_request, unauthorized, forbidden, not_found, conflict, too_many_requests, internal]
             message: { type: string, description: 'Dansk, brugervenlig. Ingen interne detaljer.' }
+
+    ErrorWithBlockers:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, blockers]
+          properties:
+            code: { type: string, enum: [conflict] }
+            message: { type: string }
+            blockers: { type: array, items: { type: string }, description: 'Det, der mangler, på dansk' }
 
     Me:
       type: object
@@ -1167,7 +1248,7 @@ components:
     Correction:
       description: 'Værdier er visningstekst fra fields.js display().'
       type: object
-      required: [id, showId, field, label, systemoneValue, correctedValue, createdBy, createdAt, applied, resolution, rejectReason]
+      required: [id, showId, field, label, systemoneValue, correctedValue, createdBy, createdAt, kind, roundId, applied, resolution, rejectReason]
       properties:
         id: { type: integer, format: int64 }
         showId: { type: integer, format: int64 }
@@ -1184,6 +1265,8 @@ components:
             id: { type: integer, format: int64 }
             name: { type: string }
         createdAt: { type: string, format: date-time }
+        kind: { type: string, enum: [agent, coordinator], description: 'agent: lavet i en tjek-up' }
+        roundId: { type: integer, format: int64, nullable: true, description: 'Runden for showets sendte ændringer; kun for agentrettelser' }
         applied: { type: boolean, description: 'Showet har allerede værdien (agentrettelse)' }
         resolution: { type: string, nullable: true, enum: [done, import, rejected, null] }
         rejectReason: { type: string, nullable: true }
@@ -1234,22 +1317,16 @@ components:
       type: object
       required: [type, assignee, dueAt, overdue, mine, counts]
       properties:
-        type: { type: string, enum: [monday, review, corrections, checkup] }
-        assignee:
-          description: 'Aldrig null (constitution I). Uden ansvarlig koordinator er det rollen Administratorer.'
-          oneOf:
-            - type: object
-              required: [kind, id, name]
-              properties:
-                kind: { type: string, enum: [user] }
-                id: { type: integer, format: int64 }
-                name: { type: string }
-            - type: object
-              required: [kind, role, name]
-              properties:
-                kind: { type: string, enum: [role] }
-                role: { type: string, enum: [admin] }
-                name: { type: string, enum: [Administratorer] }
+        type: { type: string, enum: [round, corrections, checkup] }
+        round:
+          type: object
+          description: Kun for round. Linker til /runde
+          required: [id, activeStep, followUp]
+          properties:
+            id: { type: integer, format: int64 }
+            activeStep: { $ref: '#/components/schemas/RoundStepKey' }
+            followUp: { type: boolean, description: 'Runden er sendt og følger op på trin 5-6' }
+        assignee: { $ref: '#/components/schemas/Assignee' }
         dueAt: { type: string, format: date-time }
         overdue: { type: boolean }
         mine: { type: boolean, description: 'Brugeren er ansvarlig, eller er administrator ved rolle-ansvar' }
@@ -1261,18 +1338,9 @@ components:
             id: { type: integer, format: int64 }
             name: { type: string }
         missingAgent: { type: boolean, description: Kun for checkup }
-        steps:
-          type: object
-          description: Kun for monday
-          required: [upload, review, corrections, send]
-          properties:
-            upload: { type: boolean }
-            review: { type: boolean }
-            corrections: { type: boolean }
-            send: { type: boolean }
         overdueCheckups:
           type: array
-          description: Kun for monday
+          description: Kun for round
           items:
             type: object
             required: [artistId, artistName, dueAt]
@@ -1285,3 +1353,77 @@ components:
           properties:
             changes: { type: integer }
             corrections: { type: integer }
+    Assignee:
+      description: 'Aldrig null (constitution I). Uden ansvarlig koordinator er det rollen Administratorer.'
+      oneOf:
+        - type: object
+          required: [kind, id, name]
+          properties:
+            kind: { type: string, enum: [user] }
+            id: { type: integer, format: int64 }
+            name: { type: string }
+        - type: object
+          required: [kind, role, name]
+          properties:
+            kind: { type: string, enum: [role] }
+            role: { type: string, enum: [admin] }
+            name: { type: string, enum: [Administratorer] }
+    UserRef:
+      type: object
+      nullable: true
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    RoundStepKey:
+      type: string
+      enum: [upload, review, corrections, send, checkups, agentCorrections]
+    Round:
+      description: 'Ugens runde (data-model.md "Udvidelse: Ugens runde"). Trinenes betingelser beregnes, kun godkendelser gemmes.'
+      type: object
+      required: [id, weekStart, openedAt, outcome, closedAt, assignee, next, steps, artists]
+      properties:
+        id: { type: integer, format: int64 }
+        weekStart: { type: string, format: date, description: Mandag i den uge, runden åbnede }
+        openedAt: { type: string, format: date-time }
+        outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
+        closedAt: { type: string, format: date-time, nullable: true }
+        assignee: { $ref: '#/components/schemas/Assignee' }
+        next: { type: string, description: Kort tekst om næste skridt }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [key, label, status, approvedBy, approvedAt, canApprove, blockers, dueAt, overdue]
+            properties:
+              key: { $ref: '#/components/schemas/RoundStepKey' }
+              label: { type: string }
+              status: { type: string, enum: [done, active, locked] }
+              approvedBy: { $ref: '#/components/schemas/UserRef' }
+              approvedAt: { type: string, format: date-time, nullable: true }
+              canApprove: { type: boolean }
+              blockers: { type: array, items: { type: string }, description: 'Det, der mangler, på dansk' }
+              dueAt: { type: string, format: date-time, nullable: true, description: 'Trin 5-6: den tidligste frist blandt artister og rettelser' }
+              overdue: { type: boolean }
+        artists:
+          type: array
+          description: 'Før afsendelse: artister med ændringer, der ikke er sendt. Efter: artister med ændringer sendt i runden.'
+          items:
+            type: object
+            required: [artistId, name, state, counts, agent, checkupDueAt, checkupOverdue]
+            properties:
+              artistId: { type: integer, format: int64 }
+              name: { type: string }
+              state: { type: string, enum: [pending, hasCorrections, approved, sent, checked] }
+              counts:
+                type: object
+                required: [new, changed, missing, returned, corrections]
+                properties:
+                  new: { type: integer }
+                  changed: { type: integer }
+                  missing: { type: integer }
+                  returned: { type: integer }
+                  corrections: { type: integer, description: 'Før afsendelse koordinatorens åbne rettelser, efter agentens' }
+              agent: { $ref: '#/components/schemas/UserRef' }
+              checkupDueAt: { type: string, format: date-time, nullable: true }
+              checkupOverdue: { type: boolean }

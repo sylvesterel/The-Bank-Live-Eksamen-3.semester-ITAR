@@ -1,8 +1,10 @@
 export class HttpError extends Error {
-  constructor(status, code, message) {
+  // blockers: what is missing before a step can be approved, in Danish (ErrorWithBlockers)
+  constructor(status, code, message, blockers) {
     super(message);
     this.status = status;
     this.code = code;
+    this.blockers = blockers;
   }
 }
 
@@ -38,6 +40,8 @@ export function errorHandler(err, req, res, next) {
   }
   const [code, message] = known;
   res.status(err.status).json({
-    error: err instanceof HttpError ? { code: err.code, message: err.message } : { code, message },
+    error: err instanceof HttpError
+      ? { code: err.code, message: err.message, ...(err.blockers && { blockers: err.blockers }) }
+      : { code, message },
   });
 }
