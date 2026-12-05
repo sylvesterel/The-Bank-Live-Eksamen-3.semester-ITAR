@@ -355,7 +355,7 @@ description: "Tasks for 002-shows"
 
 **Independent Test**: Quickstart-scenarie 6.
 
-- [ ] T033 [P] [US5] Udvid `backend/test/showApproval.test.js` med agentdelen (tests først). Den skal dække:
+- [X] T033 [P] [US5] Udvid `backend/test/showApproval.test.js` med agentdelen (tests først). Den skal dække:
   - `PUT /artists/{id}/agent` virker kun med en aktiv medarbejder og logger `artist_agent_changed`.
   - "Send til agenter":
     - sender kun klare artister (en artist med afventende koordinatorændring eller åben koordinatorrettelse venter, mens en åben agentrettelse ikke blokerer)
@@ -370,12 +370,12 @@ description: "Tasks for 002-shows"
   - `stage: 'agent'` uden `artistId` giver 400.
   - En godkendt `missing` giver `presence = 'cancelled'` og aldrig "Godkendt".
   - En ny import på et felt, der afventer agenten, sender det tilbage til koordinatoren og fjerner det fra tjek-up'en.
-- [ ] T034 [US5] Udvid `backend/src/repositories/artists.js` med `setAgent(client, artistId, userId)` og agent (id, navn, aktiv) i detaljen.
+- [X] T034 [US5] Udvid `backend/src/repositories/artists.js` med `setAgent(client, artistId, userId)` og agent (id, navn, aktiv) i detaljen.
   - Opret `backend/src/artists/agent.service.js` og `agent.route.js` (`PUT /api/artists/{id}/agent`). Den validerer en aktiv medarbejder, ellers 400.
   - Udvid `GET /api/artists/{id}` med `agent`.
   - Opret `GET /api/employee-options` (aktive medarbejdere `{id,name}`, `requireInternal`) i `backend/src/users/employees.route.js` med et repository-kald i `backend/src/repositories/employees.js`.
   - Beskriv det hele i `openapi.yaml`.
-- [ ] T035 [US5] Opret `backend/src/mail/agentCheckupMail.js(artistName, link)`, som returnerer `{subject, text}`.
+- [X] T035 [US5] Opret `backend/src/mail/agentCheckupMail.js(artistName, link)`, som returnerer `{subject, text}`.
 
   Opret `backend/src/shows/checkups.service.js` og `checkups.route.js` (`POST /api/agent-checkups/send`, `requireInternal`). I én transaktion under `imports.lock`:
   - Find klare artister efter FR-024.
@@ -384,7 +384,7 @@ description: "Tasks for 002-shows"
   - Log `agents_notified`.
 
   Efter commit sendes én mail per artist til agenten eller koordinatoren med `sendMail` (link = `FRONTEND_ORIGIN` + `/opgaver/tjek-up/:artistId`). Fejl logges uden at give 500.
-- [ ] T036 [US5] Udvid `backend/src/shows/changes.service.js`: når agenttrinnet godkender en `missing`-ændring, sættes `presence = 'cancelled'`.
+- [X] T036 [US5] Udvid `backend/src/shows/changes.service.js`: når agenttrinnet godkender en `missing`-ændring, sættes `presence = 'cancelled'`.
 
   Udvid `backend/src/tasks/derived.js` og `tasks.service.js` med `checkup`-opgaver per artist (ansvarlig = aktiv agent, ellers som i T024 med `missingAgent`, frist = ældste ikke-agentgodkendte `sent_to_agent_at` + 2 arbejdsdage).
 - [X] T037 [P] [US5] Udvid `frontend/src/pages/ArtistPage.jsx` med et agentvalg (`/api/employee-options`, "Ingen agent" tilladt).
