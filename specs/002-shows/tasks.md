@@ -534,6 +534,22 @@ description: "Tasks for 002-shows"
 
   Omskriv `frontend/src/pages/OverviewPage.jsx` efter FR-038: `RoundPipeline` for den åbne runde, artiststatus, næste skridt og den seneste rundes udfald, når ingen er åben. Menuen: "Ugens runde" (`/runde`) tilføjes efter Overblik.
 
+## Phase 13b: Redigeringsmønstre og konventioner (FR-044, FR-045)
+
+- [ ] T065 [US2] Opret redigeringssider i stedet for inline-redigering og modaler, med brødkrumme, "Gem" og "Annullér" og tilbage til detaljesiden med kvittering:
+  - `frontend/src/pages/FreelancerEditPage.jsx` (`/freelancere/:id/rediger`). Flyt redigeringen ud af `FreelancersPage.jsx`.
+  - `frontend/src/pages/ArtistEditPage.jsx` (`/artister/:id/rediger`) til agentvalg. Setups og personer bliver på artistsiden.
+  - `frontend/src/pages/ShowCorrectPage.jsx` (`/shows/:id/ret`). Den bruger samme formular som `CorrectionPanel` (fælles `CorrectionForm.jsx`), så formularen findes ét sted.
+- [ ] T066 [US3] Konventioner på tværs:
+  - `frontend/src/components/Breadcrumbs.jsx`, brugt på alle undersider.
+  - Sidehovedet (`PageHead`) får en plads til den primære handling øverst til højre.
+  - `frontend/src/components/Notice.jsx`, en kort kvittering via `aria-live`, efter gem og godkendelse.
+  - Tastaturnavigation i `ArtistReview` og `CheckupPage`: pil op og ned mellem shows, Enter åbner panelet, Escape lukker.
+  - "Godkend og næste" går til næste ikke-godkendte artist.
+  - Bekræftelse ved afvis, slet og spring over.
+
+  Brug kun eksisterende tokens og ingen nye dependencies.
+
 ## Phase 14: Polish
 
 - [ ] T063 Kør hele backend-suiten og lint. Tag skærmbilleder med Playwright-containeren (som i analysen) af `/`, `/runde` på hvert trin, `/shows`, `/shows/:id`, `/shows/import` og `/opgaver/tjek-up/:id` med kundens testfil. Kontrollér SC-008, SC-009 og SC-010, og at ingen side har mere end én primær handling. Kundens testfil committes ikke.
@@ -560,6 +576,7 @@ description: "Tasks for 002-shows"
 - **Phase 10**: T046 → T047 (tests først) → T048 → T049 → T050.
 - **Phase 11**: Kræver Phase 10. T051, T052 og T053 rører forskellige services, men deler testdatabasen, så de køres i rækkefølge af én backend-agent.
 - **Phase 12–13 (frontend)**: Kan bygges efter kontrakten parallelt med Phase 10–11. T054 og T057 først (komponenter), derefter T055, T056 og T058. Phase 13 (T059–T062) kan køre parallelt med Phase 12, men T062 bruger `RoundPipeline` fra T054. `main.jsx` og `Layout.jsx` ændres kun af én agent ad gangen.
+- **Phase 13b**: T066 kommer efter T054–T058 (bruger panel og sidehoved). T065 kan køre parallelt med Phase 13.
 - **Phase 14**: Kræver alt.
 
 **Delte filer (sekventielt)**: `backend/src/app.js`, `backend/openapi.yaml`, `frontend/src/main.jsx`, `frontend/src/components/Layout.jsx`, `backend/src/tasks/tasks.service.js`, `backend/src/tasks/derived.js`, `backend/src/shows/import/applyShowImport.js` og `backend/test/showApproval.test.js`.

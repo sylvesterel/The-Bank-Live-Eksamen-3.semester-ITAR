@@ -39,6 +39,10 @@
   - Der er ingen fast retning gennem processen.
 
   Løsningen: én fast pipeline, gennemgang per artist, ét felt ad gangen i et sidepanel, en kompakt liste og ét primært valg per side.
+- Q: Hvordan skal ændringer laves? → A: Efter hvor ofte de sker.
+  - Hyppige ændringer i et flow (rette et felt, mens mange shows godkendes) laves hurtigt i et sidepanel, så konteksten bevares, og med tastaturgenveje.
+  - Sjældne og tunge ændringer (artist, freelancer, et shows felter fra showsiden) får sin egen redigeringsside med URL i stedet for en klassisk popup-modal.
+  - Generelt skal brugerfladen følge faste enterprise-konventioner.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -310,6 +314,18 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - **FR-041**: Rettelser MUST laves i et panel per show, ét felt ad gangen, med værdien fra SystemOne ved siden af. Rækker i tabeller MUST ikke folde sig ud til redigering.
 - **FR-042**: Importens forhåndsvisning MUST vise tællere og ændringerne grupperet per artist, sammenfoldet som standard. Efter "OK" MUST siden føre videre til rundens næste trin.
 - **FR-043**: Hver arbejdsside MUST have én tydelig primær handling og en kompakt sidetitel. Handlinger, der ikke kan bruges endnu, vises med en kort forklaring på, hvad der mangler.
+
+- **FR-044**: Ændringer MUST følge to mønstre efter hyppighed.
+  - **Hyppige ændringer i et flow** (rettelser under gennemgang og tjek-up) laves i et sidepanel uden at forlade listen. Man skal kunne gå til forrige og næste show med tastaturet, og efter en godkendelse føres man til næste artist ("Godkend og næste").
+  - **Sjældne og tunge ændringer** (artistens agent og setups, freelancerens oplysninger, rettelser fra showsiden) laves på en egen redigeringsside med URL, brødkrumme, "Gem" og "Annullér".
+  - Modale popups MUST ikke bruges til redigering.
+- **FR-045**: Alle interne sider MUST følge samme konventioner:
+  - brødkrumme på undersider
+  - sidens primære handling samme sted (øverst til højre i sidehovedet)
+  - en kort kvittering efter gem eller godkendelse
+  - filtre og valgt artist i URL'en, så de overlever navigation
+  - bekræftelse kun ved destruktive handlinger (slet, afvis, spring over)
+  - tomme og indlæsende tilstande på alle lister
 
 **Adgang og sikkerhed**
 
