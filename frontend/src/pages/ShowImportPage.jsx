@@ -110,7 +110,6 @@ export default function ShowImportPage() {
       <PageHead
         crumbs={[['/shows', 'Shows']]}
         title="Importér shows"
-        compact
         action={
           preview && (
             <>

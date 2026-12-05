@@ -21,7 +21,6 @@ export default function RoundRecord({ id }) {
           ['/runde/historik', 'Historik'],
         ]}
         title={<>Runde {round && <span className="text-muted">{weekText(round)}</span>}</>}
-        compact
       />
       <NavigationNotice />
       <ErrorText>{error}</ErrorText>

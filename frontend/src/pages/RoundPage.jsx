@@ -109,7 +109,6 @@ export default function RoundPage() {
     <>
       <PageHead
         title={title}
-        compact
         action={
           <>
             <Link to="/runde/historik" className="text-label text-muted hover:text-ink">

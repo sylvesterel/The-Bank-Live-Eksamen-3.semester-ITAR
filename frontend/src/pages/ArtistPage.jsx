@@ -89,26 +89,26 @@ export default function ArtistPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <PageHead
-          crumbs={[['/artister', 'Artister']]}
-          title={artist?.name ?? 'Artist'}
-          action={
-            artist && (
-              <Button as={Link} to={`/artister/${id}/rediger`} variant="ghost">
-                Rediger <span aria-hidden="true">→</span>
-              </Button>
-            )
-          }
-        />
-        {artist && (
-          <p className="text-lead normal-case">
-            <span className="text-label text-muted uppercase">Agent </span>
-            {artist.agent?.name ?? 'Ingen agent'}
-            <span className="text-muted"> · {artist.setups.length} {artist.setups.length === 1 ? 'setup' : 'setups'}</span>
-          </p>
-        )}
-      </div>
+      <PageHead
+        crumbs={[['/artister', 'Artister']]}
+        title={artist?.name ?? 'Artist'}
+        action={
+          artist && (
+            <Button as={Link} to={`/artister/${id}/rediger`} variant="ghost">
+              Rediger <span aria-hidden="true">→</span>
+            </Button>
+          )
+        }
+        meta={
+          artist && (
+            <span>
+              <span className="text-label text-muted uppercase">Agent </span>
+              {artist.agent?.name ?? 'Ingen agent'}
+              <span className="text-muted"> · {artist.setups.length} {artist.setups.length === 1 ? 'setup' : 'setups'}</span>
+            </span>
+          )
+        }
+      />
       <NavigationNotice />
       {artist && <OutOfSync artist={artist} run={run} />}
       <ErrorText>{error}</ErrorText>

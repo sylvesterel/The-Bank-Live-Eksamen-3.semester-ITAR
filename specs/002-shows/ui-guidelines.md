@@ -49,8 +49,7 @@ fra `frontend/src/index.css` (`@theme`) må bruges. Ingen nye dependencies.
 
 | Element | Stil |
 |---|---|
-| Sidetitel, oversigts- og detaljesider | `PageHead` som i dag: `font-display clamp(48px,7vw,104px) leading-[.9]` |
-| Sidetitel, arbejds- og redigeringssider (`compact`) | `font-display text-4xl leading-none font-semibold tracking-[-.03em]` |
+| Sidetitel, alle sider | `PageHead`: `font-display text-title font-semibold tracking-display` (`--text-title` = `clamp(40px,5vw,72px)`). Én størrelse, så siderne kan sammenlignes. |
 | Sektionstitel (`Section`) | `font-display text-2xl` (ned fra `text-3xl`) |
 | Gruppetitel inde i en sektion | label-stil (nedenfor) med `border-b border-ink pb-2`. Aldrig display. |
 | Label: tabeloverskrift, feltlabel, tæller-label, brødkrumme | mono 11 px, `text-muted`, versaler |
@@ -104,13 +103,13 @@ Hele rækken er klikbar (`onClick` på `tr`, `cursor-pointer`, `hover:bg-soft`) 
 første celle til tastatur og skærmlæser. Filter i URL'en. Obs: `Table` har `overflow-x-auto`, som
 ødelægger `position: sticky` mod viewporten. Brug `lg:overflow-visible`.
 
-**Detaljeside** (Show, Artist, Freelancer): stor titel = navnet. Under titlen én topline i mono 15 px
-(`text-[15px] normal-case`) med nøgledata og mærker. Derefter én `Section` med felter i grupper
+**Detaljeside** (Show, Artist, Freelancer): titel = navnet. Under titlen én topline (`PageHead meta`) i mono 15 px
+(`text-lead normal-case`) med nøgledata og mærker. Derefter én `Section` med felter i grupper
 (`dl` i 2–4 kolonner, gruppetitler i label-stil). Sektioner, der kun har indhold nogle gange
 (ændringer, rettelser), vises kun når de har indhold. Handling i sidehovedet er `ghost` ("Ret show →",
 "Rediger →").
 
-**Arbejdsside** (Ugens runde, Tjek-up, Ret i SystemOne, Import): kompakt titel. Liste til venstre, én detalje til højre.
+**Arbejdsside** (Ugens runde, Tjek-up, Ret i SystemOne, Import): samme titel som andre sider. Liste til venstre, én detalje til højre.
 ```
 ← Opgaver
 Ugens runde  uge 49                        [Spring over]  [Godkend trin →]
@@ -141,7 +140,7 @@ Felterne er grupperet som showsiden. Hele rækken er knappen "Ret <felt>", der �
 gemt. ↑/↓ skifter show (også fra tastaturet, når fokus ikke er i et felt), Esc lukker, og fokus vender
 tilbage til rækken. Rækken i listen er markeret `bg-mint`.
 
-**Redigeringsside** (`/artister/:id/rediger`, `/freelancere/:id/rediger`): brødkrumme, kompakt titel
+**Redigeringsside** (`/artister/:id/rediger`, `/freelancere/:id/rediger`): brødkrumme, titel
 "Rediger Ella August", felter i én kolonne (`max-w-xl`). "Annullér" (ghost) og "Gem →" (primær) står
 øverst til højre i sidehovedet; Enter i et felt gemmer. Efter gem: tilbage til detaljesiden med kvittering.
 
@@ -181,7 +180,7 @@ Uden åben runde: seneste rundes udfald som én linje + pipeline i afsluttet til
 - Ændringer og Rettelser kun når der er nogen. "Ret show →" i sidehovedet åbner panelet.
 
 **Importér shows** (`/shows/import`)
-- Kompakt titel. Upload som én linje: filfelt + "Forhåndsvis →".
+- Upload som én linje: filfelt + "Forhåndsvis →".
 - Tællere uden indre rammer, kun dem ≠ 0, `border-l border-ink` imellem.
 - Ændringer per artist i `<details>`, sammenfoldet; muligt match er altid foldet ud (kræver valg).
 - Rækker i preview som tabel, ikke "·"-kæder. "Godkend import →" i sidehovedet; derefter til `/runde`.
@@ -192,7 +191,7 @@ Uden åben runde: seneste rundes udfald som én linje + pipeline i afsluttet til
 - "Fortsæt →" per opgave; overskreden frist som alert-mærke, ellers almindelig tekst.
 
 **Godkend / Ugens runde** (`/runde`)
-- Kompakt titel, pipeline øverst, aktivt trins arbejdsflade nedenunder.
+- Pipeline øverst, aktivt trins arbejdsflade nedenunder.
 - Trin 2–3: artistliste + én artists tourplan; ingen knapper per række (≤50 knapper, SC-008).
 - "Godkend <artist> (n) →" som eneste sorte knap; "Godkend og næste" går til næste artist.
 - Låste handlinger viser hvad der mangler; "Spring over" er ghost med bekræftelse, kun før trin 4.
@@ -204,7 +203,7 @@ Uden åben runde: seneste rundes udfald som én linje + pipeline i afsluttet til
 - "Rettet i SystemOne (n) →" i sidehovedet; "Vælg alle" som checkbox i tabeloverskriften.
 
 **Tjek-up** (`/opgaver/tjek-up/:artistId`)
-- Kompakt titel "Tjek-up: Ella August"; fjern den gentagne sektionstitel.
+- Titel "Tjek-up: Ella August"; fjern den gentagne sektionstitel.
 - Én instruktionslinje `normal-case max-w-prose`.
 - Samme tabel og panel som gennemgangen; "Godkend tjek-up (n) →" i sidehovedet.
 
@@ -232,7 +231,7 @@ Uden åben runde: seneste rundes udfald som én linje + pipeline i afsluttet til
 
 **Do**
 - Behold den sorte sidebar, logoet, mint som aktiv-markering og `/0n`-numrene.
-- Behold de store titler på oversigts- og detaljesider; kun arbejds- og redigeringssider er kompakte.
+- Brug samme titelstørrelse på alle sider (`PageHead`); ingen sider har en mindre eller større variant.
 - Behold pilen på primærknapper og knapper, der fører videre.
 - Brug `normal-case` til sætninger og brugerdata; versaler kun til korte labels.
 - Lad én ting pr. side være stærk (titel eller pipeline). Resten er stille mono.

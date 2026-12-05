@@ -47,7 +47,6 @@ export default function FreelancerEditPage() {
           [back, freelancer?.name ?? 'Freelancer'],
         ]}
         title={`Rediger ${freelancer?.name ?? 'freelancer'}`}
-        compact
         action={
           <>
             <Button as={Link} to={back} variant="ghost">

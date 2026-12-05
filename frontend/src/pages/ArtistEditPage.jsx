@@ -36,7 +36,6 @@ export default function ArtistEditPage() {
           [back, artist?.name ?? 'Artist'],
         ]}
         title={`Rediger ${name}`}
-        compact
         action={
           <>
             <Button as={Link} to={back} variant="ghost">

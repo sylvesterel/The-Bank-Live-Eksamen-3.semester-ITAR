@@ -34,7 +34,7 @@ export default function RoundHistoryPage() {
 
   return (
     <>
-      <PageHead crumbs={[['/runde', 'Ugens runde']]} title="Historik" compact />
+      <PageHead crumbs={[['/runde', 'Ugens runde']]} title="Historik" />
       <ErrorText>{error}</ErrorText>
       {rounds === null && !error && <p className="text-muted">Henter runder …</p>}
       {rounds?.length === 0 && <EmptyState>Der har ikke været en runde endnu.</EmptyState>}

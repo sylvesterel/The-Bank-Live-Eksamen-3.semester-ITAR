@@ -123,26 +123,26 @@ export default function ShowPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <PageHead
-          crumbs={[['/shows', 'Shows']]}
-          title={show?.venue ?? 'Show'}
-          action={
-            show && (
-              <Button variant="ghost" onClick={() => setCorrecting(true)}>
-                Ret show <span aria-hidden="true">→</span>
-              </Button>
-            )
-          }
-        />
-        {show && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-lead normal-case">
-            <span>{[longDate(show), show.timeText, `${show.venue}, ${show.city}`].filter(Boolean).join(' · ')}</span>
-            <Badges show={show} />
-          </div>
-        )}
-        {show?.sendExcludedAt && <SendExcluded show={show} run={run} />}
-      </div>
+      <PageHead
+        crumbs={[['/shows', 'Shows']]}
+        title={show?.venue ?? 'Show'}
+        action={
+          show && (
+            <Button variant="ghost" onClick={() => setCorrecting(true)}>
+              Ret show <span aria-hidden="true">→</span>
+            </Button>
+          )
+        }
+        meta={
+          show && (
+            <>
+              <span>{[longDate(show), show.timeText, `${show.venue}, ${show.city}`].filter(Boolean).join(' · ')}</span>
+              <Badges show={show} />
+            </>
+          )
+        }
+      />
+      {show?.sendExcludedAt && <SendExcluded show={show} run={run} />}
       <ErrorText>{error}</ErrorText>
       {!show && !error && <p className="text-muted normal-case">Henter show …</p>}
 
