@@ -403,7 +403,7 @@ description: "Tasks for 002-shows"
 
 **Independent Test**: Quickstart-scenarie 7.
 
-- [ ] T038 [P] [US6] Skriv `backend/test/mondayTask.test.js` (tests først) med et simuleret tidspunkt: kald `ensureMondayTask(client, now)` og `listTasks(client, user, now)` direkte. Den skal dække:
+- [X] T038 [P] [US6] Skriv `backend/test/mondayTask.test.js` (tests først) med et simuleret tidspunkt: kald `ensureMondayTask(client, now)` og `listTasks(client, user, now)` direkte. Den skal dække:
   - Før mandag kl. 07 er der ingen opgave. Efter er der én. Næste mandag med åben opgave er der stadig kun én, med den oprindelige frist og overskredet.
   - Uden koordinator er der ingen opgave.
   - "Spring over" giver `skipped`, og afventende ændringer findes stadig (opgaven `review`).
@@ -411,13 +411,13 @@ description: "Tasks for 002-shows"
   - "Send til agenter" giver `sent`.
   - `review` vises ikke, mens mandagsopgaven er åben.
   - `PUT /settings` som almindelig medarbejder giver 403. Som administrator logges `settings_changed`. En ikke-aktiv medarbejder giver 400.
-- [ ] T039 [US6] Opret `backend/src/tasks/mondayTask.js` med `ensureMondayTask(client, now)` (`INSERT … ON CONFLICT DO NOTHING` efter research.md §7), `skip(client, actor)` og `closeUpToDate(client, actor)`.
+- [X] T039 [US6] Opret `backend/src/tasks/mondayTask.js` med `ensureMondayTask(client, now)` (`INSERT … ON CONFLICT DO NOTHING` efter research.md §7), `skip(client, actor)` og `closeUpToDate(client, actor)`.
   - Udvid `backend/src/repositories/mondayTasks.js`.
   - Kald `ensureMondayTask` først i `GET /api/tasks`.
   - Kald `ensureMondayTask(client, new Date())` i `applyShowImport` og i "Send til agenter" (T035) i samme transaktion, før opgaven eventuelt lukkes (analyse M2).
   - Kald `closeUpToDate` i `applyShowImport`, når importen gav 0 ændringer, og intet afventer.
   - Tilføj `POST /api/tasks/monday/skip` (404 uden åben opgave) i `tasks.route.js`.
-- [ ] T040 [US6] Udvid `backend/src/tasks/tasks.service.js` med opgaven `monday`:
+- [X] T040 [US6] Udvid `backend/src/tasks/tasks.service.js` med opgaven `monday`:
   - ansvarlig fra indstillinger, frist tirsdag kl. 16 i ugen, `overdue`
   - `steps { upload, review, corrections, send }` beregnet ud fra ugens import, afventende ændringer og åbne rettelser
   - `overdueCheckups` (artist og frist) for tjek-ups, hvis frist er overskredet (FR-032)
@@ -434,11 +434,11 @@ description: "Tasks for 002-shows"
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T042 Udvid `backend/test/permissions.test.js` tabeldrevet med alle nye endpoints fra `contracts/README.md`:
+- [X] T042 Udvid `backend/test/permissions.test.js` tabeldrevet med alle nye endpoints fra `contracts/README.md`:
   - Freelancer får 403 på alt.
   - Almindelig medarbejder får 403 på `PUT /settings` og adgang til resten.
   - Anonym får 401 (SC-007).
-- [ ] T043 Gennemgå `backend/openapi.yaml` mod `contracts/README.md`, så alle stier, skemaer og patterns er med, og Swagger UI (`http://localhost:8080`) viser dem. Opdatér `contracts/README.md`, hvis implementeringen afviger.
+- [X] T043 Gennemgå `backend/openapi.yaml` mod `contracts/README.md`, så alle stier, skemaer og patterns er med, og Swagger UI (`http://localhost:8080`) viser dem. Opdatér `contracts/README.md`, hvis implementeringen afviger.
 - [ ] T044 Kør quickstart-scenarierne 1–8 lokalt med kundens testfil (ikke committet):
   - Mål preview-tiden for SC-001 og visningen af `/shows` for SC-006.
   - Kør `make test` og `make lint`.

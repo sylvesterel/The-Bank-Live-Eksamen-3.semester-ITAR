@@ -41,8 +41,8 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
 - **ShowDetail**: `ShowListItem` plus:
   - `notes`, `stage`, `breakeven` (string \| null), `currency`, `visibility`
   - `agent: {id,name} | null`
-  - `members: [{ freelancerId, name, email, phone, relation }]`
-  - `changes: [{ id, kind, field, label, oldValue, newValue, step: 'coordinator'|'ready'|'sent'|'approved', coordinatorApprovedBy?, agentApprovedBy? }]`
+  - `members: [{ freelancerId, name, email, phone, relation, isActive }]`
+  - `changes: [{ id, kind, field, label, oldValue, newValue, step: 'coordinator'|'ready'|'sent' }]` (kun ændringer, der ikke er agentgodkendt)
   - `corrections: Correction[]`
 - Terminologi: UI-teksten for `resolution = done` er altid "Rettet i SystemOne". Trinnet `ready` betyder godkendt af koordinator, ikke sendt.
 - Værdier i `Correction` (`systemoneValue`, `correctedValue`) og i ændringer (`oldValue`, `newValue`, `from`, `to`) er visningstekst fra `fields.js` `display()`, som feltets `parse()` accepterer igen (fx `20.04.2026`, `42.500`).
@@ -64,8 +64,8 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
   - `type`: `monday` \| `review` \| `corrections` \| `checkup`
   - `assignee: { kind: 'user', id, name } | { kind: 'role', role: 'admin', name: 'Administratorer' }` (aldrig null, constitution I), `dueAt`, `overdue`, `mine`
   - `artist?: {id,name}` og `missingAgent?: bool` for checkup
-  - `steps?: {upload,review,corrections,send: bool}` og `overdueCheckups?: [{artistId, artistName, dueAt}]` for monday
-  - `counts: { changes?, corrections? }`
+  - `steps?: {upload,review,corrections,send: bool}` og `overdueCheckups?: [{artistId, artistName, dueAt}]` for monday. `steps.send` er altid false i en åben opgave, fordi afsendelsen lukker den
+  - `counts: { changes?, corrections? }` (tom for monday)
 
 ## Frontend-routes (UI-kontrakt)
 
