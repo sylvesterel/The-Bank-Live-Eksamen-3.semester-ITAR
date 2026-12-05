@@ -49,7 +49,7 @@ export const missingOf = (unmatched, today) => unmatched.filter((s) => s.start_d
 function missingWarning(missing, candidates, today) {
   const coming = missingOf(candidates, today).length;
   if (!coming || missing.length <= coming * MISSING_WARNING_SHARE) return [];
-  return [`${missing.length} af ${coming} kommende shows mangler i udtrækket. Tjek, at udtrækket er fuldt, før du trykker OK.`];
+  return [`${missing.length} af ${coming} kommende shows mangler i udtrækket. Tjek, at udtrækket er fuldt, før du godkender importen.`];
 }
 
 function groupByShow(pending) {
