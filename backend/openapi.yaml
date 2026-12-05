@@ -361,6 +361,65 @@ paths:
         '413': { $ref: '#/components/responses/Error' }
         '415': { $ref: '#/components/responses/Error' }
 
+  /show-imports/preview:
+    post:
+      summary: 'Læs et showudtræk fra SystemOne (.xlsx eller .csv, maks 2 MB) og vis hvad en import vil ændre. Ændrer intet (interne).'
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+          application/vnd.ms-excel:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Forhåndsvisning
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShowImportPreview' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+
+  /show-imports/apply:
+    post:
+      summary: 'Gennemfør showimporten af samme fil, hvis planen stadig har samme token som forhåndsvisningen (interne).'
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+        - name: matches
+          in: query
+          required: false
+          description: 'Valg for hvert muligt match: række:showId eller række:new, kommasepareret'
+          schema: { type: string, maxLength: 4000, pattern: '^(\d+:(\d+|new))(,\d+:(\d+|new))*$' }
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+          application/vnd.ms-excel:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Importeret
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShowImportSummary' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     session:
@@ -622,3 +681,108 @@ components:
         email: { $ref: '#/components/schemas/Email' }
         phone: { $ref: '#/components/schemas/Phone' }
         isActive: { type: boolean }
+    ShowFieldKey:
+      type: string
+      description: 'Samme liste som show_field (003_shows.sql) og FIELD_KEYS i backend/src/shows/fields.js'
+      enum: [setup, venue, city, start_date, end_date, time_text, set_length, setup_text, notes, stage, systemone_status, fee, breakeven, currency, visibility]
+    ShowFields:
+      type: object
+      required: [systemoneName, startDate, endDate, timeText, venue, city, fee]
+      properties:
+        systemoneName: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        timeText: { type: string, nullable: true }
+        venue: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        fee: { type: string, description: 'Beløb som tekst, fx "42500.00"' }
+    Row:
+      description: En række i filen
+      allOf:
+        - $ref: '#/components/schemas/ShowFields'
+        - type: object
+          required: [row]
+          properties:
+            row: { type: integer, description: 'Rækkenummer i filen (overskrift = 1)' }
+    ShowRef:
+      description: Et eksisterende show
+      allOf:
+        - $ref: '#/components/schemas/ShowFields'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+    ShowImportCounts:
+      type: object
+      required: [new, changed, missing, returned, possible, newSetups]
+      properties:
+        new: { type: integer }
+        changed: { type: integer }
+        missing: { type: integer }
+        returned: { type: integer }
+        possible: { type: integer }
+        newSetups: { type: integer }
+    ShowImportSummary:
+      type: object
+      required: [summary, upToDate]
+      properties:
+        summary: { $ref: '#/components/schemas/ShowImportCounts' }
+        upToDate: { type: boolean, description: 'Importen ændrede intet' }
+    ShowImportPreview:
+      type: object
+      required: [token, summary, changes, possible, warnings, errors]
+      properties:
+        token: { type: string, description: 'SHA-256 af planen; sendes med til apply' }
+        summary: { $ref: '#/components/schemas/ShowImportCounts' }
+        changes:
+          type: object
+          required: [new, changed, missing, returned, newSetups]
+          properties:
+            new: { type: array, items: { $ref: '#/components/schemas/Row' } }
+            changed:
+              type: array
+              items:
+                type: object
+                required: [row, showId, show, fields]
+                properties:
+                  row: { type: integer }
+                  showId: { type: integer, format: int64 }
+                  show: { $ref: '#/components/schemas/ShowRef' }
+                  fields:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, label, from, to]
+                      properties:
+                        field: { $ref: '#/components/schemas/ShowFieldKey' }
+                        label: { type: string, description: Dansk label }
+                        from: { type: string, description: Visningstekst }
+                        to: { type: string, description: Visningstekst }
+            missing: { type: array, items: { $ref: '#/components/schemas/ShowRef' } }
+            returned:
+              type: array
+              items:
+                type: object
+                required: [row, show]
+                properties:
+                  row: { type: integer }
+                  show: { $ref: '#/components/schemas/ShowRef' }
+            newSetups: { type: array, items: { type: string, description: SystemOne-navn } }
+        possible:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Row'
+              - type: object
+                required: [candidates]
+                properties:
+                  candidates: { type: array, items: { $ref: '#/components/schemas/ShowRef' } }
+        warnings: { type: array, items: { type: string } }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [row, message]
+            properties:
+              row: { type: integer, description: 'Rækkenummer i filen (overskrift = 1)' }
+              message: { type: string }

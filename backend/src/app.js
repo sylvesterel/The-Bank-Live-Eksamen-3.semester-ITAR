@@ -15,6 +15,7 @@ import { query } from './db/pool.js';
 import { errorHandler, HttpError, notFoundApi } from './http/errors.js';
 import { importBody } from './import/importBody.js';
 import { requireAuth } from './http/session.js';
+import { showImportRouter } from './shows/import/showImport.route.js';
 import { employeesRouter } from './users/employees.route.js';
 import { freelancersRouter } from './users/freelancers.route.js';
 import { meRouter } from './users/me.route.js';
@@ -50,7 +51,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
     ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups'],
     requireAuth,
   );
-  app.use('/api/artist-imports', requireAuth, importBody);
+  app.use(['/api/artist-imports', '/api/show-imports'], requireAuth, importBody);
 
   app.use(
     OpenApiValidator.middleware({
@@ -80,6 +81,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(artistsRouter);
   app.use(setupsRouter);
   app.use(importRouter);
+  app.use(showImportRouter);
 
   app.use('/api', notFoundApi);
   app.use(errorHandler);
