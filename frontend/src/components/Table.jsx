@@ -25,14 +25,13 @@ export default function Table({ label, headers, wide = false, children }) {
   );
 }
 
-// Form og tekst, ikke kun farve, så status kan læses uden farvesyn. Deaktiveret kræver ingen handling og er derfor ikke rød.
+// Aktiv er det normale og står derfor stille; kun en deaktiveret person skal falde i øjnene. Form og tekst, ikke kun
+// farve, så status kan læses uden farvesyn. Deaktiveret kræver ingen handling og er derfor ikke rød.
 export function Status({ active }) {
   return active ? (
-    <span className="bg-mint px-1.5 py-0.5 whitespace-nowrap">
-      <span aria-hidden="true">■ </span>Aktiv
-    </span>
+    <span className="text-label whitespace-nowrap text-muted">Aktiv</span>
   ) : (
-    <span className="border border-dashed border-muted px-1.5 py-0.5 whitespace-nowrap text-muted">
+    <span className="border border-dashed border-muted px-1.5 py-0.5 text-label whitespace-nowrap text-muted">
       <span aria-hidden="true">○ </span>Deaktiveret
     </span>
   );

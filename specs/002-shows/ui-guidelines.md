@@ -10,7 +10,7 @@ fra `frontend/src/index.css` (`@theme`) må bruges. Ingen nye dependencies.
 |---|---|---|
 | Sort sidebar med logo | `bg-ink`, `text-paper`, `Logo`, `Layout` | Fast ramme. Sticky på desktop. Logoet står altid på mørkt. |
 | Menupunkter med `/01`-nummer | `Layout` | Nummeret er rækkefølgen i menuen og gentages som `num` i `PageHead`. Udled det af menuen, ikke hårdkodet. Menuen er grupperet i Arbejde (Overblik, Opgaver med tæller over egne opgaver, Ugens runde), Data (Shows, Artister, Freelancere) og Administration (kun admins, sidst, så numrene er ens for alle). |
-| Mint | `mint` (#c7fdc1, samme som logoet) | Betyder *valgt, godt eller nu*: aktivt menupunkt, valgt artist/række, godkendt trin, "Aktiv", mærket "Ny", hover på knapper, kvittering. |
+| Mint | `mint` (#c7fdc1, samme som logoet) | Betyder *valgt, godt eller nu*: aktivt menupunkt, valgt artist/række, godkendt trin, mærket "Ny", hover på knapper, kvittering. |
 | Alert | `alert` | Kun det, der kræver handling nu: overskreden frist, fejl, "Kræver dig". Altid som baggrund med `text-ink`, aldrig som rød tekst. |
 | Inter Tight | `font-display`, semibold, `tracking-[-.03em]`, `normal-case` | Sidetitler, sektionstitler og store tal. Personligheden ligger her. |
 | DM Mono | `font-mono` (body) | Alt andet: labels, data, knapper, tabeller. `tabular-nums` er slået til i body. |
@@ -74,7 +74,7 @@ fra `frontend/src/index.css` (`@theme`) må bruges. Ingen nye dependencies.
   Ændret, Mangler) er aldrig alert.
 - **Ændrede felter** vises som `Tid 20.00 → 21.00`: gammel værdi `text-muted line-through`, ny
   `font-medium`. Ingen mint-markering af ændringer (mint betyder "godt").
-- **Mærker** (`Badges`, `Status`): `px-1.5 py-0.5`, label-stil, form + tekst. Højst to per række. Nye
+- **Mærker** (`Badges`, `Status`): `px-1.5 py-0.5`, label-stil, form + tekst. Højst to per række. `Status` viser kun et mærke for "○ Deaktiveret"; "Aktiv" er det normale og står som dæmpet tekst uden mint. Nye
   statusser følger samme system: fyldt mint = godt/ny, ink-kant = kræver gennemsyn, stiplet = mangler/venter.
 - **Knapper.** Højst én sort `primary` synlig ad gangen. Alt andet er `ghost` eller et tekstlink.
   `→` = fører videre, `+` = tilføjer, intet tegn = bliver på siden (Annullér, Afvis). Ingen knapper i
