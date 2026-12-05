@@ -1,5 +1,6 @@
 import * as settings from '../repositories/settings.js';
 import * as derived from './derived.js';
+import { ensureMondayTask } from './mondayTask.js';
 
 // Nothing may wait without someone answering for it (constitution I)
 const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
@@ -8,6 +9,7 @@ const isMine = (assignee, user) => (assignee.kind === 'user' ? assignee.id === u
 
 // now is a parameter, so tests can place the clock where they need it
 export async function listTasks(client, user, now) {
+  await ensureMondayTask(client, now);
   const { responsibleCoordinator: c } = await settings.get(client);
   const coordinator = c ? { kind: 'user', id: c.id, name: c.name } : ADMINS;
   const tasks = [

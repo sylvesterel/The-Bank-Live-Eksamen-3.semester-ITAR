@@ -675,6 +675,15 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /tasks/monday/skip:
+    post:
+      summary: 'Spring den åbne mandagsopgave over. Afventende ændringer bliver til næste runde (interne).'
+      responses:
+        '204': { description: Sprunget over }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     session:

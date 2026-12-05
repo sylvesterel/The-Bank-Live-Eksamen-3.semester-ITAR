@@ -135,3 +135,9 @@ export async function inCheckup(client, showId) {
   );
   return rows[0].open;
 }
+
+// Anything the coordinator or the agent has yet to approve
+export async function anyPending(client) {
+  const { rows } = await client.query('SELECT EXISTS (SELECT 1 FROM show_change WHERE agent_approved_at IS NULL) AS pending');
+  return rows[0].pending;
+}

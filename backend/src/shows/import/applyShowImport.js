@@ -7,6 +7,7 @@ import * as securityEvents from '../../repositories/securityEvents.js';
 import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
 import * as shows from '../../repositories/shows.js';
+import { closeUpToDate, ensureMondayTask } from '../../tasks/mondayTask.js';
 import { applyCorrections, correctPairs } from './applyCorrections.js';
 import { missingOf, readShowPlan } from './planShowImport.js';
 import { describe, diffPair, summarize } from './showDiff.js';
@@ -91,6 +92,7 @@ async function execute(client, resolved, work, actorUserId) {
 export function applyShowImport(buffer, token, matches, actorUserId) {
   return withTransaction(async (client) => {
     await imports.lock(client);
+    await ensureMondayTask(client, new Date());
     const { token: current, errors, possible, work } = await readShowPlan(client, buffer);
     if (errors.length) throw new HttpError(400, 'bad_request', 'Filen har ugyldige rækker. Ret dem, og upload igen.');
     if (current !== token) throw new HttpError(409, 'conflict', CHANGED);
@@ -102,6 +104,7 @@ export function applyShowImport(buffer, token, matches, actorUserId) {
 
     const summary = summarize(describe(resolved, work.pendingByShow, work.newSetups), possible.length);
     const upToDate = ['new', 'changed', 'missing', 'returned', 'newSetups'].every((key) => summary[key] === 0);
+    if (upToDate) await closeUpToDate(client, actorUserId);
     return { summary, upToDate };
   });
 }

@@ -10,6 +10,7 @@ import * as mondayTasks from '../repositories/mondayTasks.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
+import { ensureMondayTask } from '../tasks/mondayTask.js';
 
 const checkupLink = (artistId) => `${getConfig().frontendOrigin}/opgaver/tjek-up/${artistId}`;
 
@@ -20,10 +21,12 @@ export async function send(actorUserId) {
     await imports.lock(client);
     const { responsibleCoordinator } = await settings.get(client);
     if (!responsibleCoordinator) throw new HttpError(409, 'conflict', 'Der er ikke valgt en ansvarlig koordinator');
+    await ensureMondayTask(client, new Date());
     const artistIds = await showChanges.sendReady(client, await corrections.openCoordinatorArtistIds(client));
+    // A send that found no ready artist did not do the round, so the Monday task stays open
+    if (!artistIds.length) return [];
     // Every ready artist is sent now, which is what the Monday task asks for (FR-032)
     await mondayTasks.closeOpen(client, 'sent', actorUserId);
-    if (!artistIds.length) return [];
     await securityEvents.record(client, 'agents_notified', { actorUserId });
     return artists.checkupRecipients(client, artistIds, responsibleCoordinator.id);
   });
