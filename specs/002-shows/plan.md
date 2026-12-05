@@ -17,6 +17,46 @@ Shows kommer ind fra SystemOnes udtræk (.xlsx eller .csv) gennem samme importm�
 - **Artist og indstillinger**: Artister får en agent, og administratorer vælger den ansvarlige koordinator.
 - **Afgrænsning**: Ingen nye dependencies, ingen scheduler og intet sendes til band eller crew.
 
+## Udvidelse 2026-12-05 (2): Ugens runde og oprydning i UI
+
+Mandagsopgaven erstattes af `review_round` (migration `004_rounds.sql`). Den har seks trin, hvert med hvem og hvornår, og `CHECK`-regler håndhæver rækkefølgen. Trinenes betingelser beregnes i én fil, `backend/src/rounds/conditions.js`, ud fra ændringer og rettelser med `round_id`. Det retter fejlene fra BPMN-tjekket:
+- lukning ved første afsendelse
+- "Ajourført" blokeret af gamle agenttrin
+- frist overskredet fra start
+- en afvist agentrettelse, der ikke nåede tilbage til agenten
+
+Agentrettelser sender en intern mail til koordinatoren.
+
+Frontend omstruktureres uden nye dependencies:
+- `/runde` med `RoundPipeline` og det aktive trins arbejdsflade
+- gennemgang per artist med en artistliste og én artists tourplan
+- `CorrectionPanel` (native `<dialog>`, ét felt ad gangen)
+- kompakt `ShowTable` med månedsgrupper og en overskriftsrække, der bliver stående
+- grupperet showside
+- Opgaver som én liste med faner
+- Overblik med runden
+
+Se research.md §12–§14 og data-model.md "Udvidelse: Ugens runde".
+
+Nye filer:
+- **Backend**:
+  - `migrations/004_rounds.sql`
+  - `rounds/{conditions.js, rounds.service.js, rounds.route.js}`
+  - `repositories/rounds.js`
+  - `mail/agentCorrectionsMail.js`
+  - `test/rounds.test.js`
+- **Frontend**:
+  - `components/{RoundPipeline, ArtistReview, CorrectionPanel}.jsx`
+  - `pages/RoundPage.jsx`
+
+Disse fjernes:
+- `tasks/mondayTask.js`
+- `repositories/mondayTasks.js`
+- `test/mondayTask.test.js`
+- `pages/ReviewPage.jsx` (erstattes af trin 2–3 i `RoundPage`)
+
+`TasksPage`, `ShowsPage`, `ShowPage`, `ShowImportPage`, `CheckupPage`, `CorrectionsPage`, `OverviewPage` og `PageHead` omskrives.
+
 ## Technical Context
 
 **Language/Version**: JavaScript (ES modules), Node.js 26 LTS (uændret)

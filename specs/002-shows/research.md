@@ -129,3 +129,33 @@ kræver **ingen nye dependencies**. Her står kun de valg, der er nye i 002.
   - Menuen udvides med Shows, Opgaver og (for administrator) Indstillinger.
 - **Rationale**: Det er genbrug først (constitution II). Tourplanformatet bruges to steder og er derfor en komponent.
 - **Alternatives**: Et tabelbibliotek (TanStack Table). Det er unødigt til én liste uden sortering og kun et artistfilter.
+
+## 12. Ugens runde som pipeline (afklaring 2026-12-05 (2))
+
+- **Decision**:
+  - Én tabel, `review_round`, med en kolonne per trin (hvem og hvornår). `CHECK`-regler håndhæver rækkefølgen.
+  - Trinenes betingelser beregnes i `rounds/conditions.js` ud fra ændringer og rettelser.
+  - Godkendelse af et trin sker i én transaktion under importlåsen: betingelsen genberegnes, og trinnet sættes.
+  - Runden åbnes som før uden scheduler: ved `GET /tasks`, `GET /rounds/current` og import.
+- **Rationale**: Brugeren vil have hvert trin godkendt, og administratorerne skal kunne følge med. Det kræver gemte godkendelser med hvem og hvornår, ikke kun afledte tilstande. Trinene er faste (BPMN), så kolonner er det enkleste og lader databasen afvise forkert rækkefølge.
+- **Alternatives**:
+  - En generisk workflow- eller trintabel. Det er spekulativt med kun én proces.
+  - At beholde mandagsopgaven med afledte trin. Det kan ikke vise, hvem der godkendte hvad, og løser ikke fejlen med lukning ved første afsendelse.
+
+## 13. Oprydning i UI
+
+- **Decision**: Ingen nye dependencies.
+  - **Gennemgang og tjek-up**: en artistliste til venstre og én artists tourplan til højre.
+  - **Rettelser**: et sidepanel med native `<dialog>`, ét felt ad gangen, med værdien fra SystemOne ved siden af.
+  - **Showlisten**: kompakte rækker, grupper per måned og `position: sticky` på overskrifter.
+  - **Sidetitel**: `PageHead` får en kompakt variant til arbejdssider.
+  - **Overblik**: en pipeline-komponent, `RoundPipeline`, som også bruges på Opgaver.
+- **Rationale**: Skærmbillederne (184 shows) viste en gennemgang på 23.800 px med 368 knapper, en showliste på ca. 85 px per række og opgaver, der stod to gange. Grundproblemet er, at alt vises samtidig og er lige vigtigt. En liste ved siden af én detalje, ét primært valg per side og redigering af ét felt ad gangen fjerner det uden et komponentbibliotek.
+- **Alternatives**:
+  - Et UI-bibliotek (fx Radix eller Headless UI). Det er unødigt, når `<dialog>` og CSS dækker behovet.
+  - Paginering af den lange liste. Det skjuler problemet uden at give retning.
+
+## 14. Mail til koordinatoren ved agentrettelser
+
+- **Decision**: Når en tjek-up afsluttes med rettelser, sendes én intern mail til den ansvarlige koordinator. Uden koordinator går den til administratorerne. Mailen laves af `mail/agentCorrectionsMail.js` og sendes efter commit med `sendMail`.
+- **Rationale**: BPMN "Send meddelelse med rettelser". Afklaret 2026-12-05 (2).

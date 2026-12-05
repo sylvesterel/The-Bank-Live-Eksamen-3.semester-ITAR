@@ -17,14 +17,16 @@ Følgende gælder alle endpoints:
 | `GET /shows?artistId=` | Interne | `artistId` valgfri, pattern `^[1-9][0-9]{0,17}$` | `ShowListItem[]` i dato- og tidsorden | US2, FR-034 |
 | `GET /shows/{id}` | Interne | | `ShowDetail` | US2 |
 | `GET /freelancers/{id}/shows` | Interne | | `ShowListItem[]` | US2-4 |
-| `POST /show-changes/approve` | Interne | `oneOf`: `{ stage: 'coordinator', showIds?: int[], artistId?: int }` (uden begge godkendes alt, der afventer koordinatoren; UI'et sender altid `showIds` for det viste, så intet usét godkendes) eller `{ stage: 'agent', artistId: int, showIds?: int[] }` (`artistId` påkrævet, kun artistens tjek-up) | `{ approved: int }` | FR-015, FR-016 |
+| `POST /show-changes/approve` | Interne | `oneOf`: `{ stage: 'coordinator', artistId: int, showIds: int[] }` (én artist ad gangen, kun de viste) eller `{ stage: 'agent', artistId: int, showIds?: int[] }` | `{ approved: int }`. 409, hvis artisten har åbne koordinatorrettelser (stage coordinator) | FR-015, FR-016 |
 | `POST /shows/{id}/corrections` | Interne | `{ field: ShowFieldKey, value: string (maxLength 2000), checkup: boolean }` | `Correction` (201). 400, hvis værdien ikke kan parses. 409, hvis `checkup: true` og showet ikke er i en åben tjek-up | FR-018, FR-019 |
 | `GET /corrections` | Interne | | Åbne `Correction[]`, hver med `show: { id, startDate, endDate, venue }` og `artist: { id, name }` | FR-020 |
 | `POST /corrections/done` | Interne | `{ ids: int[] }` (min 1) | `{ done: int }` | FR-020, FR-021 |
 | `POST /corrections/{id}/reject` | Interne | `{ reason: string 1–500 }` | 204 | FR-019 |
-| `POST /agent-checkups/send` | Interne | (tom) | `{ artists: [{ artistId, assigneeUserId, missingAgent: bool }] }`. 409 uden ansvarlig koordinator | FR-024, FR-025 |
+| `POST /agent-checkups/send` | Interne | (tom). Kræver en åben runde med trin 3 godkendt (ellers 409) og godkender trin 4 | `{ artists: [{ artistId, assigneeUserId, missingAgent: bool }] }`. 409 uden ansvarlig koordinator | FR-024, FR-025 |
+| `GET /rounds/current` | Interne | | `Round` for den åbne runde, ellers den seneste lukkede, ellers 204 | FR-031, FR-032, FR-038 |
+| `POST /rounds/current/steps/{step}/approve` | Interne | `step`: `review`, `corrections`, `checkups` eller `agentCorrections` | 204. 409 med `blockers`, hvis betingelsen ikke er opfyldt, eller det forrige trin mangler. 404 uden åben runde | FR-032 |
+| `POST /rounds/current/skip` | Interne | | 204. 409 efter trin 4 | FR-033 |
 | `GET /tasks` | Interne | | `Task[]` (alle åbne, `mine: bool` per opgave) | FR-028–FR-032 |
-| `POST /tasks/monday/skip` | Interne | | 204. 404 uden åben mandagsopgave | FR-033 |
 | `GET /employee-options` | Interne | | `[{ id, name }]`: aktive medarbejdere til valg af agent og koordinator (`GET /employees` er kun for administratorer) | FR-023, FR-030 |
 | `PUT /artists/{id}/agent` | Interne | `{ userId: int \| null }` | 204. 400 hvis ikke aktiv medarbejder | FR-023 |
 | `GET /settings` | Interne | | `{ responsibleCoordinator: {id,name} \| null }` | FR-030 |
@@ -60,8 +62,12 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
   - `warnings: string[]` (FR-005, delvist udtræk)
   - `errors: [{ row, message }]`
 - **ShowImportSummary**: `summary` som ovenfor og `upToDate: bool` (FR-032).
+- **Round**:
+  - `{ id, weekStart, openedAt, outcome: null|'done'|'up_to_date'|'skipped', closedAt, assignee, next: string }`
+  - `steps: [{ key: 'upload'|'review'|'corrections'|'send'|'checkups'|'agentCorrections', label, status: 'done'|'active'|'locked', approvedBy: {id,name}|null, approvedAt, canApprove: bool, blockers: string[], dueAt, overdue }]`
+  - `artists: [{ artistId, name, state: 'pending'|'hasCorrections'|'approved'|'sent'|'checked', counts: { new, changed, missing, returned, corrections }, agent: {id,name}|null, checkupDueAt, checkupOverdue }]`
 - **Task**:
-  - `type`: `monday` \| `review` \| `corrections` \| `checkup`
+  - `type`: `round` \| `corrections` \| `checkup` (`round` linker til `/runde`; `corrections` kun for rettelser uden runde)
   - `assignee: { kind: 'user', id, name } | { kind: 'role', role: 'admin', name: 'Administratorer' }` (aldrig null, constitution I), `dueAt`, `overdue`, `mine`
   - `artist?: {id,name}` og `missingAgent?: bool` for checkup
   - `steps?: {upload,review,corrections,send: bool}` og `overdueCheckups?: [{artistId, artistName, dueAt}]` for monday. `steps.send` er altid false i en åben opgave, fordi afsendelsen lukker den
@@ -75,9 +81,11 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
 | `/shows/import` | Interne | Upload → forhåndsvisning med mulige match → OK (US1) |
 | `/shows/:id` | Interne | Detalje: data, setup, agent, freelancere, ændringer, rettelser |
 | `/freelancere/:id` | Interne | Freelancer med setups og shows (US2) |
-| `/opgaver` | Interne | Mine opgaver og alle åbne opgaver |
-| `/opgaver/godkend` | Interne | Koordinatorens tourplanoverblik per artist, godkend show/artist/alle, ret felter, "Send til agenter" |
-| `/opgaver/ret` | Interne | "Ret i SystemOne": liste, markér én eller alle, OK, afvis |
+| `/` (Overblik) | Interne | Den åbne rundes pipeline, trin med hvem og hvornår, status per artist og næste skridt (FR-038) |
+| `/runde` | Interne | Ugens runde: pipeline øverst og det aktive trins arbejdsflade nedenunder (gennemgang, ret, send, tjek-up-status, agentrettelser) |
+| `/opgaver` | Interne | Én liste med fanerne Mine og Alle, én "Fortsæt"-handling per opgave |
+| `/opgaver/godkend` | Interne | Erstattet af `/runde` (trin 2–3 og 6). Routen omdirigerer dertil |
+| `/opgaver/ret` | Interne | Erstattet af `/runde` (trin 2–3 og 6). Routen omdirigerer dertil |
 | `/opgaver/tjek-up/:artistId` | Interne | Agentens tourplanoverblik, godkend show/alle, ret felter |
 | `/indstillinger` | Administrator | Vælg ansvarlig koordinator |
 | `/artister/:id` | Interne | Udvidet med valg af agent |

@@ -196,3 +196,63 @@ monday_task:
   - Er den lig med `systemone_value`, og rettelsen er anvendt (`applied_at`), er det ingen ændring. Agentens værdi står (FR-021, BPMN parallelt).
   - Ellers (en tredje værdi) bliver det en almindelig ændring. Showet får importens værdi, `systemone_value` opdateres, og `applied_at` nulstilles. Rettelsen forbliver åben som en koordinatorrettelse, der ikke er anvendt, så "Rettet i SystemOne" sætter feltet igen.
 - **Send til agenter (FR-024, FR-025)**: Rækkerne for klare artister låses med `FOR UPDATE`, `sent_to_agent_at` sættes, og ugens mandagsopgave sikres (`ensureMondayTask`) og lukkes med `sent`. Mails sendes efter commit, så en mailfejl ikke ruller godkendelser tilbage. Fejl logges.
+
+## Udvidelse: Ugens runde (migration `004_rounds.sql`)
+
+Erstatter `monday_task`, som slettes. Der findes ingen produktionsdata endnu.
+
+### `review_round`
+
+| Kolonne | Type | Regler |
+|---------|------|--------|
+| `id` | `bigint` PK identity | |
+| `week_start` | `date` | NOT NULL. Mandag i den uge, runden åbnede |
+| `opened_at` | `timestamptz` | NOT NULL DEFAULT `now()` |
+| `opened_by` | `bigint` | NULL FK → `app_user(id)` SET NULL. NULL = åbnet af mandagstimeren |
+| `upload_done_at` / `_by` | `timestamptz` / `bigint` FK SET NULL | Trin 1, sat af importens "OK" |
+| `review_done_at` / `_by` | | Trin 2 |
+| `corrections_done_at` / `_by` | | Trin 3 |
+| `sent_at` / `_by` | | Trin 4, sat af "Send til agenter" |
+| `checkups_done_at` / `_by` | | Trin 5 |
+| `closed_at` / `_by` | | Trin 6 eller anden lukning |
+| `outcome` | `text` | NULL = åben. `CHECK (outcome IN ('done','up_to_date','skipped'))`, sat sammen med `closed_at` |
+
+`CHECK`-regler håndhæver rækkefølgen: hvert trins tidspunkt kræver det forriges. `outcome = 'done'` kræver `checkups_done_at`, og `'skipped'` kræver `sent_at IS NULL`. Højst én åben runde: `CREATE UNIQUE INDEX ON review_round ((true)) WHERE outcome IS NULL`.
+
+Hvert trin er en kolonne og ikke en række i en trintabel, fordi trinene er faste (BPMN). Databasen kan så håndhæve rækkefølgen direkte. En generisk trintabel ville være en spekulativ abstraktion (constitution II).
+
+### Nye kolonner
+
+| Tabel | Kolonne | Regler |
+|-------|---------|--------|
+| `show_change` | `round_id` | NULL FK → `review_round(id)`. Sættes sammen med `sent_to_agent_at`: den runde, ændringen blev sendt i |
+| `correction` | `round_id` | NULL FK → `review_round(id)`. Den åbne runde, da rettelsen blev lavet (NULL uden åben runde) |
+
+`security_event_type` får `round_step_approved` og `round_skipped`.
+
+### Trinenes betingelser (beregnes, gemmes ikke)
+
+| Trin | Kan godkendes, når |
+|------|--------------------|
+| 2 Gennemgå | Trin 1 er godkendt, og hver artist med ændringer, der afventer koordinatoren, har mindst én åben koordinatorrettelse (ellers skal artisten være godkendt) |
+| 3 Ret og godkend | Trin 2 er godkendt, ingen ændringer afventer koordinatoren, og ingen koordinatorrettelser er åbne |
+| 4 Send | Trin 3 er godkendt. Godkendes af "Send til agenter", der sætter `show_change.round_id` |
+| 5 Tjek-up | Trin 4 er godkendt, og ingen ændring med `round_id` = runden mangler agentgodkendelse |
+| 6 Agentrettelser | Trin 5 er godkendt, og ingen åbne agentrettelser (`applied_at IS NOT NULL`) med `round_id` = runden. Godkendelse lukker runden med `done` |
+
+- **Ajourført**: En import med 0 ændringer, hvor ingen ændringer afventer koordinatoren, og ingen koordinatorrettelser er åbne, lukker runden med `up_to_date`. Agenttrin fra tidligere runder tæller ikke med.
+- **Import efter trin 4**: Ændringerne afventer koordinatoren uden `round_id` og indgår i næste runde.
+
+### Afledte værdier (erstatter mandagsopgaven)
+
+| Værdi | Beregning |
+|-------|-----------|
+| Artiststatus i runden | `checked`: alle rundens sendte ændringer er agentgodkendt. `sent`: har sendte, ikke godkendte. `approved`: intet afventer koordinatoren. `hasCorrections`: åben koordinatorrettelse. Ellers `pending` |
+| Frist for trin 1–4 | Senest af tirsdag kl. 16:00 i `week_start`-ugen og 1 arbejdsdag efter `opened_at` kl. 16:00 |
+| Frist for trin 5 per artist | Ældste ikke-agentgodkendte `sent_to_agent_at` + 2 arbejdsdage, kl. 16:00 |
+| Frist for trin 6 | Ældste åbne agentrettelse i runden + 1 arbejdsdag, kl. 16:00 |
+| Opgaver | Runden (ansvarlig = koordinatoren eller administratorerne), tjek-up per artist og "Ret i SystemOne", kun for rettelser uden `round_id` |
+
+### Afvist agentrettelse (FR-019)
+
+Showets felt sættes tilbage til `systemone_value`. Der laves en `changed`-række for feltet: koordinatorgodkendt, `sent_to_agent_at = now()` og samme `round_id` som rettelsen. Feltet står derfor igen i agentens tjek-up.
