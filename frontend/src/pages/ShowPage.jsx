@@ -19,7 +19,7 @@ const stepText = {
 };
 const resolutionText = { done: 'Rettet i SystemOne', import: 'Lukket af import', rejected: 'Afvist' };
 
-const changeText = (c) => kindText[c.kind] ?? `${c.field}: ${c.oldValue ?? '–'} → ${c.newValue ?? '–'}`;
+const changeText = (c) => kindText[c.kind] ?? `${c.label}: ${c.oldValue ?? '–'} → ${c.newValue ?? '–'}`;
 
 function Facts({ show }) {
   const facts = [
@@ -116,7 +116,7 @@ export default function ShowPage() {
             <ul className="flex flex-col gap-1 normal-case">
               {show.corrections.map((c) => (
                 <li key={c.id}>
-                  {c.field}: {c.systemoneValue ?? '–'} → {c.correctedValue ?? '–'}{' '}
+                  {c.label}: {c.systemoneValue ?? '–'} → {c.correctedValue ?? '–'}{' '}
                   <span className="text-muted">
                     · {c.createdBy.name} · {c.resolution ? resolutionText[c.resolution] : 'Åben'}
                     {c.rejectReason && `: ${c.rejectReason}`}
