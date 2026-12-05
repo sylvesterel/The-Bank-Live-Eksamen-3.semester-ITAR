@@ -148,7 +148,7 @@ description: "Tasks for 002-shows"
 
 ### Tests for User Story 1
 
-- [ ] T009 [P] [US1] Skriv `backend/test/matchShows.test.js`, en ren enhedstest uden database. Den skal dække:
+- [X] T009 [P] [US1] Skriv `backend/test/matchShows.test.js`, en ren enhedstest uden database. Den skal dække:
   - samme show uændret (trin 1)
   - flyttet dato → par (3 af 4)
   - to shows samme setup samme dag på forskellige venues (Heden Live/Trekanten) → hvert sit par
@@ -158,7 +158,7 @@ description: "Tasks for 002-shows"
   - dato og venue ændret i samme by → muligt match (2 af 4)
   - aflyst show matches igen
   - et show matches aldrig af to rækker
-- [ ] T010 [P] [US1] Skriv `backend/test/showImport.test.js` (tests først). Den skal dække:
+- [X] T010 [P] [US1] Skriv `backend/test/showImport.test.js` (tests først). Den skal dække:
   - Preview af `shows.csv` og `shows.xlsx` giver samme plan, og databasen er uændret.
   - Apply med token opretter shows, setups for ukendte SystemOne-navne og `new`-ændringer. Samme fil igen giver 0 ændringer og `upToDate`.
   - En fil med flyttet dato og ændret tidspunkt giver `changed` med felter og gammel og ny værdi. Ændres feltet igen før godkendelse, er der stadig én ændring med oprindelig `old_value`. Ændres det tilbage, forsvinder ændringen.
@@ -176,18 +176,18 @@ description: "Tasks for 002-shows"
 
 ### Implementation for User Story 1
 
-- [ ] T011 [US1] Opret `backend/src/shows/import/matchShows.js` med `matchShows(rows, shows, today)`, som returnerer `{ pairs, possible, unmatchedRows, unmatchedShows }` præcis efter research.md §4:
+- [X] T011 [US1] Opret `backend/src/shows/import/matchShows.js` med `matchShows(rows, shows, today)`, som returnerer `{ pairs, possible, unmatchedRows, unmatchedShows }` præcis efter research.md §4:
   - Kandidater er samme artist med `start_date >= today` eller samme startdato som rækken. Aflyste shows er med.
   - Parametrene er setup (eksakt), startdato (eksakt), venue og by (trim og små bogstaver).
   - Trinene er (1) 4 ens og samme tidspunkt, (2) 4 ens, (3) 3 ens. Et par dannes kun ved gensidig entydighed blandt uparrede.
   - Mulige match er uparrede med ≥ 2 ens parametre.
 
   En kommentar forklarer *hvorfor* gensidig entydighed (rækkefølgeuafhængighed). Ingen I/O.
-- [ ] T012 [US1] Opret `backend/src/shows/import/readShowRows.js` med `readShowRows(buffer)`, som returnerer `{ rows, errors }`. Det er den udskiftelige grænse (constitution I).
+- [X] T012 [US1] Opret `backend/src/shows/import/readShowRows.js` med `readShowRows(buffer)`, som returnerer `{ rows, errors }`. Det er den udskiftelige grænse (constitution I).
   - Bruger `readTable` og `columnIndexes` med filkolonnerne fra `fields.js` (alle 15 skal findes).
   - Parser hver række med feltparserne. Ugyldige rækker giver `{ row, message }` efter FR-003 (rækkenummer, hvor overskriften er 1). Tomme rækker ignoreres. Tom Slut Dato = Start Dato.
   - Artist skal kunne deles med `parseSystemoneName` (`backend/src/artists/systemoneName.js`).
-- [ ] T013 [US1] Opret `backend/src/repositories/shows.js` med:
+- [X] T013 [US1] Opret `backend/src/repositories/shows.js` med:
   - `candidatesForArtists(client, artistNames, dates, today)`: én query, setup og artist joinet.
   - `insert`, `updateFields(client, id, fields)` og `setPresence`.
 
@@ -196,7 +196,7 @@ description: "Tasks for 002-shows"
   - `deletePending(client, showId, kind, field)`, `insertKind(client, …)` til new, missing og returned, og `pendingFor(client, showIds)`.
 
   Udvid `backend/src/repositories/setups.js` med `findBySystemoneNames(client, names)`, der matcher på `lower(systemone_name)` og returnerer det gemte navn, og `backend/src/repositories/artists.js` med `findByNamesInsensitive` (`lower(name)`). Brug eksisterende `insert`.
-- [ ] T014 [US1] Opret `backend/src/shows/import/planShowImport.js` med `readShowPlan(client, buffer, today)`, som returnerer `{ token, summary, changes, possible, warnings, errors }` efter `ShowImportPreview`:
+- [X] T014 [US1] Opret `backend/src/shows/import/planShowImport.js` med `readShowPlan(client, buffer, today)`, som returnerer `{ token, summary, changes, possible, warnings, errors }` efter `ShowImportPreview`:
   - `readShowRows` → kandidater → `matchShows` → diff per felt med `fields.js` (`display` til `from` og `to`).
   - Det, der matcher den afventende ændrings `old_value`, giver ingen ændring.
   - Nye setups, missing og returned beregnes.
@@ -205,7 +205,7 @@ description: "Tasks for 002-shows"
   - Token = `tokenFor` af planen med sorterede lister.
 
   Funktionen ændrer intet. Eksportér `previewShowImport(buffer)`.
-- [ ] T015 [US1] Opret `backend/src/shows/import/applyShowImport.js` med `applyShowImport(buffer, token, matches, actorUserId)`. I én transaktion:
+- [X] T015 [US1] Opret `backend/src/shows/import/applyShowImport.js` med `applyShowImport(buffer, token, matches, actorUserId)`. I én transaktion:
   1. `imports.lock`.
   2. `readShowPlan` igen. Fejl giver 400, og et andet token giver 409.
   3. Parse og validér `matches` mod `possible`: præcis dækning, kandidat og intet show to gange. Ellers 400 uden at afsløre, om et show findes.
@@ -214,7 +214,7 @@ description: "Tasks for 002-shows"
   6. Log `shows_imported`.
 
   Returnér `{ summary, upToDate }`. Brug `rethrowConflict` som artistimporten.
-- [ ] T016 [US1] Opret `backend/src/shows/import/showImport.route.js` med `POST /api/show-imports/preview` og `POST /api/show-imports/apply?token=&matches=`, begge med `requireInternal`.
+- [X] T016 [US1] Opret `backend/src/shows/import/showImport.route.js` med `POST /api/show-imports/preview` og `POST /api/show-imports/apply?token=&matches=`, begge med `requireInternal`.
   - Mount `requireAuth` og `importBody` på `/api/show-imports` før validatoren i `backend/src/app.js`.
   - Beskriv begge i `backend/openapi.yaml` med skemaerne `ShowImportPreview`, `ShowImportSummary` og `ShowFieldKey`. `token` har pattern `^[0-9a-f]{64}$`, og `matches` har pattern `^(\d+:(\d+|new))(,\d+:(\d+|new))*$`.
 - [X] T017 [P] [US1] Opret `frontend/src/pages/ShowImportPage.jsx` (`/shows/import`) efter mønstret i `ArtistImportPage.jsx`:
