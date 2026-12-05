@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { uploadFile } from '../api.js';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
-import Field from '../components/Field.jsx';
+import FileField from '../components/FileField.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 
@@ -91,7 +91,7 @@ export default function ArtistImportPage() {
       <ErrorText>{error}</ErrorText>
 
       <form onSubmit={upload} className="flex flex-wrap items-end gap-5">
-        <Field label="Artistudtræk (.xlsx eller .csv, maks 2 MB)" name="file" type="file" accept=".xlsx,.csv" required className="min-w-72 flex-1" />
+        <FileField label="Artistudtræk (.xlsx eller .csv, maks 2 MB)" name="file" accept=".xlsx,.csv" required className="min-w-72 flex-1" />
         <Button type="submit" variant={preview ? 'ghost' : 'primary'}>
           Forhåndsvis <span aria-hidden="true">→</span>
         </Button>
