@@ -6,7 +6,7 @@ const stepText = {
   coordinator: 'Afventer koordinator',
   ready: 'Godkendt af koordinator',
   sent: 'Sendt til agent',
-  approved: 'Godkendt af agent',
+  checked: 'Tjekket af agent',
 };
 const resolutionText = { done: 'Rettet i SystemOne', import: 'Lukket af import', rejected: 'Afvist' };
 

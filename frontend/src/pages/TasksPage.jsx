@@ -4,7 +4,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
-import { MiniPipeline } from '../components/RoundPipeline.jsx';
+import { MiniPipeline, weekText } from '../components/RoundPipeline.jsx';
 import Table from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { dueText } from '../format.js';
@@ -18,7 +18,11 @@ const taskTypes = {
     to: (t) => `/runde?runde=${t.round.id}`,
   },
   corrections: { title: () => 'Ret i SystemOne', to: () => '/opgaver/ret' },
-  checkup: { title: (t) => `Tjek-up: ${t.artist.name}`, to: (t) => `/opgaver/tjek-up/${t.artist.id}` },
+  // Uden agent er koordinatorens opgave at vælge en; tjek-up'en sendes først til agenten derefter.
+  checkup: {
+    title: (t) => (t.missingAgent ? `Vælg agent: ${t.artist.name}` : `Tjek-up: ${t.artist.name}`),
+    to: (t) => (t.missingAgent ? `/artister/${t.artist.id}/rediger` : `/opgaver/tjek-up/${t.artist.id}`),
+  },
 };
 
 // Titel og link per opgave; Overblik viser de samme opgaver under "Kræver dig".
@@ -41,7 +45,6 @@ function Details({ task }) {
   const text = [
     task.counts.changes != null && plural(task.counts.changes, 'ændring', 'ændringer'),
     task.counts.corrections != null && plural(task.counts.corrections, 'rettelse', 'rettelser'),
-    task.missingAgent && 'mangler agent',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -85,6 +88,37 @@ function TaskTable({ label, tasks }) {
   );
 }
 
+// Agentens godkendte tjek-ups kan stadig rettes, indtil koordinatoren sender artisten videre (trin 5).
+function ApprovedByMe({ me }) {
+  const { list: data } = useList('/api/rounds/current');
+  const rows = data
+    ? [data.active, ...data.followUp]
+        .filter(Boolean)
+        .flatMap((round) => round.artists.filter((a) => a.state === 'checked' && a.agent?.id === me.id).map((artist) => ({ round, artist })))
+    : [];
+  if (rows.length === 0) return null;
+  return (
+    <div className="border border-ink bg-paper px-7 pb-7">
+      <Table label="Godkendt af mig" headers={['Godkendt af mig', 'Runde', '']}>
+        {rows.map(({ round, artist: a }) => (
+          <tr key={`${round.id}-${a.artistId}`}>
+            <td className="normal-case">
+              <span className="block font-medium">{a.name}</span>
+              <span className="text-muted">Kan rettes, indtil koordinatoren sender videre</span>
+            </td>
+            <td className="normal-case">{weekText(round)}</td>
+            <td className="text-right">
+              <Button as={Link} to={`/opgaver/tjek-up/${a.artistId}`} variant="ghost" size="sm">
+                Ret <span aria-hidden="true">→</span>
+              </Button>
+            </td>
+          </tr>
+        ))}
+      </Table>
+    </div>
+  );
+}
+
 const tabs = [
   { id: 'mine', label: 'Mine' },
   { id: 'alle', label: 'Alle' },
@@ -122,6 +156,7 @@ export default function TasksPage() {
           <TaskTable label={tab === 'alle' ? 'Alle åbne opgaver' : 'Mine opgaver'} tasks={shown} />
         </div>
       )}
+      <ApprovedByMe me={me} />
     </>
   );
 }
