@@ -5,9 +5,9 @@ import CorrectionPanel from '../components/CorrectionPanel.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
+import ShowFreelancers from '../components/ShowFreelancers.jsx';
 import ShowHistory from '../components/ShowHistory.jsx';
 import { Badges } from '../components/ShowTable.jsx';
-import Table, { Status } from '../components/Table.jsx';
 import { dateText, feeText, weekday } from '../format.js';
 import useList from '../useList.js';
 
@@ -87,7 +87,7 @@ function Facts({ show }) {
 
 export default function ShowPage() {
   const { id } = useParams();
-  const { list: show, error, load } = useList(`/api/shows/${id}`);
+  const { list: show, error, load, run } = useList(`/api/shows/${id}`);
   const [correcting, setCorrecting] = useState(false);
 
   return (
@@ -120,32 +120,7 @@ export default function ShowPage() {
             <Facts show={show} />
           </Section>
 
-          <Section title="Freelancere">
-            {show.members.length === 0 && <p className="text-muted normal-case">Der er ingen freelancere i {show.systemoneName}.</p>}
-            {show.members.length > 0 && (
-              <Table label={`Freelancere i ${show.systemoneName}`} headers={['Navn', 'Relation', 'Mail', 'Telefon', 'Status']}>
-                {show.members.map((m) => (
-                  <tr key={m.freelancerId} className="normal-case">
-                    <td className="font-medium">
-                      <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
-                        {m.name}
-                      </Link>
-                    </td>
-                    <td>{m.relation}</td>
-                    <td>
-                      <a href={`mailto:${m.email}`} className="hover:bg-mint">
-                        {m.email}
-                      </a>
-                    </td>
-                    <td>{m.phone}</td>
-                    <td>
-                      <Status active={m.isActive} />
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-            )}
-          </Section>
+          <ShowFreelancers show={show} run={run} />
 
           <ShowHistory show={show} />
         </>
