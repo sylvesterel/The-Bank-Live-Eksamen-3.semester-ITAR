@@ -14,7 +14,6 @@ before(async () => {
   csv = await readFile(new URL('./fixtures/shows.csv', import.meta.url), 'utf8');
 });
 after(() => app.close());
-// No coordinator is chosen, so no Monday task hides the review task, whatever the weekday (T022)
 beforeEach(async () => {
   await resetDb();
   employee = await createEmployee();
@@ -83,29 +82,6 @@ test('en ny import, der ændrer et godkendt felt igen, afventer koordinatoren ig
     show.changes.map(({ kind, field, label, oldValue, newValue, step }) => ({ kind, field, label, oldValue, newValue, step })),
     [{ kind: 'changed', field: 'time_text', label: 'Tidspunkt', oldValue: '21.30', newValue: '23.00', step: 'coordinator' }],
   );
-});
-
-test('opgaven "Godkend ændringer" har frist og ansvarlig, så længe noget afventer', async () => {
-  // A Friday, so the deadline skips the weekend
-  await query("UPDATE show_import SET imported_at = '2020-01-03T10:00:00Z'");
-  const admin = await createEmployee({ role: 'admin' });
-  const asAdmin = api(app.baseUrl, await sessionFor(admin.id));
-
-  const { status, body: tasks } = await asEmployee('/api/tasks');
-  assert.equal(status, 200);
-  const review = {
-    type: 'review',
-    assignee: { kind: 'role', role: 'admin', name: 'Administratorer' },
-    dueAt: '2020-01-06T15:00:00.000Z',
-    overdue: true,
-    mine: false,
-    counts: { changes: 11 },
-  };
-  assert.deepEqual(tasks, [review]);
-  assert.deepEqual((await asAdmin('/api/tasks')).body, [{ ...review, mine: true }]);
-
-  await approve({});
-  assert.deepEqual((await asEmployee('/api/tasks')).body, []);
 });
 
 const approveAgent = (body) => asEmployee('/api/show-changes/approve', { method: 'POST', body: { stage: 'agent', ...body } });

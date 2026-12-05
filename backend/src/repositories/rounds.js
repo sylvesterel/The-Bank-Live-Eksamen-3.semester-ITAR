@@ -100,12 +100,12 @@ export async function artists(client, roundId, sent) {
        WHERE c.resolution IS NULL GROUP BY st.artist_id
      )
      SELECT a.id AS "artistId", a.name,
-            json_build_object('new', count(*) FILTER (WHERE kind = 'new'), 'changed', count(*) FILTER (WHERE kind = 'changed'),
-                              'missing', count(*) FILTER (WHERE kind = 'missing'), 'returned', count(*) FILTER (WHERE kind = 'returned')) AS kinds,
-            count(*) FILTER (WHERE approved IS NULL)::int AS pending,
-            count(*) FILTER (WHERE round_id = $1)::int AS sent,
-            count(*) FILTER (WHERE round_id = $1 AND checked IS NULL)::int AS unchecked,
-            min(sent) FILTER (WHERE round_id = $1 AND checked IS NULL) AS "oldestSentAt",
+            json_build_object('new', count(*) FILTER (WHERE ch.kind = 'new'), 'changed', count(*) FILTER (WHERE ch.kind = 'changed'),
+                              'missing', count(*) FILTER (WHERE ch.kind = 'missing'), 'returned', count(*) FILTER (WHERE ch.kind = 'returned')) AS kinds,
+            count(*) FILTER (WHERE ch.approved IS NULL)::int AS pending,
+            count(*) FILTER (WHERE ch.round_id = $1)::int AS sent,
+            count(*) FILTER (WHERE ch.round_id = $1 AND ch.checked IS NULL)::int AS unchecked,
+            min(ch.sent) FILTER (WHERE ch.round_id = $1 AND ch.checked IS NULL) AS "oldestSentAt",
             COALESCE(co.coordinator, 0) AS "coordinatorCorrections", COALESCE(co.agent, 0) AS "agentCorrections",
             CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent
      FROM ch

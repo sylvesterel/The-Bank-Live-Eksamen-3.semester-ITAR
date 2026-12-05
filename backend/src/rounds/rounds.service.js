@@ -42,6 +42,30 @@ export async function current(client, now) {
   return { active: await show(await rounds.active(client)), followUp, latest: await show(await rounds.latest(client)) };
 }
 
+// FR-031, analyse C1: an import opens a round when none is active and approves step 1. Without
+// changes and with nothing for the coordinator, the round is up to date, unless it is reviewed.
+export async function afterImport(client, { upToDate, actorUserId, now }) {
+  await rounds.openNow(client, now, TIME_ZONE, actorUserId);
+  const round = await rounds.active(client, { lock: true });
+  await rounds.setStep(client, round.id, 'upload', actorUserId);
+  if (upToDate && !round.approvals.review.at && (await rounds.quiet(client))) {
+    await rounds.close(client, round.id, 'up_to_date', actorUserId);
+  }
+}
+
+// "Send til agenter" approves step 4 (FR-024), also when no artist is ready (analyse L2). The caller
+// sends in the same transaction, under the import lock.
+export async function approveSend(client, actorUserId, now) {
+  const round = await rounds.active(client, { lock: true });
+  if (!round) throw conflict('Der er ingen aktiv runde', ['Der er ingen aktiv runde at sende']);
+  const assignee = await assigneeOf(client);
+  const step = (await view(client, round, now, assignee)).steps.find((s) => s.key === 'send');
+  if (!step.canApprove) throw conflict('Runden kan ikke sendes endnu', step.blockers);
+  await rounds.setStep(client, round.id, 'send', actorUserId);
+  await securityEvents.record(client, 'round_step_approved', { actorUserId });
+  return { roundId: round.id, coordinatorId: assignee.id };
+}
+
 // The condition is computed again under the import lock, so no import or approval changes it
 // between the check and the step (research.md §12)
 export function approveStep(roundId, key, { confirm = false }, actorUserId, now = new Date()) {

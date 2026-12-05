@@ -15,13 +15,15 @@ before(async () => {
   csv = await readFile(new URL('./fixtures/shows.csv', import.meta.url), 'utf8');
 });
 after(() => app.close());
-// Fully approved, so a later import gives changes of its own and no task but the corrections one
+// Fully approved and the round skipped, so a later import gives changes of its own, and no round
+// shows the coordinator's corrections (analyse C3)
 beforeEach(async () => {
   await resetDb();
   employee = await createEmployee();
   asEmployee = api(app.baseUrl, await sessionFor(employee.id));
   await importFile(csv);
   await query('UPDATE show_change SET coordinator_approved_at = now(), sent_to_agent_at = now(), agent_approved_at = now()');
+  await query("UPDATE review_round SET outcome = 'skipped', closed_at = now()");
 });
 
 async function preview(body) {

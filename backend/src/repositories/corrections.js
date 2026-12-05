@@ -94,9 +94,13 @@ export async function openCoordinatorArtistIds(client) {
   return rows.map((r) => r.id);
 }
 
-export async function openSummary(client) {
+// Leaves out what a round shows: the coordinator's (not applied) when the active round is at steps
+// 2-3, and agent ones in roundIds (analyse C3)
+export async function openSummary(client, { coordinator, roundIds }) {
   const { rows } = await client.query(
-    `SELECT count(*)::int AS corrections, min(c.created_at) AS "oldestCreatedAt" FROM correction c WHERE ${OPEN}`,
+    `SELECT count(*)::int AS corrections, min(c.created_at) AS "oldestCreatedAt" FROM correction c
+     WHERE ${OPEN} AND NOT (c.applied_at IS NULL AND $1) AND NOT COALESCE(c.round_id = ANY($2), false)`,
+    [coordinator, roundIds],
   );
   return rows[0];
 }

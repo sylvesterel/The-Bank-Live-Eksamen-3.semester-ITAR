@@ -5,6 +5,7 @@ import { getConfig } from '../src/config/env.js';
 import { query } from '../src/db/pool.js';
 import {
   api,
+  approveArtist,
   clearMail,
   createEmployee,
   createFreelancer,
@@ -52,6 +53,13 @@ const rows = async (sql, params) => (await query(sql, params)).rows;
 const showId = async (venue) => (await rows('SELECT id FROM show WHERE venue = $1', [venue]))[0].id;
 const approveAll = () => asEmployee('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator' } });
 const send = () => asEmployee('/api/agent-checkups/send', { method: 'POST' });
+// Sending is step 4 of the active round; artists with open corrections wait for the next one (H2)
+async function sendRound() {
+  const { active } = (await asEmployee('/api/rounds/current')).body;
+  await asEmployee(`/api/rounds/${active.id}/steps/review/approve`, { method: 'POST', body: {} });
+  await asEmployee(`/api/rounds/${active.id}/steps/corrections/approve`, { method: 'POST', body: { confirm: true } });
+  return send();
+}
 const putAgent = (artistId, userId) => asEmployee(`/api/artists/${artistId}/agent`, { method: 'PUT', body: { userId } });
 const events = async (key) =>
   (await rows(`SELECT count(*)::int AS n FROM security_event e JOIN security_event_type t ON t.id = e.type_id
@@ -103,7 +111,6 @@ test('"Send til agenter" giver 409 uden ansvarlig koordinator og ændrer intet',
 test('"Send til agenter" sender kun klare artister og mailer agenten, ellers koordinatoren', async () => {
   await setCoordinator(coordinator.id);
   await setAgent(testartist, agent.id);
-  await query("INSERT INTO monday_task (week_start) VALUES ('2020-01-06')");
   await approveAll();
   // An open coordinator correction holds Anden Artist back
   const { body: correction } = await asEmployee(`/api/shows/${await showId('Strandhallen')}/corrections`, {
@@ -112,21 +119,21 @@ test('"Send til agenter" sender kun klare artister og mailer agenten, ellers koo
   });
   await clearMail();
 
-  assert.deepEqual((await send()).body, { artists: [{ artistId: testartist, assigneeUserId: agent.id, missingAgent: false }] });
+  assert.deepEqual((await sendRound()).body, { artists: [{ artistId: testartist, assigneeUserId: agent.id, missingAgent: false }] });
   assert.deepEqual(await sentPerArtist(), [{ id: anden, sent: 0 }, { id: testartist, sent: 8 }]);
   assert.equal(await events('agents_notified'), 1);
-  const [monday] = await rows('SELECT outcome, closed_by FROM monday_task');
-  assert.deepEqual(monday, { outcome: 'sent', closed_by: employee.id });
   const mail = await latestMail();
   assert.equal(mail.To[0].Address, agent.email);
   assert.ok(mail.Text.includes(link(testartist)), mail.Text);
 
-  // Nothing new is ready, so nothing is sent or logged
-  assert.deepEqual((await send()).body, { artists: [] });
+  // The round is sent, so there is nothing to send until the next one
+  assert.equal((await send()).status, 409);
   assert.equal(await events('agents_notified'), 1);
 
+  // SystemOne now has the corrected city, and the import opens the next round
   await asEmployee('/api/corrections/done', { method: 'POST', body: { ids: [correction.id] } });
-  assert.deepEqual((await send()).body, { artists: [{ artistId: anden, assigneeUserId: coordinator.id, missingAgent: true }] });
+  await importFile(csv.replace(';Aalborg;', ';Nørresundby;'));
+  assert.deepEqual((await sendRound()).body, { artists: [{ artistId: anden, assigneeUserId: coordinator.id, missingAgent: true }] });
   const second = await latestMail();
   assert.equal(second.To[0].Address, coordinator.email);
   assert.ok(second.Text.includes(link(anden)), second.Text);
@@ -144,7 +151,7 @@ test('en ny afsendelse tilføjer til den åbne tjek-up og beholder fristen; en a
   await setCoordinator(coordinator.id);
   await setAgent(testartist, agent.id);
   await approveAll();
-  await send();
+  await sendRound();
   // A Friday, so the deadline skips the weekend
   await query("UPDATE show_change SET sent_to_agent_at = '2020-01-03T10:00:00Z'");
   const kornhuset = await showId('Kornhuset');
@@ -155,10 +162,14 @@ test('en ny afsendelse tilføjer til den åbne tjek-up og beholder fristen; en a
   });
   assert.equal(agentCorrection.status, 201);
 
-  // New changes for both artists; only Testartist's are approved
+  // New changes for both artists; Anden Artist waits for a correction, so only Testartist is sent
   await importFile(csv.replace(';Herning;', ';Ikast;').replace(';Aalborg;', ';Nørresundby;'));
-  await asEmployee('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator', artistId: testartist } });
-  assert.deepEqual((await send()).body.artists.map((a) => a.artistId), [testartist]);
+  await approveArtist(asEmployee, testartist);
+  await asEmployee(`/api/shows/${await showId('Bryghusscenen')}/corrections`, {
+    method: 'POST',
+    body: { field: 'city', value: 'Kolding C', checkup: false },
+  });
+  assert.deepEqual((await sendRound()).body.artists.map((a) => a.artistId), [testartist]);
 
   const [task] = await checkups();
   assert.deepEqual(task, {

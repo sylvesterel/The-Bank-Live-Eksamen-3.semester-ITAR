@@ -73,20 +73,10 @@ export async function approve(client, { stage, showIds = null, artistId = null, 
   return rows;
 }
 
-// import_id is the latest import that touched the change, so a re-touched change counts from then
-export async function awaitingCoordinator(client) {
-  const { rows } = await client.query(
-    `SELECT count(*)::int AS changes, min(i.imported_at) AS "oldestImportAt"
-     FROM show_change c JOIN show_import i ON i.id = c.import_id
-     WHERE c.coordinator_approved_at IS NULL`,
-  );
-  return rows[0];
-}
-
 // FR-024: an artist is ready when nothing of theirs awaits the coordinator and none of the coordinator's
 // corrections is open (blockedArtistIds); agent corrections run in parallel (BPMN). The row locks make
-// a concurrent approval wait for the send. Returns the artists whose changes were sent.
-export async function sendReady(client, blockedArtistIds) {
+// a concurrent approval wait for the send. Returns the artists whose changes were sent in roundId.
+export async function sendReady(client, blockedArtistIds, roundId) {
   const { rows } = await client.query(
     `WITH pending AS (
        SELECT c.id, c.coordinator_approved_at, c.sent_to_agent_at, st.artist_id
@@ -99,11 +89,11 @@ export async function sendReady(client, blockedArtistIds) {
        GROUP BY artist_id
        HAVING bool_and(coordinator_approved_at IS NOT NULL) AND bool_or(sent_to_agent_at IS NULL)
      )
-     UPDATE show_change c SET sent_to_agent_at = now()
+     UPDATE show_change c SET sent_to_agent_at = now(), round_id = $2
      FROM pending p JOIN ready r USING (artist_id)
      WHERE c.id = p.id AND p.sent_to_agent_at IS NULL
      RETURNING p.artist_id AS "artistId"`,
-    [blockedArtistIds],
+    [blockedArtistIds, roundId],
   );
   return [...new Set(rows.map((r) => r.artistId))];
 }
@@ -135,10 +125,4 @@ export async function inCheckup(client, showId) {
     [showId],
   );
   return rows[0].open;
-}
-
-// Anything the coordinator or the agent has yet to approve
-export async function anyPending(client) {
-  const { rows } = await client.query('SELECT EXISTS (SELECT 1 FROM show_change WHERE agent_approved_at IS NULL) AS pending');
-  return rows[0].pending;
 }
