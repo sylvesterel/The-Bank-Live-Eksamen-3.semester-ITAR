@@ -1,16 +1,59 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
-import { NavigationNotice } from '../components/Notice.jsx';
+import Notice, { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import Table, { Status } from '../components/Table.jsx';
 import useList from '../useList.js';
 
 const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
+const showsText = (n) => `${n} ${n === 1 ? 'kommende show' : 'kommende shows'}`;
+
+// Shows beholder deres freelancere, når setuppet ændres. Opdateringen rammer mange shows på én gang, så den bekræftes inline.
+function OutOfSync({ artist, run }) {
+  const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState('');
+  const n = artist.showsOutOfSync;
+
+  async function sync() {
+    let result;
+    const ok = await run(async () => {
+      result = await api(`/api/artists/${artist.id}/freelancers/sync`, { method: 'POST' });
+    });
+    setConfirming(false);
+    if (ok) setNotice(`Freelancerne er opdateret på ${showsText(result.shows)}.`);
+  }
+
+  return (
+    <>
+      <Notice>{notice}</Notice>
+      {n > 0 && !confirming && (
+        <div className="flex flex-wrap items-center gap-3 normal-case">
+          {showsText(n)} har andre freelancere end setuppet.
+          <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
+            Opdatér freelancere på {n} {n === 1 ? 'show' : 'shows'} <span aria-hidden="true">→</span>
+          </Button>
+        </div>
+      )}
+      {n > 0 && confirming && (
+        <p className="flex flex-wrap items-center gap-3 normal-case">
+          Giv {showsText(n)} setuppets nuværende freelancere? Det gælder også shows, der er sendt til agenten.
+          <button type="button" className={textLink} onClick={sync}>
+            Opdatér
+          </button>
+          <button type="button" className={textLink} onClick={() => setConfirming(false)}>
+            Annullér
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
 
 export default function ArtistPage() {
   const { id } = useParams();
@@ -56,6 +99,7 @@ export default function ArtistPage() {
         )}
       </div>
       <NavigationNotice />
+      {artist && <OutOfSync artist={artist} run={run} />}
       <ErrorText>{error}</ErrorText>
       {!artist && !error && <p className="text-muted normal-case">Henter artist …</p>}
 

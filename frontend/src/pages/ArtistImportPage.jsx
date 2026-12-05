@@ -126,6 +126,9 @@ export default function ArtistImportPage() {
       {result && (
         <Section title="Importen er gennemført">
           <Summary summary={result} />
+          <p className="max-w-prose leading-relaxed normal-case">
+            Eksisterende shows beholder deres freelancere. Opdatér dem fra artistens side, når de skal have den nye liste.
+          </p>
           <Button as={Link} to="/artister" variant="ghost" className="self-start">
             Gå til Artister <span aria-hidden="true">→</span>
           </Button>
