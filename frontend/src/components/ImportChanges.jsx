@@ -3,9 +3,6 @@ import { changeKinds } from '../showFields.js';
 import { Badges } from './ShowTable.jsx';
 import Table from './Table.jsx';
 
-// Samme regel som backend (parseSystemoneName): artistnavnet kan selv indeholde " - ", så der deles ved det sidste.
-const artistOf = (name) => name.slice(0, name.lastIndexOf(' - ')) || name;
-
 // Samme nøgler som summary og changes i API'et; key er også mærket i Badges.
 export const kinds = [
   ...Object.entries(changeKinds).map(([key, kind]) => ({ key, label: kind.title, count: kind.many })),
@@ -87,7 +84,7 @@ function ArtistChanges({ name, items, excluded, onToggle }) {
             <td className="whitespace-nowrap">{i.show.timeText || '–'}</td>
             <td className="font-medium">{i.show.venue}</td>
             <td>{i.show.city}</td>
-            <td>{i.show.systemoneName.slice(artistOf(i.show.systemoneName).length + 3)}</td>
+            <td>{i.show.setupName}</td>
             <td>{i.fields && <FieldChanges fields={i.fields} />}</td>
           </tr>
         ))}
@@ -99,7 +96,7 @@ function ArtistChanges({ name, items, excluded, onToggle }) {
 // Sammenfoldet per artist, så en stor import kan læses artist for artist. Et show taget ud af runden importeres
 // stadig, men dets ændringer gennemgås og sendes ikke.
 export function ChangesPerArtist({ changes, excluded, onToggle }) {
-  const byArtist = Map.groupBy(flatten(changes), (i) => artistOf(i.show.systemoneName));
+  const byArtist = Map.groupBy(flatten(changes), (i) => i.show.artistName);
   if (byArtist.size === 0) return null;
   return (
     <div className="flex flex-col">

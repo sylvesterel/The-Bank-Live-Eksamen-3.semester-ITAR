@@ -73,6 +73,8 @@ test('preview af .csv og .xlsx giver samme plan og ændrer intet', async () => {
   assert.deepEqual(fromCsv.body.changes.new[0], {
     row: 2,
     systemoneName: 'Testartist - Band',
+    artistName: 'Testartist',
+    setupName: 'Band',
     startDate: '2030-03-14',
     endDate: '2030-03-14',
     timeText: '20.00',
