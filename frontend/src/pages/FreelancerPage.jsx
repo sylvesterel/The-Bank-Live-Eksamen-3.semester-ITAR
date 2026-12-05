@@ -30,7 +30,7 @@ export default function FreelancerPage() {
           }
         />
         {freelancer && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] normal-case">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-lead normal-case">
             <a href={`mailto:${freelancer.email}`} className="underline underline-offset-4 hover:bg-mint">
               {freelancer.email}
             </a>

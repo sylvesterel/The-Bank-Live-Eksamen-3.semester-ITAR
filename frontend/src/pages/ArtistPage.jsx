@@ -102,7 +102,7 @@ export default function ArtistPage() {
           }
         />
         {artist && (
-          <p className="text-[15px] normal-case">
+          <p className="text-lead normal-case">
             <span className="text-label text-muted uppercase">Agent </span>
             {artist.agent?.name ?? 'Ingen agent'}
             <span className="text-muted"> · {artist.setups.length} {artist.setups.length === 1 ? 'setup' : 'setups'}</span>

@@ -136,7 +136,7 @@ export default function ShowPage() {
           }
         />
         {show && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] normal-case">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-lead normal-case">
             <span>{[longDate(show), show.timeText, `${show.venue}, ${show.city}`].filter(Boolean).join(' · ')}</span>
             <Badges show={show} />
           </div>

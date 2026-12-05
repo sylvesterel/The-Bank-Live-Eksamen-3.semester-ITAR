@@ -17,7 +17,7 @@ export default function PageHead({ title, compact = false, action, crumbs }) {
     <header className="flex flex-col gap-2 pb-2">
       {crumbs && <Breadcrumbs crumbs={crumbs} />}
       <div className="flex flex-wrap items-end justify-between gap-6">
-        <h1 className={`font-display font-semibold tracking-[-.03em] normal-case ${titleStyles[compact ? 'compact' : 'large']}`}>
+        <h1 className={`font-display font-semibold tracking-display normal-case ${titleStyles[compact ? 'compact' : 'large']}`}>
           {title}
         </h1>
         <div className="flex flex-wrap items-center justify-end gap-3">

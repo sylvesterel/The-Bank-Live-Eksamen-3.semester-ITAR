@@ -20,6 +20,11 @@
 
   /* Labels, tabeloverskrifter og mærker */
   --text-label: 11px;
+  /* Toplinjen under en sidetitel og tekst i felter */
+  --text-lead: 15px;
+
+  /* Inter Tights stramme spærring i titler og store tal */
+  --tracking-display: -0.03em;
 }
 
 @layer base {

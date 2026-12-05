@@ -10,7 +10,7 @@ import { Due, taskKey, taskLink } from './TasksPage.jsx';
 function Block({ title, children }) {
   return (
     <section className="grid border border-ink bg-paper lg:grid-cols-[200px_1fr]">
-      <h2 className="border-b border-soft p-7 font-display text-2xl leading-tight font-semibold tracking-[-.03em] normal-case lg:border-r lg:border-b-0">
+      <h2 className="border-b border-soft p-7 font-display text-2xl leading-tight font-semibold tracking-display normal-case lg:border-r lg:border-b-0">
         {title}
       </h2>
       <div className="flex min-w-0 flex-col gap-5 p-7">{children}</div>

@@ -38,7 +38,7 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
       <div className="flex min-w-0 flex-col gap-5 p-7">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <h2 className="font-display text-2xl font-semibold tracking-[-.03em] normal-case">{artist.name}</h2>
+            <h2 className="font-display text-2xl font-semibold tracking-display normal-case">{artist.name}</h2>
             <span className="text-muted normal-case">{countsText(artist.counts) || 'Ingen ændringer'}</span>
           </div>
           {pending.length > 0 && (
