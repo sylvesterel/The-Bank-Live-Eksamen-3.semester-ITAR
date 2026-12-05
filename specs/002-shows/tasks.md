@@ -235,13 +235,13 @@ description: "Tasks for 002-shows"
 
 **Independent Test**: Quickstart-scenarie 3.
 
-- [ ] T018 [US2] Udvid `backend/src/repositories/shows.js` med:
+- [X] T018 [US2] Udvid `backend/src/repositories/shows.js` med:
   - `list(client, { artistId })`, sorteret efter `start_date` og `time_text`, med artist, setup, badges fra afventende ændringer og `state` beregnet efter data-model.md ("Afledte værdier").
   - `detail(client, id)` med setup, agent (aktiv eller null), medlemmer (`setup_member` + freelancer: navn, mail, telefon, relation), ændringer med trin og rettelser.
   - `listForFreelancer(client, freelancerId)` via `setup_member`.
 
   Brug `json_agg` som de eksisterende repositories.
-- [ ] T019 [US2] Opret `backend/src/shows/shows.service.js` og `backend/src/shows/shows.route.js` med `GET /api/shows?artistId=`, `GET /api/shows/{id}` (404 hvis ukendt) og `GET /api/freelancers/{id}/shows`, alle med `requireInternal`.
+- [X] T019 [US2] Opret `backend/src/shows/shows.service.js` og `backend/src/shows/shows.route.js` med `GET /api/shows?artistId=`, `GET /api/shows/{id}` (404 hvis ukendt) og `GET /api/freelancers/{id}/shows`, alle med `requireInternal`.
   - `artistId` konverteres i handleren, fordi Express 5 ikke konverterer query-typer.
   - Beskriv dem i `backend/openapi.yaml` (`ShowListItem`, `ShowDetail`, `Correction`), og tilføj stierne til `requireAuth` i `app.js`.
 - [X] T020 [P] [US2] Opret `frontend/src/pages/ShowsPage.jsx` (`/shows`):
@@ -264,18 +264,18 @@ description: "Tasks for 002-shows"
 
 **Independent Test**: Quickstart-scenarie 4.
 
-- [ ] T022 [P] [US3] Skriv `backend/test/showApproval.test.js` (koordinatordelen, tests først). Den skal dække:
+- [X] T022 [P] [US3] Skriv `backend/test/showApproval.test.js` (koordinatordelen, tests først). Den skal dække:
   - Godkend ét show, én artist og alle med `stage: 'coordinator'`. `coordinator_approved_by` og `_at` sættes, og `show_changes_approved` logges.
   - At godkende noget, der ikke afventer koordinatoren, ændrer intet.
   - En ny import, der ændrer et godkendt felt igen, giver "afventer koordinator" igen.
   - `GET /api/tasks` viser én `review`-opgave med frist (ældste import + 1 arbejdsdag), så længe der er afventende ændringer, og ingen, når alt er godkendt. Testen kører **uden** valgt koordinator, så ingen mandagsopgave skjuler `review`, uanset ugedag. Ansvarlig er `{ kind: 'role', role: 'admin' }` (C2).
-- [ ] T023 [US3] Udvid `backend/src/repositories/showChanges.js` med `approve(client, { stage, showIds, artistId, actorUserId })`:
+- [X] T023 [US3] Udvid `backend/src/repositories/showChanges.js` med `approve(client, { stage, showIds, artistId, actorUserId })`:
   - Låser med `FOR UPDATE`.
   - Trinnet `coordinator` gælder kun rækker uden `coordinator_approved_at`. Trinnet `agent` gælder kun sendte rækker uden `agent_approved_at`.
   - Returnerer de godkendte rækker.
 
   Opret `backend/src/shows/changes.service.js` og `backend/src/shows/changes.route.js` (`POST /api/show-changes/approve`, `requireInternal`) og log `show_changes_approved`. Agenttrinnet bruges først i US5, men endpointet dækker begge. Skemaet i `openapi.yaml` er `oneOf`, så `artistId` er påkrævet ved `stage: 'agent'` (kun artistens tjek-up).
-- [ ] T024 [US3] Opret `backend/src/tasks/tasks.service.js` (`listTasks(client, user, now)`: samler opgaver, ansvarlig og frister), `backend/src/tasks/derived.js` (forespørgsler for de beregnede opgaver) og `backend/src/tasks/tasks.route.js` (`GET /api/tasks`, `requireInternal`, kalder `listTasks` med `new Date()`):
+- [X] T024 [US3] Opret `backend/src/tasks/tasks.service.js` (`listTasks(client, user, now)`: samler opgaver, ansvarlig og frister), `backend/src/tasks/derived.js` (forespørgsler for de beregnede opgaver) og `backend/src/tasks/tasks.route.js` (`GET /api/tasks`, `requireInternal`, kalder `listTasks` med `new Date()`):
   - Beregn opgaven `review` (frist via `config/tasks.js`, `overdue`, `mine`, `counts.changes`).
   - Ansvarlig er `app_setting`-koordinatoren som `{ kind: 'user', id, name }`. Uden koordinator er det `{ kind: 'role', role: 'admin', name: 'Administratorer' }`, aldrig null (constitution I). `mine` er sand for brugeren selv eller for en administrator ved rolle-ansvar.
   - Opret `backend/src/repositories/settings.js` med `get(client)` (kun læsning her).
