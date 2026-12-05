@@ -1,9 +1,10 @@
+import { FIELDS } from '../shows/fields.js';
 import { SELECT_MEMBER } from './setups.js';
 
 // Aliased to the field keys of shows/fields.js, so a show and a parsed row compare key by key.
 // Dates and amounts come back as text: no time zone shifts and no floats.
 const SELECT_SHOW = `
-  SELECT s.id, a.name AS "artistName", s.presence, st.systemone_name AS setup, s.venue, s.city,
+  SELECT s.id, a.name AS "artistName", s.presence, st.systemone_name AS setup, s.setup_id AS "setupId", s.venue, s.city,
          s.start_date::text AS start_date, s.end_date::text AS end_date, s.time_text, s.set_length,
          s.setup_text, s.notes, s.stage, s.systemone_status, s.fee::text AS fee,
          s.breakeven::text AS breakeven, s.currency, s.visibility
@@ -21,6 +22,11 @@ export async function candidatesForArtists(client, artistNames, dates, today) {
     [artistNames, dates, today],
   );
   return rows;
+}
+
+export async function findById(client, id) {
+  const { rows } = await client.query(`${SELECT_SHOW} WHERE s.id = $1`, [id]);
+  return rows[0] ?? null;
 }
 
 const params = (v) => [v.setupId, v.venue, v.city, v.start_date, v.end_date, v.time_text, v.set_length,
@@ -46,6 +52,11 @@ export async function updateFields(client, id, values) {
      WHERE id = $16`,
     [...params(values), id],
   );
+}
+
+// The column comes from fields.js, never from input. For setup, value is the setup's id.
+export async function setField(client, id, key, value) {
+  await client.query(`UPDATE show SET ${FIELDS[key].column} = $2 WHERE id = $1`, [id, value]);
 }
 
 export async function setPresence(client, id, presence) {

@@ -81,3 +81,14 @@ export async function awaitingCoordinator(client) {
   );
   return rows[0];
 }
+
+// An open check-up: changes sent to the agent and not yet approved by them (FR-018)
+export async function inCheckup(client, showId) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM show_change WHERE show_id = $1 AND sent_to_agent_at IS NOT NULL AND agent_approved_at IS NULL
+     ) AS open`,
+    [showId],
+  );
+  return rows[0].open;
+}
