@@ -1,8 +1,11 @@
-import { getPool } from '../db/pool.js';
+import { getPool, withTransaction } from '../db/pool.js';
 import { HttpError } from '../http/errors.js';
 import * as corrections from '../repositories/corrections.js';
 import * as freelancers from '../repositories/freelancers.js';
+import * as imports from '../repositories/imports.js';
+import * as securityEvents from '../repositories/securityEvents.js';
 import * as shows from '../repositories/shows.js';
+import { reviewAgain } from '../rounds/rounds.service.js';
 import { toCorrection } from './corrections.service.js';
 import { FIELDS } from './fields.js';
 
@@ -36,4 +39,17 @@ export async function listForFreelancer(freelancerId) {
     throw new HttpError(404, 'not_found', 'Freelanceren findes ikke');
   }
   return (await shows.listForFreelancer(getPool(), freelancerId)).map(toShow);
+}
+
+// Undoes a show taken out of the round by mistake. Under the import lock, since its changes join the
+// round again and the import's plan shows the mark.
+export function includeInRound(id, actorUserId) {
+  return withTransaction(async (client) => {
+    await imports.lock(client);
+    if (!(await shows.includeInRound(client, id))) {
+      throw new HttpError(404, 'not_found', 'Showet findes ikke eller er allerede med i runden');
+    }
+    await reviewAgain(client);
+    await securityEvents.record(client, 'show_send_included', { actorUserId });
+  });
 }

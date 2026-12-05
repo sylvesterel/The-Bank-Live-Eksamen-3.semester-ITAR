@@ -15,6 +15,11 @@ showsRouter.get('/api/shows/:id', requireInternal, async (req, res) => {
   res.json(await shows.detail(Number(req.params.id)));
 });
 
+showsRouter.delete('/api/shows/:id/send-exclusion', requireInternal, async (req, res) => {
+  await shows.includeInRound(Number(req.params.id), req.user.id);
+  res.status(204).end();
+});
+
 showsRouter.get('/api/freelancers/:id/shows', requireInternal, async (req, res) => {
   res.json(await shows.listForFreelancer(Number(req.params.id)));
 });

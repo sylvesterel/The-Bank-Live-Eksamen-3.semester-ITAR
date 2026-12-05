@@ -1,3 +1,7 @@
+// A show taken out of the round keeps its unsent changes out of every round: they make no artist pending,
+// hold no step and are never sent. What was sent before goes on. Built from the caller's aliases.
+export const inRound = (change, show) => `(${change}.sent_to_agent_at IS NOT NULL OR ${show}.send_excluded_at IS NULL)`;
+
 // Only changes the agent has not approved; approved ones are history and never touched again
 const CONFLICT = 'ON CONFLICT (show_id, kind, field_key) WHERE agent_approved_at IS NULL';
 // FR-014: a change that moves again goes back to the coordinator, even if it was sent to the agent;
@@ -89,7 +93,7 @@ export async function sendReady(client, roundId) {
     `WITH pending AS (
        SELECT c.id, c.coordinator_approved_at, c.sent_to_agent_at, st.artist_id
        FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
-       WHERE c.agent_approved_at IS NULL
+       WHERE c.agent_approved_at IS NULL AND ${inRound('c', 's')}
        FOR UPDATE OF c
      ), ready AS (
        SELECT artist_id FROM pending

@@ -91,19 +91,23 @@ export async function beforeImport(client, mode, actorUserId) {
   await securityEvents.record(client, 'round_restarted', { actorUserId });
 }
 
-// FR-031, analyse C1: an import opens a round when none is active and approves step 1. Without
-// changes and with nothing for the coordinator, the round is up to date, unless it is reviewed.
-export async function afterImport(client, { upToDate, actorUserId, now }) {
+// A reviewed round that gets changes to review (an update, or a show back in the round) goes back to step 2
+export async function reviewAgain(client) {
+  const round = await rounds.active(client, { lock: true });
+  if (!round?.approvals.review.at) return;
+  const artists = await rounds.artists(client, round.id, false);
+  if (artists.some((a) => a.pending > 0)) await rounds.clearSteps(client, round.id, ['review', 'corrections']);
+}
+
+// FR-031, analyse C1: an import opens a round when none is active and approves step 1. With nothing
+// for the coordinator, the round is up to date, unless it is reviewed. Changes only on shows taken out of
+// the round leave it quiet too.
+export async function afterImport(client, { actorUserId, now }) {
   await rounds.openNow(client, now, TIME_ZONE, actorUserId);
   const round = await rounds.active(client, { lock: true });
   await rounds.setStep(client, round.id, 'upload', actorUserId);
-  // A reviewed round that gets changes to review again goes back to step 2 (update)
-  if (round.approvals.review.at) {
-    const artists = await rounds.artists(client, round.id, false);
-    if (artists.some((a) => a.pending > 0)) await rounds.clearSteps(client, round.id, ['review', 'corrections']);
-  } else if (upToDate && (await rounds.quiet(client))) {
-    await rounds.close(client, round.id, 'up_to_date', actorUserId);
-  }
+  if (round.approvals.review.at) await reviewAgain(client);
+  else if (await rounds.quiet(client)) await rounds.close(client, round.id, 'up_to_date', actorUserId);
 }
 
 // "Send til agenter" approves step 4 (FR-024), also when no artist is ready (analyse L2). The caller

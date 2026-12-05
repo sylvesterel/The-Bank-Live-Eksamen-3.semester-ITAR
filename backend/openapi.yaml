@@ -464,6 +464,16 @@ paths:
           required: false
           description: 'restart: start ugens runde forfra, hvis den har sit udtræk (godkendelser før afsendelse nulstilles). update: kun med et åbent manglende show; godkendelser beholdes, og nye afventende ændringer sender runden tilbage til trin 2. Uden mode giver en låst runde 409.'
           schema: { type: string, enum: [restart, update] }
+        - name: excludeRows
+          in: query
+          required: false
+          description: 'Nye rækker (rækkenummer), der importeres, men tages ud af runden og ikke sendes ud. Kommasepareret.'
+          schema: { type: string, maxLength: 4000, pattern: '^\d+(,\d+)*$' }
+        - name: excludeShows
+          in: query
+          required: false
+          description: 'Eksisterende shows i planen (id), der tages ud af runden. Ukendte giver 400.'
+          schema: { type: string, maxLength: 4000, pattern: '^\d+(,\d+)*$' }
       requestBody:
         required: true
         content:
@@ -522,6 +532,18 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ShowDetail' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /shows/{id}/send-exclusion:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      summary: 'Tag showet med i runden igen, hvis det blev taget ud ved en fejl. En gennemgået runde går tilbage til trin 2, hvis showet har ændringer (interne).'
+      responses:
+        '204': { description: 'Med i runden igen' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -1304,9 +1326,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/ShowFields'
         - type: object
-          required: [id]
+          required: [id, sendExcluded]
           properties:
             id: { type: integer, format: int64 }
+            sendExcluded: { type: boolean, description: 'Taget ud af runden; sendes ikke ud' }
     ShowImportCounts:
       type: object
       required: [new, changed, missing, returned, possible, newSetups]
@@ -1407,9 +1430,10 @@ components:
         agentApprovedBy: { $ref: '#/components/schemas/UserRef' }
     ShowListItem:
       type: object
-      required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, badges, notes, stage, changes, freelancersEdited]
+      required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, badges, notes, stage, changes, freelancersEdited, sendExcludedAt]
       properties:
         id: { type: integer, format: int64 }
+        sendExcludedAt: { type: string, format: date-time, nullable: true, description: 'Taget ud af runden ved import: ændringerne gennemgås og sendes ikke, og showet sendes ikke ud' }
         freelancersEdited: { type: boolean, description: 'Freelancerne er ændret manuelt på showet' }
         artistId: { type: integer, format: int64 }
         artistName: { type: string }
@@ -1438,7 +1462,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/ShowListItem'
         - type: object
-          required: [breakeven, currency, visibility, agent, members, freelancersLockedAt, freelancersLockedBy, freelancersEditedAt, freelancersEditedBy, freelancersDiff, corrections]
+          required: [breakeven, currency, visibility, agent, sendExcludedBy, members, freelancersLockedAt, freelancersLockedBy, freelancersEditedAt, freelancersEditedBy, freelancersDiff, corrections]
           properties:
             breakeven: { type: string, nullable: true, description: 'Beløb som tekst' }
             currency: { type: string, nullable: true }
@@ -1451,6 +1475,7 @@ components:
               properties:
                 id: { type: integer, format: int64 }
                 name: { type: string }
+            sendExcludedBy: { $ref: '#/components/schemas/UserRef' }
             members:
               type: array
               description: 'Showets egne freelancere, kopieret fra setuppet; en artistimport ændrer dem ikke'

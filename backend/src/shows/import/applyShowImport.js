@@ -18,6 +18,7 @@ const CHANGED = 'Data er ændret siden forhåndsvisningen. Upload filen igen.';
 // The same answer for an unknown show and one that is not a candidate, so ids reveal nothing
 const BAD_CHOICES = 'Vælg et af de foreslåede shows eller "Nyt show" for hvert muligt match';
 const badChoices = () => new HttpError(400, 'bad_request', BAD_CHOICES);
+const BAD_EXCLUSIONS = 'Vælg kun shows fra forhåndsvisningen';
 
 // matches is "row:showId|new,…" (pattern in openapi.yaml) and must cover exactly the possible matches
 function resolveChoices({ pairs, possible, unmatchedRows, unmatchedShows }, matches, today) {
@@ -40,6 +41,21 @@ function resolveChoices({ pairs, possible, unmatchedRows, unmatchedShows }, matc
   }
   const missing = missingOf(unmatchedShows.filter((s) => !chosen.some((p) => p.show === s)), today);
   return { pairs: [...pairs, ...chosen], newRows, missing };
+}
+
+// excludeRows names the plan's new rows, excludeShows its existing shows (patterns in openapi.yaml).
+// Anything else is one answer, so ids reveal nothing.
+function resolveExclusions({ newRows, pairs, missing }, { excludeRows, excludeShows }) {
+  const pick = (list, items, key) =>
+    (list ? list.split(',') : []).map((value) => {
+      const item = items.find((i) => String(key(i)) === value);
+      if (!item) throw new HttpError(400, 'bad_request', BAD_EXCLUSIONS);
+      return item;
+    });
+  return {
+    excludedRows: new Set(pick(excludeRows, newRows, (r) => r.row)),
+    excludedShowIds: pick(excludeShows, [...pairs.map((p) => p.show), ...missing], (s) => s.id).map((s) => s.id),
+  };
 }
 
 // The extract is SystemOne's truth, so the show takes the new values at once; the change rows are
@@ -76,12 +92,18 @@ async function execute(client, resolved, work, actorUserId) {
   }
   const values = (row) => ({ ...row, setupId: setupIds.get(row.setup) });
   const created = [];
+  const excluded = [...resolved.excludedShowIds];
   for (const row of resolved.newRows) {
     const showId = await shows.insert(client, values(row));
     await showChanges.upsertKind(client, { showId, importId, kind: 'new' });
     created.push(showId);
+    if (resolved.excludedRows.has(row)) excluded.push(showId);
   }
   await missingShows.resolveByShows(client, created, actorUserId);
+  if (excluded.length) {
+    await shows.excludeFromRound(client, excluded, actorUserId);
+    await securityEvents.record(client, 'show_send_excluded', { actorUserId });
+  }
 
   // Only these shows get the setup's freelancers; every other show keeps its own (contract 10)
   const copyFreelancers = [...created];
@@ -101,14 +123,14 @@ async function execute(client, resolved, work, actorUserId) {
 // The plan is recomputed under the lock; the token proves it is the one the coordinator saw (FR-006).
 // options are the validated query (openapi.yaml). now is a parameter, so tests can open the round at a
 // simulated time.
-export function applyShowImport(buffer, { token, matches, mode }, actorUserId, now = new Date()) {
+export function applyShowImport(buffer, { token, matches, mode, ...exclusions }, actorUserId, now = new Date()) {
   return withTransaction(async (client) => {
     await imports.lock(client);
     const { token: current, errors, possible, work } = await readShowPlan(client, buffer);
     if (errors.length) throw new HttpError(400, 'bad_request', 'Filen har ugyldige rækker. Ret dem, og upload igen.');
     if (current !== token) throw new HttpError(409, 'conflict', CHANGED);
     const chosen = resolveChoices(work.match, matches, work.today);
-    const resolved = { ...chosen, pairs: correctPairs(chosen.pairs, work.openByShow) };
+    const resolved = { ...chosen, pairs: correctPairs(chosen.pairs, work.openByShow), ...resolveExclusions(chosen, exclusions) };
     await beforeImport(client, mode, actorUserId);
     // A manual change committed after the plan was read can still collide with it
     await execute(client, resolved, work, actorUserId).catch(rethrowConflict(CHANGED));
@@ -116,7 +138,7 @@ export function applyShowImport(buffer, { token, matches, mode }, actorUserId, n
 
     const summary = summarize(describe(resolved, work.pendingByShow, work.newSetups), possible.length);
     const upToDate = ['new', 'changed', 'missing', 'returned', 'newSetups'].every((key) => summary[key] === 0);
-    await afterImport(client, { upToDate, actorUserId, now });
+    await afterImport(client, { actorUserId, now });
     return { summary, upToDate };
   });
 }

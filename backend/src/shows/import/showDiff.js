@@ -11,7 +11,7 @@ const ref = (item) => ({
   fee: item.fee,
 });
 export const rowRef = (row) => ({ row: row.row, ...ref(row) });
-export const showRef = (show) => ({ id: show.id, ...ref(show) });
+export const showRef = (show) => ({ id: show.id, ...ref(show), sendExcluded: show.sendExcluded });
 
 // Compared as display text, which is what show_change stores. pending is the show's changes the
 // agent has not approved. A pending "new" or "returned" covers the whole show, so field changes go
