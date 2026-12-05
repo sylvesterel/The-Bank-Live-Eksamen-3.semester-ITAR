@@ -5,13 +5,14 @@ import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
 import useList from '../useList.js';
 
-// Hver rettelse står ét sted (FR-020): koordinatorens hører til den aktive rundes trin 3, indtil det er godkendt,
-// og agentens til den runde, tjek-up'en hørte til. Resten står her.
+// Hver rettelse står ét sted (FR-020): koordinatorens hører til den aktive runde, mens den er på trin 2–3,
+// og agentens til den runde, tjek-up'en hørte til. Resten står her, som opgaven "Ret i SystemOne" i GET /tasks.
 function outsideRounds(corrections, rounds) {
   if (!rounds) return corrections;
   const openIds = new Set([rounds.active, ...rounds.followUp].filter(Boolean).map((r) => r.id));
-  const step3Open = rounds.active?.steps.some((s) => s.key === 'corrections' && s.status !== 'done');
-  return corrections.filter((c) => (c.kind === 'agent' ? !openIds.has(c.roundId) : !step3Open));
+  const activeStep = rounds.active?.steps.find((s) => s.status === 'active')?.key;
+  const inRound = activeStep === 'review' || activeStep === 'corrections';
+  return corrections.filter((c) => (c.kind === 'agent' ? !openIds.has(c.roundId) : !inRound));
 }
 
 export default function CorrectionsPage() {
