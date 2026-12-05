@@ -39,7 +39,7 @@ Følgende gælder alle endpoints:
 
 `GET /artists/{id}` udvides med `agent: {id, name, active} | null` og `showsOutOfSync` (FR-048). I `POST /agent-checkups/send` er `assigneeUserId` `null` for artister uden agent (FR-025). Koordinatorens godkendelse giver ikke længere 409 for åbne rettelser (FR-015).
 
-Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på alt. `permissions.test.js` udvides tabeldrevet med de nye rækker (SC-007).
+Interne må alt i tabellen undtagen `PUT /settings` (kun administratorer) og `POST /corrections/done` og `POST /corrections/{id}/reject` (kun den ansvarlige koordinator og administratorer, ellers 403, FR-020). Freelancere får 403 på alt. `permissions.test.js` udvides tabeldrevet med de nye rækker (SC-007).
 
 ## Skemaer (komponenter)
 

@@ -73,6 +73,7 @@ const actors = {
   anonym: async () => undefined,
   freelancer: async () => sessionFor((await createFreelancer()).id),
   medarbejder: async () => sessionFor((await createEmployee()).id),
+  koordinator: async () => sessionFor(coordinator.id),
   administrator: async () => sessionFor((await createEmployee({ role: 'admin' })).id),
 };
 
@@ -179,6 +180,8 @@ const operations = [
 
 // 002: internal employees may do everything but choose the coordinator (contracts/README.md)
 const internal = (status) => ({ anonym: 401, freelancer: 403, medarbejder: status, administrator: status });
+// FR-020: SystemOne is the coordinator's; any other employee is refused
+const coordinatorOnly = (status) => ({ anonym: 401, freelancer: 403, medarbejder: 403, koordinator: status, administrator: status });
 const reject = { reason: 'Forkert' };
 const correction = { field: 'city', value: 'Andenby', checkup: false };
 operations.push(
@@ -205,8 +208,8 @@ operations.push(
   },
   { method: 'POST', path: '/api/shows/:id/corrections', target: createShow, body: () => correction, expect: internal(201) },
   { method: 'GET', path: '/api/corrections', expect: internal(200) },
-  { method: 'POST', path: '/api/corrections/done', body: () => ({ ids: [999999] }), expect: internal(200) },
-  { method: 'POST', path: '/api/corrections/:id/reject', target: openCorrection, body: () => reject, expect: internal(204) },
+  { method: 'POST', path: '/api/corrections/done', body: () => ({ ids: [999999] }), expect: coordinatorOnly(200) },
+  { method: 'POST', path: '/api/corrections/:id/reject', target: openCorrection, body: () => reject, expect: coordinatorOnly(204) },
   { method: 'POST', path: '/api/agent-checkups/send', target: readyToSend, expect: internal(200) },
   { method: 'GET', path: '/api/tasks', expect: internal(200) },
   { method: 'GET', path: '/api/rounds/current', expect: internal(200) },

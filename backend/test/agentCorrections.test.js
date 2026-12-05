@@ -23,6 +23,7 @@ let call;
 let roundId;
 let kornhuset;
 let coordinator;
+let asCoordinator;
 
 before(async () => {
   app = await startTestApp();
@@ -36,6 +37,8 @@ beforeEach(async () => {
   as = roundApi(call);
   coordinator = await createEmployee();
   await setCoordinator(coordinator.id);
+  // Only the coordinator (or an administrator) marks corrections done or rejects them (FR-020)
+  asCoordinator = api(app.baseUrl, await sessionFor(coordinator.id));
   await importAt(csv, employee.id, MONDAY);
   roundId = (await roundsAt(MONDAY)).active.id;
   await approveAllArtists(call);
@@ -69,7 +72,7 @@ test('en agentrettelse har rundens id og holder trin 6, indtil den er rettet i S
   assert.match(res.body.error.blockers.join(), /agentrettelse/);
   assert.equal(step(await round(), 'agentCorrections').dueAt !== null, true);
 
-  await call('/api/corrections/done', { method: 'POST', body: { ids: [agent.id] } });
+  await asCoordinator('/api/corrections/done', { method: 'POST', body: { ids: [agent.id] } });
   assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 204);
 });
 
@@ -78,7 +81,7 @@ test('en afvist agentrettelse sender feltet tilbage til agentens tjek-up, og tri
   await checkAll();
   assert.equal((await as.approveStep(roundId, 'checkups')).status, 204);
 
-  await call(`/api/corrections/${agent.id}/reject`, { method: 'POST', body: { reason: 'Forkert tid' } });
+  await asCoordinator(`/api/corrections/${agent.id}/reject`, { method: 'POST', body: { reason: 'Forkert tid' } });
   assert.equal((await rows('SELECT time_text FROM show WHERE id = $1', [kornhuset]))[0].time_text, '21.30');
   const [, resent] = await changesOf(kornhuset);
   assert.deepEqual(resent, {
@@ -96,7 +99,7 @@ test('en afvist agentrettelse sender feltet tilbage til agentens tjek-up, og tri
 
 test('en afvist agentrettelse genbruger showets afventende ændring', async () => {
   const { body: agent } = await as.correct(kornhuset, 'time_text', '22.00', true);
-  await call(`/api/corrections/${agent.id}/reject`, { method: 'POST', body: { reason: 'Forkert tid' } });
+  await asCoordinator(`/api/corrections/${agent.id}/reject`, { method: 'POST', body: { reason: 'Forkert tid' } });
   assert.deepEqual(await changesOf(kornhuset), [
     { kind: 'new', field_key: null, old_value: null, new_value: null, approved: true, sent: true, checked: false, round_id: roundId },
   ]);
@@ -123,7 +126,7 @@ test('når agenten afslutter tjek-up\'en, får koordinatoren én mail med de nye
 
   // A rejected correction comes back to the agent; approving it again mails nothing already mailed
   const [{ id }] = await rows("SELECT id FROM correction WHERE field_key = 'venue'");
-  await call(`/api/corrections/${id}/reject`, { method: 'POST', body: { reason: 'Forkert' } });
+  await asCoordinator(`/api/corrections/${id}/reject`, { method: 'POST', body: { reason: 'Forkert' } });
   await clearMail();
   await as.approveAgent(await artistId('Testartist'));
   assert.equal(await latestMail(), null);

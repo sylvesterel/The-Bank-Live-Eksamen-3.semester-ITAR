@@ -294,7 +294,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
   - agentens i den runde, tjek-up'en hørte til (trin 6)
   - alle andre (fx koordinatorrettelser lavet efter trin 3 eller uden runde) i opgaven "Ret i SystemOne"
 
-  Hver rettelse står ét sted. Koordinatoren MUST kunne markere én eller alle som "Rettet i SystemOne" og bekræfte med "OK".
+  Hver rettelse står ét sted. Koordinatoren MUST kunne markere én eller alle som "Rettet i SystemOne" og bekræfte med "OK". Kun den ansvarlige koordinator og administratorerne MUST kunne markere rettelser som rettet eller afvise dem; serveren afviser andre. Andre medarbejdere ser listen uden handlinger.
 - **FR-021**: Når koordinatoren bekræfter "Rettet i SystemOne", MUST showet i Back Office have den rettede værdi, og rettelsen lukkes uden ny import. Opdateringen giver ikke en ny ændring til godkendelse. Mens en agentrettelse er åben, MUST en import med den seneste værdi fra SystemOne ikke ændre feltet. Indeholder en import den rettede værdi, MUST rettelsen lukkes. Indeholder en import en tredje værdi, MUST det behandles som en almindelig ændring (FR-011). Rettelsen forbliver åben som en koordinatorrettelse, der ikke er anvendt, så agenten ser feltet igen i næste tjek-up.
 - **FR-022**: Åbne rettelser MUST vises ved siden af værdien fra SystemOne på showet. For koordinatorens rettelser gælder værdien fra SystemOne, indtil rettelsen er udført. For agentens rettelser gælder den rettede værdi.
 
@@ -374,7 +374,8 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 | Importere shows | Ja | Ja | Nej |
 | Se shows, showdetaljer, honorar og en freelancers shows | Ja | Ja | Nej |
 | Godkende ændringer og lave rettelser | Ja | Ja | Nej |
-| Markere rettelser som rettet i SystemOne, sende til agenter | Ja | Ja | Nej |
+| Markere rettelser som rettet i SystemOne og afvise rettelser | Ja | Kun den ansvarlige koordinator | Nej |
+| Sende til agenter | Ja | Ja | Nej |
 | Se og løse opgaver (egne og kollegers) | Ja | Ja | Nej |
 | Vælge agent for en artist | Ja | Ja | Nej |
 | Vælge ansvarlig koordinator (indstillinger) | Ja | Nej | Nej |

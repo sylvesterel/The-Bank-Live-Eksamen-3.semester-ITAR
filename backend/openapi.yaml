@@ -626,7 +626,7 @@ paths:
 
   /corrections/done:
     post:
-      summary: 'Markér rettelser som rettet i SystemOne. Showet får den rettede værdi uden en ny ændring (interne).'
+      summary: 'Markér rettelser som rettet i SystemOne. Showet får den rettede værdi uden en ny ændring (den ansvarlige koordinator og administratorer).'
       requestBody:
         required: true
         content:
@@ -659,7 +659,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: 'Afvis en åben rettelse med en begrundelse. En agentrettelse sætter showet tilbage til værdien fra SystemOne (interne).'
+      summary: 'Afvis en åben rettelse med en begrundelse. En agentrettelse sætter showet tilbage til værdien fra SystemOne (den ansvarlige koordinator og administratorer).'
       requestBody:
         required: true
         content:
