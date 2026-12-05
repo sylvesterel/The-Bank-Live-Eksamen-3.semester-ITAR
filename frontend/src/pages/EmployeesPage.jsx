@@ -34,7 +34,7 @@ export default function EmployeesPage() {
 
   return (
     <>
-      <PageHead title="Medarbejdere" num="/06" />
+      <PageHead title="Medarbejdere" />
       <ErrorText>{error}</ErrorText>
 
       <Section title="Ny medarbejder">
@@ -56,7 +56,7 @@ export default function EmployeesPage() {
           <Table label="Medarbejdere" headers={['Navn', 'Mail', 'Rolle', 'Status', 'Handling']}>
             {list.map((e) => (
               <tr key={e.id}>
-                <td className="font-display text-lg font-semibold normal-case">{e.name}</td>
+                <td className="font-medium normal-case">{e.name}</td>
                 <td className="normal-case">{e.email}</td>
                 <td>
                   <select

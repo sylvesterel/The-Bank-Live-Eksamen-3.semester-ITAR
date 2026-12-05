@@ -13,7 +13,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHead title="Indstillinger" num="/07" />
+      <PageHead title="Indstillinger" />
       <ErrorText>{error}</ErrorText>
       {!settings && !error && <p className="text-muted">Henter indstillinger …</p>}
 

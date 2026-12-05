@@ -4,7 +4,7 @@ export default function Field({ label, as: Control = 'input', className = '', ..
   const id = useId();
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
-      <label htmlFor={id} className="text-[11px] tracking-wider text-muted">
+      <label htmlFor={id} className="text-label tracking-wider text-muted">
         {label}
       </label>
       <Control

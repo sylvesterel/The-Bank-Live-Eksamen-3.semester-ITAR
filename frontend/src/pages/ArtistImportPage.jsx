@@ -30,7 +30,7 @@ function Summary({ summary }) {
     <dl className="grid grid-cols-2 gap-px border border-soft bg-soft md:grid-cols-4 xl:grid-cols-7">
       {kinds.map(({ key, label }) => (
         <div key={key} className="flex flex-col gap-1 bg-paper p-4">
-          <dt className="text-[11px] text-muted">{label}</dt>
+          <dt className="text-label text-muted">{label}</dt>
           <dd className="font-display text-3xl font-semibold">{summary[key]}</dd>
         </div>
       ))}
@@ -97,7 +97,7 @@ export default function ArtistImportPage() {
             .filter(({ key }) => preview.changes[key].length > 0)
             .map(({ key, label, line, removed }) => (
               <div key={key} className="flex flex-col gap-2">
-                <h3 className="text-[11px] text-muted">{label}</h3>
+                <h3 className="text-label text-muted">{label}</h3>
                 <ul className="flex flex-col gap-1 normal-case">
                   {preview.changes[key].map((item, i) => (
                     <li key={i} className={removed ? 'self-start border border-dashed border-ink px-2 py-0.5' : undefined}>
