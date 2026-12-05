@@ -5,6 +5,7 @@ import CorrectionPanel from '../components/CorrectionPanel.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
+import ShowHistory from '../components/ShowHistory.jsx';
 import { Badges } from '../components/ShowTable.jsx';
 import Table, { Status } from '../components/Table.jsx';
 import { dateText, feeText, weekday } from '../format.js';
@@ -12,27 +13,10 @@ import useList from '../useList.js';
 
 const linkClass = 'underline underline-offset-4 hover:bg-mint';
 
-const kindText = { new: 'Nyt show', missing: 'Mangler i SystemOne', returned: 'Tilbage i SystemOne' };
-const stepText = {
-  coordinator: 'Afventer koordinator',
-  ready: 'Godkendt af koordinator',
-  sent: 'Sendt til agent',
-  approved: 'Godkendt af agent',
-};
-const resolutionText = { done: 'Rettet i SystemOne', import: 'Lukket af import', rejected: 'Afvist' };
-
 function longDate(show) {
   const day = weekday(show.startDate, show.endDate);
   const date = dateText(show.startDate, show.endDate);
   return day === 'Flere dage' ? date : `${day} ${date}`;
-}
-
-function OldNew({ from, to }) {
-  return (
-    <>
-      <span className="text-muted line-through">{from ?? '–'}</span> → <span className="font-medium">{to ?? '–'}</span>
-    </>
-  );
 }
 
 function groups(show) {
@@ -109,10 +93,8 @@ export default function ShowPage() {
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link to="/shows" className="self-start text-label text-muted hover:text-ink">
-          <span aria-hidden="true">← </span>Shows
-        </Link>
         <PageHead
+          crumbs={[['/shows', 'Shows']]}
           title={show?.venue ?? 'Show'}
           action={
             show && (
@@ -165,37 +147,7 @@ export default function ShowPage() {
             )}
           </Section>
 
-          {show.changes.length > 0 && (
-            <Section title="Ændringer">
-              <Table label="Ændringer, der venter" headers={['Ændring', 'Trin']}>
-                {show.changes.map((c) => (
-                  <tr key={c.id} className="normal-case">
-                    <td>{kindText[c.kind] ?? <>{c.label} <OldNew from={c.oldValue} to={c.newValue} /></>}</td>
-                    <td className="text-muted">{stepText[c.step]}</td>
-                  </tr>
-                ))}
-              </Table>
-            </Section>
-          )}
-
-          {show.corrections.length > 0 && (
-            <Section title="Rettelser">
-              <Table label="Rettelser" headers={['Rettelse', 'Af', 'Status']}>
-                {show.corrections.map((c) => (
-                  <tr key={c.id} className="normal-case">
-                    <td>
-                      {c.label} <OldNew from={c.systemoneValue} to={c.correctedValue} />
-                    </td>
-                    <td>{c.createdBy.name}</td>
-                    <td className="text-muted">
-                      {c.resolution ? resolutionText[c.resolution] : c.applied ? 'Agentrettelse, afventer SystemOne' : 'Afventer SystemOne'}
-                      {c.rejectReason && `: ${c.rejectReason}`}
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-            </Section>
-          )}
+          <ShowHistory show={show} />
         </>
       )}
 
