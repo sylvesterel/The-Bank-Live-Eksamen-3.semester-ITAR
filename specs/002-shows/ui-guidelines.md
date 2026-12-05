@@ -159,11 +159,11 @@ højre. Det er den eneste tilladte knap i en tabelrække, fordi rækken *er* en 
 
 **Overblik (dashboard)**: stor titel. Blokke som i mockuppen: `Section` med `grid-cols-[200px_1fr]`,
 titel til venstre (`border-r border-soft`), indhold til højre.
-1. *Kræver dig*: liste med en 10 px `bg-alert`-firkant per punkt, tekst og "Fortsæt →". Det eneste sted på siden med alert.
+1. *Kræver dig*: liste med en 10 px firkant per punkt, tekst og "Fortsæt →". Firkanten er `bg-alert` kun ved overskredet frist, ellers `bg-ink`. Det eneste sted på siden med alert.
 2. *Ugens runde*: `RoundPipeline` med hvem og hvornår.
 3. *Artister i runden*: tabel med artist, agent, status, frist.
 
-Uden åben runde: seneste rundes udfald som én linje + pipeline i afsluttet tilstand.
+Uden åben runde: seneste rundes udfald som én linje + "Historik →". Ingen pipeline, da alle trin er godkendt.
 
 ## 5. Konkrete anbefalinger per side
 
