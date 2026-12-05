@@ -8,14 +8,13 @@ import * as showChanges from '../repositories/showChanges.js';
 import * as showFreelancers from '../repositories/showFreelancers.js';
 import * as shows from '../repositories/shows.js';
 import { correctionsNotice, sendNotice } from './correctionsNotice.js';
-import { FIELDS } from './fields.js';
+import { displayValue as display, FIELDS } from './fields.js';
 
 // Constitution I (v3.0.0): Back Office changes its copy of a show only by an import or a correction, which
 // stands on the show from the moment it is made. Every write runs under the import lock, so an import
 // never plans on corrections that change under it.
 
 const badRequest = (message) => new HttpError(400, 'bad_request', message);
-const display = (field, value) => (value === null ? null : FIELDS[field].display(value));
 
 export const toCorrection = (c) => ({
   ...c,

@@ -114,3 +114,6 @@ export const FIELDS = Object.fromEntries(
 
 // Same list as show_field in 003_shows.sql and ShowFieldKey in openapi.yaml; change all three together
 export const FIELD_KEYS = Object.keys(FIELDS);
+
+// A stored value as display text; null stays null, since an empty value is not a correction
+export const displayValue = (field, value) => (value === null ? null : FIELDS[field].display(value));
