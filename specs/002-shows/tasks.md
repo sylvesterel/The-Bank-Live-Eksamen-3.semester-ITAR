@@ -58,7 +58,7 @@ description: "Tasks for 002-shows"
 
 **Purpose**: Generalisér den eksisterende artistimport, så showimporten kan genbruge den (research.md §1–§2).
 
-- [ ] T001 Flyt de generiske dele af `backend/src/artists/import/` til `backend/src/import/` uden at ændre adfærd:
+- [X] T001 Flyt de generiske dele af `backend/src/artists/import/` til `backend/src/import/` uden at ændre adfærd:
   - `readTable.js` og `limits.js` (uændrede).
   - `importBody.js`: `importBody` fra `import.route.js`.
   - `table.js`: kolonneopslag fra `parseRows.js` (`columnIndexes(header, columns)`, der matcher uden hensyn til store og små bogstaver og giver `HttpError(400, 'Filen mangler kolonnen X')`), samt `byKeys`, `sorted` og `tokenFor` fra `planImport.js`.
@@ -66,8 +66,8 @@ description: "Tasks for 002-shows"
   Advisory-låsen flyttes fra `repositories/artists.js` (`lockImports`) til `backend/src/repositories/imports.js` som `lock(client)` med én fast nøgle (`hashtext('import')`).
 
   Opdatér alle kaldere: `artists/import/*.js` og `backend/src/app.js:8`. `backend/test/permissions.test.js:3` importerer `previewImport` fra `artists/import/planImport.js`, som bliver liggende. Tjek den, men den skal normalt ikke ændres. Kør `artistImport.test.js` og `permissions.test.js`. De skal være grønne uden ændringer i testene.
-- [ ] T002 Udvid `readTable` i `backend/src/import/readTable.js`, så en `Date`-celle fra `read-excel-file` bliver til `YYYY-MM-DD` (UTC-komponenter) før `String(...)`. Andre celler er uændrede. Artistimporten påvirkes ikke, fordi den ikke har datoer.
-- [ ] T003 [P] Opret syntetiske fixtures i `backend/test/fixtures/` uden rigtige persondata. Brug kolonnerne fra FR-001 og artisterne "Testartist - Band", "Testartist - Duo" og "Anden Artist - Band":
+- [X] T002 Udvid `readTable` i `backend/src/import/readTable.js`, så en `Date`-celle fra `read-excel-file` bliver til `YYYY-MM-DD` (UTC-komponenter) før `String(...)`. Andre celler er uændrede. Artistimporten påvirkes ikke, fordi den ikke har datoer.
+- [X] T003 [P] Opret syntetiske fixtures i `backend/test/fixtures/` uden rigtige persondata. Brug kolonnerne fra FR-001 og artisterne "Testartist - Band", "Testartist - Duo" og "Anden Artist - Band":
   - `shows.csv` (UTF-8, `;`, BOM), ca. 12 rækker, alle med datoer i 2030. Skal indeholde:
     - to shows for samme setup samme dag på forskellige venues
     - et flerdagsshow
@@ -86,7 +86,7 @@ description: "Tasks for 002-shows"
 
 **⚠️ CRITICAL**: Ingen historie kan begynde, før denne fase er færdig.
 
-- [ ] T004 Opret `backend/migrations/003_shows.sql` præcis efter data-model.md:
+- [X] T004 Opret `backend/migrations/003_shows.sql` præcis efter data-model.md:
   - `show_field(key text PK)` med de 15 nøgler: `setup`, `venue`, `city`, `start_date`, `end_date`, `time_text`, `set_length`, `setup_text`, `notes`, `stage`, `systemone_status`, `fee`, `breakeven`, `currency`, `visibility`.
   - `show`:
     - `setup_id` NOT NULL FK RESTRICT
@@ -114,22 +114,22 @@ description: "Tasks for 002-shows"
     - `CREATE UNIQUE INDEX ON monday_task ((true)) WHERE outcome IS NULL`
   - Brugerreferencer er `ON DELETE SET NULL`.
   - `security_event_type` id 12–18: `shows_imported`, `show_changes_approved`, `correction_created`, `correction_resolved`, `agents_notified`, `artist_agent_changed`, `settings_changed`.
-- [ ] T005 [P] Opret `backend/src/config/tasks.js` med konstanterne:
+- [X] T005 [P] Opret `backend/src/config/tasks.js` med konstanterne:
   - `TIME_ZONE = 'Europe/Copenhagen'`
   - mandagsopgave kl. 07, frist tirsdag kl. 16
   - `REVIEW_WORKDAYS = 1`, `CORRECTIONS_WORKDAYS = 1`, `CHECKUP_WORKDAYS = 2`
   - `addWorkdays(date, n)` (kun mandag til fredag) med en `// ponytail:`-kommentar om, at danske helligdage ikke tælles (research.md §8).
-- [ ] T006 Opret `backend/src/shows/fields.js` (efter T004, fordi længdegrænserne skal stemme med migrationen), feltregistret og den eneste kilde til showfelter. Hvert felt har `key` (= `show_field.key`), `column` (kolonne på `show`), `header` (kolonnenavn i filen), `label` (dansk), `parse(text) → { value } | { error }` og `display(value) → string`. Parsere:
+- [X] T006 Opret `backend/src/shows/fields.js` (efter T004, fordi længdegrænserne skal stemme med migrationen), feltregistret og den eneste kilde til showfelter. Hvert felt har `key` (= `show_field.key`), `column` (kolonne på `show`), `header` (kolonnenavn i filen), `label` (dansk), `parse(text) → { value } | { error }` og `display(value) → string`. Parsere:
   - **Dato**: `YYYY-MM-DD`, `D.M.YYYY` (også `-` og `/`) og Excel-serienumre (heltal 20000–80000, dag 0 = 1899-12-30).
   - **Beløb**: tusindtalspunktum fjernes, og komma bliver punktum. Regex `^\d{1,10}(\.\d{1,2})?$`. Resultatet er en tekst som "42500.00", aldrig float. Tom honorar = "0.00", tom breakeven = null.
   - **Tekst**: trim, tom → null, og længdegrænserne fra T004.
   - **`setup`**: SystemOne-navnet uændret (trim).
 
   Eksportér også listen af feltnøgler til `openapi.yaml`'s enum `ShowFieldKey` (skrives i hånden og holdes ens, se Complexity Tracking i plan.md).
-- [ ] T007 [P] Udvid `backend/test/helpers.js`:
+- [X] T007 [P] Udvid `backend/test/helpers.js`:
   - `resetDb()`'s TRUNCATE-liste med `show`, `show_import`, `show_change`, `correction` og `monday_task`. `app_setting` nulstilles med UPDATE.
   - Hjælpere `createShow({ setupId, startDate, venue, city, … })`, `setAgent(artistId, userId)` og `setCoordinator(userId)`, alle via SQL direkte som de eksisterende hjælpere.
-- [ ] T008 [P] Opret `frontend/src/format.js` med:
+- [X] T008 [P] Opret `frontend/src/format.js` med:
   - `weekday(date)` (dansk ugedag, "Flere dage" for et interval)
   - `dateText(start, end)` (`DD.MM.YYYY` eller `DD.MM – DD.MM.YYYY`)
   - `feeText(fee)` ("–" for 0, ellers dansk tusindtalsformat)
@@ -217,7 +217,7 @@ description: "Tasks for 002-shows"
 - [ ] T016 [US1] Opret `backend/src/shows/import/showImport.route.js` med `POST /api/show-imports/preview` og `POST /api/show-imports/apply?token=&matches=`, begge med `requireInternal`.
   - Mount `requireAuth` og `importBody` på `/api/show-imports` før validatoren i `backend/src/app.js`.
   - Beskriv begge i `backend/openapi.yaml` med skemaerne `ShowImportPreview`, `ShowImportSummary` og `ShowFieldKey`. `token` har pattern `^[0-9a-f]{64}$`, og `matches` har pattern `^(\d+:(\d+|new))(,\d+:(\d+|new))*$`.
-- [ ] T017 [P] [US1] Opret `frontend/src/pages/ShowImportPage.jsx` (`/shows/import`) efter mønstret i `ArtistImportPage.jsx`:
+- [X] T017 [P] [US1] Opret `frontend/src/pages/ShowImportPage.jsx` (`/shows/import`) efter mønstret i `ArtistImportPage.jsx`:
   - Upload viser forhåndsvisningen med tal, sektioner for nye, ændrede (felt: fra → til), manglende og tilbage samt nye setups. `warnings` vises som almindelig tekst, ikke rød.
   - Fejlrækker vises med `ErrorText`.
   - Hvert muligt match har et valg mellem kandidaterne og "Nyt show".
