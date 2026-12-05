@@ -108,6 +108,61 @@ test('opgaven "Godkend ændringer" har frist og ansvarlig, så længe noget afve
   assert.deepEqual((await asEmployee('/api/tasks')).body, []);
 });
 
+const approveAgent = (body) => asEmployee('/api/show-changes/approve', { method: 'POST', body: { stage: 'agent', ...body } });
+const artistOf = async (id) => (await rows('SELECT st.artist_id AS id FROM show s JOIN setup st ON st.id = s.setup_id WHERE s.id = $1', [id]))[0].id;
+// Approved by the coordinator and sent, so every show is in an open check-up
+const sendAll = async () => {
+  await approve({});
+  await query('UPDATE show_change SET sent_to_agent_at = now()');
+};
+
+test('agentgodkendelse giver "Godkendt", også med en åben agentrettelse', async () => {
+  await sendAll();
+  const kornhuset = await showId('Kornhuset');
+  const artistId = await artistOf(kornhuset);
+  const body = { field: 'time_text', value: '22.00', checkup: true };
+  assert.equal((await asEmployee(`/api/shows/${kornhuset}/corrections`, { method: 'POST', body })).status, 201);
+  assert.equal((await approveAgent({ showIds: [kornhuset] })).status, 400);
+  assert.deepEqual((await approveAgent({ artistId, showIds: [kornhuset] })).body, { approved: 1 });
+
+  const { body: show } = await asEmployee(`/api/shows/${kornhuset}`);
+  assert.deepEqual([show.state, show.changes, show.timeText], ['approved', [], '22.00']);
+  assert.equal(show.corrections[0].resolution, null);
+  const [change] = await rows('SELECT agent_approved_by FROM show_change WHERE show_id = $1', [kornhuset]);
+  assert.equal(change.agent_approved_by, employee.id);
+});
+
+test('en koordinatorrettelse på et show i tjek-up ændrer ikke showet (C1)', async () => {
+  await sendAll();
+  const kornhuset = await showId('Kornhuset');
+  const body = { field: 'venue', value: 'Kornhuset Vejle', checkup: false };
+  assert.equal((await asEmployee(`/api/shows/${kornhuset}/corrections`, { method: 'POST', body })).status, 201);
+  assert.equal((await asEmployee(`/api/shows/${kornhuset}`)).body.venue, 'Kornhuset');
+});
+
+test('en godkendt "Mangler i SystemOne" giver "Aflyst" og aldrig "Godkendt"', async () => {
+  await sendAll();
+  await query('UPDATE show_change SET agent_approved_at = now()');
+  await importFile(csv.split('\n').filter((line) => !line.startsWith('Havnepavillonen')).join('\n'));
+  await sendAll();
+  const havnepavillonen = await showId('Havnepavillonen');
+  assert.deepEqual((await approveAgent({ artistId: await artistOf(havnepavillonen) })).body, { approved: 1 });
+  const { body: show } = await asEmployee(`/api/shows/${havnepavillonen}`);
+  assert.deepEqual([show.presence, show.state], ['cancelled', 'cancelled']);
+});
+
+test('en ny import på et felt, der afventer agenten, sender det tilbage til koordinatoren', async () => {
+  await sendAll();
+  await query('UPDATE show_change SET agent_approved_at = now()');
+  await importFile(csv.replace(';21.30;', ';22.00;'));
+  await sendAll();
+  await importFile(csv.replace(';21.30;', ';23.00;'));
+  const kornhuset = await showId('Kornhuset');
+  const { body: show } = await asEmployee(`/api/shows/${kornhuset}`);
+  assert.deepEqual(show.changes.map((c) => [c.oldValue, c.newValue, c.step]), [['21.30', '23.00', 'coordinator']]);
+  assert.deepEqual((await approveAgent({ artistId: await artistOf(kornhuset) })).body, { approved: 0 });
+});
+
 test('freelancere har ikke adgang', async () => {
   const asFreelancer = api(app.baseUrl, await sessionFor((await createFreelancer()).id));
   assert.equal((await asFreelancer('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator' } })).status, 403);
