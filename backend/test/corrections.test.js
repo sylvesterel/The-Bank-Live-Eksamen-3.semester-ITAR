@@ -87,7 +87,7 @@ test('en koordinatorrettelse lader showet være uændret og giver opgaven "Ret i
     {
       type: 'corrections',
       assignee: { kind: 'role', role: 'admin', name: 'Administratorer' },
-      dueAt: '2020-01-06T10:00:00.000Z',
+      dueAt: '2020-01-06T15:00:00.000Z',
       overdue: true,
       mine: false,
       counts: { corrections: 2 },

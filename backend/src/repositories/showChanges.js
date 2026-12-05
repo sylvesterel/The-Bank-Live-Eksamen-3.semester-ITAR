@@ -1,7 +1,8 @@
 // Only changes the agent has not approved; approved ones are history and never touched again
 const CONFLICT = 'ON CONFLICT (show_id, kind, field_key) WHERE agent_approved_at IS NULL';
-// FR-014: a change that moves again goes back to the coordinator, even if it was sent to the agent
-const RESET = 'coordinator_approved_at = NULL, coordinator_approved_by = NULL, sent_to_agent_at = NULL';
+// FR-014: a change that moves again goes back to the coordinator, even if it was sent to the agent;
+// it then leaves the round it was sent in, so it no longer holds that round's step 5 (analyse C2)
+const RESET = 'coordinator_approved_at = NULL, coordinator_approved_by = NULL, sent_to_agent_at = NULL, round_id = NULL';
 
 export async function pendingFor(client, showIds) {
   const { rows } = await client.query(

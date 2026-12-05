@@ -1,0 +1,118 @@
+import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter, ROUND_WORKDAYS } from '../config/tasks.js';
+
+// The six steps of BPMN TO-BE in their fixed order (FR-032). Pure: everything comes from counts the
+// repositories read, so the rules are in one place and stored only as who approved what and when.
+export const STEPS = [
+  { key: 'upload', label: 'Upload udtræk', next: 'Upload ugens udtræk fra SystemOne' },
+  { key: 'review', label: 'Gennemgå ændringer', next: 'Gennemgå ændringerne artist for artist' },
+  { key: 'corrections', label: 'Ret i SystemOne og godkend', next: 'Ret i SystemOne, og godkend artisterne' },
+  { key: 'send', label: 'Send til agenter', next: 'Send til agenterne' },
+  { key: 'checkups', label: 'Agenternes tjek-up', next: 'Følg agenternes tjek-up' },
+  { key: 'agentCorrections', label: 'Agentrettelser i SystemOne', next: 'Ret agenternes rettelser i SystemOne' },
+];
+
+const CLOSED = {
+  done: 'Runden er afsluttet',
+  up_to_date: 'Ajourført: der var ingen ændringer',
+  skipped: 'Runden blev sprunget over',
+};
+
+// The order is data-model.md's: the round's own sends decide before anything else
+function stateOf(a) {
+  if (a.sent && !a.unchecked) return 'checked';
+  if (a.unchecked) return 'sent';
+  if (a.coordinatorCorrections) return 'hasCorrections';
+  if (a.pending) return 'pending';
+  return 'approved';
+}
+
+const iso = (date) => date?.toISOString() ?? null;
+const earliest = (dates) => dates.filter(Boolean).sort((a, b) => a - b)[0] ?? null;
+
+function conditions(artists, agentCorrections, hasCoordinator) {
+  const pending = artists.filter((a) => a.state === 'pending').map((a) => `${a.name} har ændringer, der ikke er gennemgået`);
+  const unchecked = artists.filter((a) => a.state === 'sent').map((a) => `${a.name} mangler agentens tjek-up`);
+  const open = agentCorrections.count ? [`${agentCorrections.count} agentrettelser er ikke rettet i SystemOne`] : [];
+  return {
+    upload: ['Upload et udtræk fra SystemOne'],
+    review: pending,
+    corrections: pending,
+    send: hasCoordinator ? [] : ['Vælg ansvarlig koordinator'],
+    checkups: unchecked,
+    // Step 5's condition must still hold: a rejected agent correction sends a change back (H3)
+    agentCorrections: [...unchecked, ...open],
+  };
+}
+
+function deadlines(round, artists, agentCorrections) {
+  const { approvals } = round;
+  // Never overdue from the start: a round opened late in the week gets one workday (FR-029)
+  const roundDue = new Date(Math.max(
+    dueAfter(new Date(`${round.weekStart}T12:00:00Z`), ROUND_WORKDAYS),
+    dueAfter(round.openedAt, ROUND_WORKDAYS),
+  ));
+  const checkups = earliest(artists.map((a) => a.checkupDueAt))
+    ?? (approvals.send.at ? dueAfter(approvals.send.at, CHECKUP_WORKDAYS) : null);
+  const oldest = agentCorrections.oldestCreatedAt ?? approvals.checkups.at;
+  return {
+    upload: roundDue,
+    review: roundDue,
+    corrections: roundDue,
+    send: roundDue,
+    checkups,
+    agentCorrections: oldest ? dueAfter(oldest, CORRECTIONS_WORKDAYS) : null,
+  };
+}
+
+// counts: per artist from rounds.artists; agentCorrections: the round's open ones
+export function evaluate({ round, artists: counts, agentCorrections, assignee, hasCoordinator, now }) {
+  const open = round.outcome === null;
+  const artists = counts.map((a) => {
+    const checkupDueAt = a.oldestSentAt ? dueAfter(a.oldestSentAt, CHECKUP_WORKDAYS) : null;
+    return { ...a, state: stateOf(a), checkupDueAt };
+  });
+  const blockersOf = conditions(artists, agentCorrections, hasCoordinator);
+  const due = deadlines(round, artists, agentCorrections);
+  const activeIndex = open ? STEPS.findIndex((s) => !round.approvals[s.key].at) : -1;
+
+  const steps = STEPS.map(({ key, label }, i) => {
+    const { at, by } = round.approvals[key];
+    const status = at ? 'done' : i === activeIndex ? 'active' : 'locked';
+    let blockers = [];
+    if (status === 'active') blockers = blockersOf[key];
+    else if (status === 'locked' && open) blockers = [`Godkend først "${STEPS[i - 1].label}"`];
+    const dueAt = due[key];
+    return {
+      key,
+      label,
+      status,
+      approvedBy: by,
+      approvedAt: iso(at),
+      canApprove: status === 'active' && !blockers.length,
+      blockers,
+      dueAt: iso(dueAt),
+      overdue: status !== 'done' && open && dueAt !== null && now > dueAt,
+    };
+  });
+
+  return {
+    id: round.id,
+    weekStart: round.weekStart,
+    openedAt: iso(round.openedAt),
+    outcome: round.outcome,
+    closedAt: iso(round.closedAt),
+    assignee,
+    next: open ? STEPS[activeIndex].next : CLOSED[round.outcome],
+    steps,
+    artists: artists.map((a) => ({
+      artistId: a.artistId,
+      name: a.name,
+      state: a.state,
+      // Before sending, the coordinator's corrections hold the artist; after, the agent's are the work
+      counts: { ...a.kinds, corrections: round.approvals.send.at ? a.agentCorrections : a.coordinatorCorrections },
+      agent: a.agent,
+      checkupDueAt: iso(a.checkupDueAt),
+      checkupOverdue: a.checkupDueAt !== null && now > a.checkupDueAt,
+    })),
+  };
+}

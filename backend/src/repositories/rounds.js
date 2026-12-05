@@ -1,0 +1,138 @@
+// Fixed column per approvable step, never built from input; step 6 is the round closing as 'done'
+const COLUMNS = {
+  upload: 'upload_done',
+  review: 'review_done',
+  corrections: 'corrections_done',
+  send: 'sent',
+  checkups: 'checkups_done',
+  agentCorrections: 'closed',
+};
+
+const SELECT = `
+  SELECT r.*, r.week_start::text AS week,
+         (SELECT json_object_agg(u.id, u.name) FROM app_user u
+          WHERE u.id IN (r.upload_done_by, r.review_done_by, r.corrections_done_by, r.sent_by, r.checkups_done_by, r.closed_by)) AS names
+  FROM review_round r`;
+
+function toRound(row) {
+  if (!row) return null;
+  const by = (id) => (id === null ? null : { id, name: row.names[id] });
+  const approvals = Object.fromEntries(
+    Object.entries(COLUMNS).map(([key, col]) => [key, { at: row[`${col}_at`], by: by(row[`${col}_by`]) }]),
+  );
+  // Skipped and up to date also close the round, without step 6 being approved
+  if (row.outcome !== 'done') approvals.agentCorrections = { at: null, by: null };
+  return { id: row.id, weekStart: row.week, openedAt: row.opened_at, outcome: row.outcome, closedAt: row.closed_at, approvals };
+}
+
+const WEEK = `SELECT date_trunc('week', $1::timestamptz AT TIME ZONE $2)::date AS week_start,
+                     $1::timestamptz AT TIME ZONE $2 AS local`;
+
+// The Monday timer, without a scheduler: from openHour on Monday, unless the week already had a round.
+// ON CONFLICT is the one-active index, so an active round from an earlier week continues (FR-031).
+export async function openWeekly(client, now, timeZone, openHour) {
+  await client.query(
+    `INSERT INTO review_round (week_start, opened_at)
+     SELECT week_start, $1 FROM (${WEEK}) w
+     WHERE local >= week_start + make_interval(hours => $3)
+       AND NOT EXISTS (SELECT 1 FROM review_round r WHERE r.week_start = w.week_start)
+     ON CONFLICT DO NOTHING`,
+    [now, timeZone, openHour],
+  );
+}
+
+// An import opens a round whenever none is active (FR-031)
+export async function openNow(client, now, timeZone, actorUserId) {
+  await client.query(
+    `INSERT INTO review_round (week_start, opened_at, opened_by)
+     SELECT week_start, $1, $3 FROM (${WEEK}) w
+     ON CONFLICT DO NOTHING`,
+    [now, timeZone, actorUserId],
+  );
+}
+
+// Active: open and not sent. The row lock makes approvals and imports wait for each other.
+export async function active(client, { lock = false } = {}) {
+  const { rows } = await client.query(`${SELECT} WHERE r.outcome IS NULL AND r.sent_at IS NULL ${lock ? 'FOR UPDATE OF r' : ''}`);
+  return toRound(rows[0]);
+}
+
+export async function followUp(client) {
+  const { rows } = await client.query(`${SELECT} WHERE r.outcome IS NULL AND r.sent_at IS NOT NULL ORDER BY r.id`);
+  return rows.map(toRound);
+}
+
+export async function latest(client) {
+  const { rows } = await client.query(`${SELECT} WHERE r.outcome IS NOT NULL ORDER BY r.closed_at DESC, r.id DESC LIMIT 1`);
+  return toRound(rows[0]);
+}
+
+export async function findOpen(client, id) {
+  const { rows } = await client.query(`${SELECT} WHERE r.id = $1 AND r.outcome IS NULL FOR UPDATE OF r`, [id]);
+  return toRound(rows[0]);
+}
+
+export async function setStep(client, id, key, actorUserId) {
+  const col = COLUMNS[key];
+  await client.query(`UPDATE review_round SET ${col}_at = now(), ${col}_by = $2 WHERE id = $1 AND ${col}_at IS NULL`, [id, actorUserId]);
+}
+
+export async function close(client, id, outcome, actorUserId) {
+  await client.query(
+    'UPDATE review_round SET outcome = $2, closed_at = now(), closed_by = $3 WHERE id = $1 AND outcome IS NULL',
+    [id, outcome, actorUserId],
+  );
+}
+
+// The round's artists (data-model.md): before sending, those with changes not yet sent; after, those
+// with changes sent in it. Coordinator corrections have no round, so any open one counts.
+export async function artists(client, roundId, sent) {
+  const { rows } = await client.query(
+    `WITH ch AS (
+       SELECT st.artist_id, c.kind, c.coordinator_approved_at AS approved, c.sent_to_agent_at AS sent,
+              c.agent_approved_at AS checked, c.round_id
+       FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+       WHERE c.round_id = $1 OR (NOT $2 AND c.sent_to_agent_at IS NULL)
+     ), co AS (
+       SELECT st.artist_id, count(*) FILTER (WHERE c.applied_at IS NULL)::int AS coordinator,
+              count(*) FILTER (WHERE c.round_id = $1)::int AS agent
+       FROM correction c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+       WHERE c.resolution IS NULL GROUP BY st.artist_id
+     )
+     SELECT a.id AS "artistId", a.name,
+            json_build_object('new', count(*) FILTER (WHERE kind = 'new'), 'changed', count(*) FILTER (WHERE kind = 'changed'),
+                              'missing', count(*) FILTER (WHERE kind = 'missing'), 'returned', count(*) FILTER (WHERE kind = 'returned')) AS kinds,
+            count(*) FILTER (WHERE approved IS NULL)::int AS pending,
+            count(*) FILTER (WHERE round_id = $1)::int AS sent,
+            count(*) FILTER (WHERE round_id = $1 AND checked IS NULL)::int AS unchecked,
+            min(sent) FILTER (WHERE round_id = $1 AND checked IS NULL) AS "oldestSentAt",
+            COALESCE(co.coordinator, 0) AS "coordinatorCorrections", COALESCE(co.agent, 0) AS "agentCorrections",
+            CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent
+     FROM ch
+     JOIN artist a ON a.id = ch.artist_id
+     LEFT JOIN co ON co.artist_id = a.id
+     LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active
+     GROUP BY a.id, co.coordinator, co.agent, ag.id
+     ORDER BY a.name, a.id`,
+    [roundId, sent],
+  );
+  return rows;
+}
+
+export async function openAgentCorrections(client, roundId) {
+  const { rows } = await client.query(
+    'SELECT count(*)::int AS count, min(created_at) AS "oldestCreatedAt" FROM correction WHERE resolution IS NULL AND round_id = $1',
+    [roundId],
+  );
+  return rows[0];
+}
+
+// Analyse C1: nothing waits for the coordinator (not reviewed, approved but not sent, or an open
+// coordinator correction). Sent changes and agent corrections belong to earlier rounds.
+export async function quiet(client) {
+  const { rows } = await client.query(
+    `SELECT NOT EXISTS (SELECT 1 FROM show_change WHERE sent_to_agent_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM correction WHERE resolution IS NULL AND applied_at IS NULL) AS quiet`,
+  );
+  return rows[0].quiet;
+}

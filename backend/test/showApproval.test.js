@@ -96,7 +96,7 @@ test('opgaven "Godkend ændringer" har frist og ansvarlig, så længe noget afve
   const review = {
     type: 'review',
     assignee: { kind: 'role', role: 'admin', name: 'Administratorer' },
-    dueAt: '2020-01-06T10:00:00.000Z',
+    dueAt: '2020-01-06T15:00:00.000Z',
     overdue: true,
     mine: false,
     counts: { changes: 11 },

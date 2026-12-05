@@ -166,7 +166,7 @@ test('en ny afsendelse tilføjer til den åbne tjek-up og beholder fristen; en a
     artist: { id: testartist, name: 'Testartist' },
     missingAgent: false,
     assignee: { kind: 'user', id: agent.id, name: agent.name },
-    dueAt: '2020-01-07T10:00:00.000Z',
+    dueAt: '2020-01-07T15:00:00.000Z',
     overdue: true,
     mine: false,
     counts: { changes: 2 },
