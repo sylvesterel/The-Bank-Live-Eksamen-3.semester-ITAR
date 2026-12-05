@@ -21,8 +21,8 @@ function toShow(row) {
   return { ...row, changes, state, badges };
 }
 
-export async function list(artistId) {
-  return (await shows.list(getPool(), { artistId })).map(toShow);
+export async function list(filter) {
+  return (await shows.list(getPool(), filter)).map(toShow);
 }
 
 export async function detail(id) {

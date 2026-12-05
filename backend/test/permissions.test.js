@@ -198,6 +198,8 @@ operations.push(
   { method: 'GET', path: '/api/shows/:id', target: createShow, expect: internal(200) },
   { method: 'GET', path: '/api/freelancers/:id/shows', target: createFreelancer, expect: internal(200) },
   { method: 'POST', path: '/api/shows/:id/freelancers/sync', target: createShow, expect: internal(200) },
+  { method: 'POST', path: '/api/shows/:id/freelancers', target: createShow, body: () => ({ freelancerId: 999999, relation: 'Afløser' }), expect: internal(400) },
+  { method: 'DELETE', path: '/api/shows/:id/freelancers/999999', target: createShow, expect: internal(404) },
   { method: 'POST', path: '/api/artists/:artistId/freelancers/sync', target: createSetup, expect: internal(200) },
   {
     method: 'POST',

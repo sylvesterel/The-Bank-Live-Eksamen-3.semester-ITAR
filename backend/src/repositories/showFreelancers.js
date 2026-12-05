@@ -25,9 +25,12 @@ export const SHOW_FREELANCERS = `
     AS "freelancersDiff",
   s.freelancers_locked_at AS "freelancersLockedAt",
   (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = s.freelancers_locked_by)
-    AS "freelancersLockedBy"`;
+    AS "freelancersLockedBy",
+  s.freelancers_edited_at AS "freelancersEditedAt",
+  (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = s.freelancers_edited_by)
+    AS "freelancersEditedBy"`;
 
-// The lock records the list the agent got, so a new copy is no longer locked
+// The lock records the list the agent got, so a new copy is no longer locked; nor is it edited by hand
 export async function copyFromSetup(client, showIds) {
   if (!showIds.length) return;
   await client.query('DELETE FROM show_freelancer WHERE show_id = ANY($1)', [showIds]);
@@ -39,7 +42,9 @@ export async function copyFromSetup(client, showIds) {
     [showIds],
   );
   await client.query(
-    'UPDATE show SET freelancers_locked_at = NULL, freelancers_locked_by = NULL WHERE id = ANY($1)',
+    `UPDATE show SET freelancers_locked_at = NULL, freelancers_locked_by = NULL,
+       freelancers_edited_at = NULL, freelancers_edited_by = NULL
+     WHERE id = ANY($1)`,
     [showIds],
   );
 }
@@ -56,13 +61,20 @@ export async function syncShow(client, showId) {
   return rows[0] ?? null;
 }
 
-const COMING_OUT_OF_SYNC = `
+const COMING = `
   FROM show s JOIN setup st ON st.id = s.setup_id
-  WHERE st.artist_id = $1 AND s.start_date >= $2 AND ${OUT_OF_SYNC}`;
+  WHERE st.artist_id = $1 AND s.start_date >= $2`;
+// A show edited by hand is never part of the artist's mass update
+const COMING_OUT_OF_SYNC = `${COMING} AND s.freelancers_edited_at IS NULL AND ${OUT_OF_SYNC}`;
 
-export async function countComingOutOfSync(client, artistId, today) {
-  const { rows } = await client.query(`SELECT count(*)::int AS n ${COMING_OUT_OF_SYNC}`, [artistId, today]);
-  return rows[0].n;
+// The artist's coming shows: those the mass update would change, and those it leaves alone
+export async function countComing(client, artistId, today) {
+  const { rows } = await client.query(
+    `SELECT (SELECT count(*) ${COMING_OUT_OF_SYNC})::int AS "outOfSync",
+            (SELECT count(*) ${COMING} AND s.freelancers_edited_at IS NOT NULL)::int AS edited`,
+    [artistId, today],
+  );
+  return rows[0];
 }
 
 export async function syncComing(client, artistId, today) {
@@ -78,4 +90,37 @@ export async function lockForRound(client, roundId, actorUserId) {
      WHERE id IN (SELECT show_id FROM show_change WHERE round_id = $1)`,
     [roundId, actorUserId],
   );
+}
+
+const markEdited = (client, showId, actorUserId) =>
+  client.query('UPDATE show SET freelancers_edited_at = now(), freelancers_edited_by = $2 WHERE id = $1', [showId, actorUserId]);
+
+// Only an active freelancer can be added; false when the freelancer is unknown or deactivated.
+// A second add of the same person is a unique violation (23505) for the service to answer.
+export async function add(client, { showId, freelancerId, relation, actorUserId }) {
+  const { rowCount } = await client.query(
+    `INSERT INTO show_freelancer (show_id, freelancer_user_id, relation)
+     SELECT $1, f.user_id, $3 FROM freelancer f JOIN app_user u ON u.id = f.user_id
+     WHERE f.user_id = $2 AND u.is_active`,
+    [showId, freelancerId, relation],
+  );
+  if (rowCount) await markEdited(client, showId, actorUserId);
+  return rowCount === 1;
+}
+
+export async function remove(client, { showId, freelancerId, actorUserId }) {
+  const { rowCount } = await client.query(
+    'DELETE FROM show_freelancer WHERE show_id = $1 AND freelancer_user_id = $2',
+    [showId, freelancerId],
+  );
+  if (rowCount) await markEdited(client, showId, actorUserId);
+  return rowCount === 1;
+}
+
+export async function findMember(client, showId, freelancerId) {
+  const { rows } = await client.query(
+    `${selectMember('show_freelancer')} WHERE m.show_id = $1 AND m.freelancer_user_id = $2`,
+    [showId, freelancerId],
+  );
+  return rows[0] ?? null;
 }

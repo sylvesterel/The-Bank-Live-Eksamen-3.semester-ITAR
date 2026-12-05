@@ -103,3 +103,40 @@ test('et nyt setup giver showet det nye setups freelancere, og "Send til agenter
   assert.ok(locked.freelancersLockedAt);
   assert.deepEqual(locked.freelancersLockedBy, { id: employee.id, name: employee.name });
 });
+
+test('en manuel ændring af et shows freelancere holder showet ude af artistens masseopdatering', async () => {
+  const band = await setupWith('Testartist - Band', 'Anna');
+  const { ids: [carl] } = await setupWith('Andet - Band', 'Carl');
+  await importFile(csv);
+  const engsalen = await showId('Engsalen');
+  const members = `/api/shows/${engsalen}/freelancers`;
+
+  const added = await post(members, { freelancerId: carl, relation: 'Afløser' });
+  assert.equal(added.status, 201);
+  assert.deepEqual([added.body.name, added.body.relation], ['Carl', 'Afløser']);
+  assert.equal((await post(members, { freelancerId: carl, relation: 'Afløser' })).status, 409);
+  assert.equal((await post(members, { freelancerId: 999999, relation: 'Afløser' })).status, 400);
+  assert.equal((await asEmployee(`${members}/999999`, { method: 'DELETE' })).status, 404);
+  assert.equal((await show('Engsalen')).freelancersEditedBy.id, employee.id);
+
+  // A new freelancer list: the mass update gives Bo to every coming show but the edited one
+  await post(`/api/setups/${band.id}/members`, { name: 'Bo', email: 'bo2@test.local', phone: '+45 12345678', relation: 'Trommer' });
+  const artist = async () => (await asEmployee(`/api/artists/${band.artistId}`)).body;
+  assert.deepEqual([(await artist()).showsOutOfSync, (await artist()).showsFreelancersEdited], [4, 1]);
+  const edited = (await asEmployee('/api/shows?freelancersEdited=true')).body;
+  assert.deepEqual(edited.map((s) => s.venue), ['Engsalen']);
+  assert.equal(edited[0].freelancersEdited, true);
+  assert.deepEqual((await post(`/api/artists/${band.artistId}/freelancers/sync`)).body, { shows: 4 });
+  assert.deepEqual(names((await show('Engsalen')).members), ['Anna', 'Carl']);
+
+  // The show's own update is a deliberate choice: it takes the setup and clears the mark
+  await post(`/api/shows/${engsalen}/freelancers/sync`);
+  const synced = await show('Engsalen');
+  assert.deepEqual(names(synced.members), ['Anna', 'Bo']);
+  assert.equal(synced.freelancersEditedAt, null);
+  assert.deepEqual((await asEmployee('/api/shows?freelancersEdited=true')).body, []);
+
+  assert.equal((await asEmployee(`${members}/${band.ids[0]}`, { method: 'DELETE' })).status, 204);
+  assert.deepEqual(names((await show('Engsalen')).members), ['Bo']);
+  assert.equal((await artist()).showsFreelancersEdited, 1);
+});

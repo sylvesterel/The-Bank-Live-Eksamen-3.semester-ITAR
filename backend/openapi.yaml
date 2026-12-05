@@ -483,12 +483,17 @@ paths:
 
   /shows:
     get:
-      summary: Alle shows i dato- og tidsorden, kun med artistfilter (interne)
+      summary: Alle shows i dato- og tidsorden, med filter på artist og på manuelt ændrede freelancere (interne)
       parameters:
         - name: artistId
           in: query
           required: false
           schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+        - name: freelancersEdited
+          in: query
+          required: false
+          description: 'Kun shows, hvis freelancere er ændret manuelt'
+          schema: { type: string, enum: ['true'] }
       responses:
         '200':
           description: OK
@@ -534,6 +539,49 @@ paths:
                   added: { type: integer }
                   removed: { type: integer }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /shows/{id}/freelancers:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Tilføj en aktiv freelancer til showet; showet markeres som manuelt ændret og udelades af artistens masseopdatering (interne)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [freelancerId, relation]
+              properties:
+                freelancerId: { type: integer, format: int64, minimum: 1 }
+                relation: { $ref: '#/components/schemas/Relation' }
+      responses:
+        '201':
+          description: Tilføjet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /shows/{id}/freelancers/{freelancerId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: freelancerId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    delete:
+      summary: Fjern en freelancer fra showet; showet markeres som manuelt ændret (interne)
+      responses:
+        '204': { description: Fjernet }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -1053,11 +1101,12 @@ components:
               memberCount: { type: integer }
     ArtistDetail:
       type: object
-      required: [id, name, setups, agent, showsOutOfSync]
+      required: [id, name, setups, agent, showsOutOfSync, showsFreelancersEdited]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
-        showsOutOfSync: { type: integer, description: 'Kommende shows, hvis freelancere afviger fra setuppets' }
+        showsOutOfSync: { type: integer, description: 'Kommende shows, som masseopdateringen ville ændre (ikke manuelt ændrede)' }
+        showsFreelancersEdited: { type: integer, description: 'Kommende shows med manuelt ændrede freelancere; masseopdateringen springer dem over' }
         agent:
           type: object
           nullable: true
@@ -1291,9 +1340,10 @@ components:
         agentApprovedBy: { $ref: '#/components/schemas/UserRef' }
     ShowListItem:
       type: object
-      required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, badges, notes, stage, changes]
+      required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, badges, notes, stage, changes, freelancersEdited]
       properties:
         id: { type: integer, format: int64 }
+        freelancersEdited: { type: boolean, description: 'Freelancerne er ændret manuelt på showet' }
         artistId: { type: integer, format: int64 }
         artistName: { type: string }
         setupName: { type: string }
@@ -1321,7 +1371,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/ShowListItem'
         - type: object
-          required: [breakeven, currency, visibility, agent, members, freelancersLockedAt, freelancersLockedBy, freelancersDiff, corrections]
+          required: [breakeven, currency, visibility, agent, members, freelancersLockedAt, freelancersLockedBy, freelancersEditedAt, freelancersEditedBy, freelancersDiff, corrections]
           properties:
             breakeven: { type: string, nullable: true, description: 'Beløb som tekst' }
             currency: { type: string, nullable: true }
@@ -1340,6 +1390,8 @@ components:
               items: { $ref: '#/components/schemas/Member' }
             freelancersLockedAt: { type: string, format: date-time, nullable: true, description: 'Låst ved "Send til agenter"' }
             freelancersLockedBy: { $ref: '#/components/schemas/UserRef' }
+            freelancersEditedAt: { type: string, format: date-time, nullable: true, description: 'Sidst ændret manuelt; nulstilles, når setuppet kopieres igen' }
+            freelancersEditedBy: { $ref: '#/components/schemas/UserRef' }
             freelancersDiff:
               type: object
               description: 'Setuppets nuværende freelancere mod showets; begge tomme = ens'

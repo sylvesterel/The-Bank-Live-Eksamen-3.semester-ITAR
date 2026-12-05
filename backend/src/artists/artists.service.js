@@ -15,7 +15,8 @@ export function list() {
 export async function detail(id) {
   const artist = await artists.findDetail(getPool(), id);
   if (!artist) throw notFound();
-  return { ...artist, showsOutOfSync: await showFreelancers.countComingOutOfSync(getPool(), id, localToday()) };
+  const { outOfSync, edited } = await showFreelancers.countComing(getPool(), id, localToday());
+  return { ...artist, showsOutOfSync: outOfSync, showsFreelancersEdited: edited };
 }
 
 // Coming shows only: a past show's freelancers are what happened. Under the import lock, like an import.

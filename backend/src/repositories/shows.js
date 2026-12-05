@@ -91,6 +91,7 @@ const SELECT_LIST = `
          st.systemone_name AS "systemoneName", s.start_date::text AS "startDate", s.end_date::text AS "endDate",
          s.time_text AS "timeText", s.venue, s.city, s.setup_text AS "setupText", s.set_length AS "setLength",
          s.systemone_status AS "systemoneStatus", s.fee::text AS fee, s.presence, s.notes, s.stage,
+         s.freelancers_edited_at IS NOT NULL AS "freelancersEdited",
          ${PENDING_CHANGES} AS changes
   FROM show s
   JOIN setup st ON st.id = s.setup_id
@@ -98,8 +99,11 @@ const SELECT_LIST = `
 
 const ORDER = 'ORDER BY s.start_date, s.time_text, s.id';
 
-export async function list(client, { artistId = null } = {}) {
-  const { rows } = await client.query(`${SELECT_LIST} WHERE $1::bigint IS NULL OR a.id = $1 ${ORDER}`, [artistId]);
+export async function list(client, { artistId = null, freelancersEdited = false } = {}) {
+  const { rows } = await client.query(
+    `${SELECT_LIST} WHERE ($1::bigint IS NULL OR a.id = $1) AND (NOT $2 OR s.freelancers_edited_at IS NOT NULL) ${ORDER}`,
+    [artistId, freelancersEdited],
+  );
   return rows;
 }
 
