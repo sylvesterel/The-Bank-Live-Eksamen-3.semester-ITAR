@@ -105,11 +105,19 @@ kræver **ingen nye dependencies**. Her står kun de valg, der er nye i 002.
 - **Rationale**: Det er samme mønster som kodemailen i 001. Mailen er intern (FR-035), og Mailpit fanger den lokalt, så testen kan læse den.
 - **Alternatives**: Mail i transaktionen. Så ville en SMTP-fejl rulle koordinatorens godkendelser tilbage.
 
-## 10. Rettelse udført opdaterer showet (FR-021)
+## 10. Rettelser følger BPMN TO-BE (FR-018, FR-021, FR-027)
 
-- **Decision**: "Rettet i SystemOne" + "OK" parser `corrected_value` med feltets parser fra `fields.js`, opdaterer showets kolonne og lukker rettelsen med `done`, alt i én transaktion under importlåsen. Der oprettes ingen `show_change`.
-- **Rationale**: Det er brugerens afklaring 2026-12-05 og constitution v2.2.2: en tourplan må stemme med en bekræftet rettelse. En senere import, der viser noget andet, bliver en almindelig ændring, så en rettelse, der ikke kom ind i SystemOne, bliver fanget.
-- **Alternatives**: Vente på en import, men det er afvist af brugeren.
+- **Decision**: Hvornår showet ændres, afhænger af, hvem der retter:
+  - **Koordinatorens rettelse** ændrer showet ved "Rettet i SystemOne" + "OK" ("Ret SystemOne og Back Office").
+  - **Agentens rettelse** ændrer showet straks ("Lav rettelser i Back office"), og `applied_at` sættes. Om det er en agentrettelse, afgør serveren: showet har sendte, ikke agentgodkendte ændringer. Klienten bestemmer det ikke.
+
+  Begge rettelser parses med feltets parser fra `fields.js` og ændres under importlåsen. Ingen af dem laver en `show_change`.
+
+  Showet er "Godkendt", når agenten har godkendt. Åbne agentrettelser blokerer ikke, fordi koordinatoren retter SystemOne parallelt. En import med den gamle SystemOne-værdi på et felt med en anvendt, åben rettelse er ingen ændring, så agentens værdi ikke overskrives, før SystemOne er rettet.
+- **Rationale**: BPMN TO-BE er source of truth (afklaret 2026-12-05). Constitution v2.3.0 tillader netop disse to måder at ændre Back Office' kopi på. En senere import med en tredje værdi bliver en almindelig ændring, så en rettelse, der ikke kom ind i SystemOne, bliver fanget.
+- **Alternatives**:
+  - Vente på import for at lukke rettelser. Det er afvist af brugeren.
+  - Lade produktionen vente på koordinatoren. Det er afvist, fordi BPMN har en parallel gateway.
 
 ## 11. Frontend
 

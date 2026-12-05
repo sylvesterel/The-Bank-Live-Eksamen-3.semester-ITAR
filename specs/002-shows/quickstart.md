@@ -51,7 +51,9 @@ make test     # inkl. matchShows, showImport, showApproval, corrections, permiss
    - Godkend alt, og tryk "Send til agenter".
    - **Forventet:** Mailpit (http://localhost:8025) har én mail til agenten med link. Artister uden agent har en opgave hos koordinatoren, markeret "mangler agent".
    - Log ind som agenten, ret ét felt, og godkend alt.
-   - **Forventet:** Rettelsen står i "Ret i SystemOne", og showene er "Godkendt", når den er udført.
+   - **Forventet:** Showet viser den rettede værdi med det samme, rettelsen står i "Ret i SystemOne", og showene er "Godkendt", selvom rettelsen ikke er udført endnu (BPMN parallelt).
+   - Upload et udtræk, der stadig har den gamle værdi.
+   - **Forventet:** Agentens værdi står, og der kommer ingen ændring for feltet.
 7. **Mandagsopgave (US6)**
    - `make test` dækker oprettelsen med et simuleret tidspunkt.
    - Manuelt: når der ingen åben mandagsopgave er, og det er mandag efter kl. 07, viser Opgaver én mandagsopgave. "Spring over" lukker den. Afventende ændringer ligger stadig under "Godkend ændringer".

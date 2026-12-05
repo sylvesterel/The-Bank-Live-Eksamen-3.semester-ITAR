@@ -10,7 +10,9 @@ Shows kommer ind fra SystemOnes udtræk (.xlsx eller .csv) gennem samme importm�
 
 - **Dublettjek**: Showene har intet id, så en ren funktion, `matchShows`, parrer rækker og eksisterende shows på setup, startdato, venue og by. Den arbejder i trin med gensidig entydighed, så resultatet ikke afhænger af rækkefølgen. Usikre par bliver mulige match, som koordinatoren afgør.
 - **Ændringer**: Hver forskel gemmes som en `show_change` med tidsstempler for koordinatorens godkendelse, afsendelse til agent og agentens godkendelse.
-- **Rettelser**: De gemmes som `correction`. Koordinatorens "Rettet i SystemOne" + OK opdaterer showet uden en ny import (constitution v2.2.2).
+- **Rettelser**: De gemmes som `correction` og følger BPMN TO-BE (constitution v2.3.0):
+  - Koordinatorens rettelser opdaterer showet ved "Rettet i SystemOne" + OK, uden ny import.
+  - Agentens rettelser opdaterer showet straks og går parallelt til koordinatoren, så produktionen ikke venter.
 - **Opgaver**: "Godkend ændringer", "Ret i SystemOne" og "Tjek-up" beregnes ud fra data. Kun mandagsopgaven gemmes, og den oprettes, første gang opgaverne læses efter mandag kl. 07.
 - **Artist og indstillinger**: Artister får en agent, og administratorer vælger den ansvarlige koordinator.
 - **Afgrænsning**: Ingen nye dependencies, ingen scheduler og intet sendes til band eller crew.
@@ -49,10 +51,10 @@ Shows kommer ind fra SystemOnes udtræk (.xlsx eller .csv) gennem samme importm�
 
 | Princip | Hvordan planen overholder det | Status |
 |---------|-------------------------------|--------|
-| I. SystemOne er sandheden | Showdata kommer kun fra import. Rettelser er forslag, indtil koordinatoren bekræfter, at de er udført i SystemOne. Back Office skriver aldrig til SystemOne og ændrer aldrig synlighed. | ✅ |
+| I. SystemOne er sandheden (v2.3.0) | Showdata kommer fra import. Back Office' kopi ændres kun ved en bekræftet koordinatorrettelse eller en agentrettelse i tjek-up (BPMN). Alle rettelser ender i "Ret i SystemOne". Back Office skriver aldrig til SystemOne og ændrer aldrig synlighed. | ✅ |
 | I. Ét udskifteligt importmodul | Showimportens grænse er `shows/import/readShowRows.js`. Fil-læsningen deles med artistimporten via `backend/src/import/`. Et API kan erstatte `readShowRows` uden ændringer i matching, plan og godkendelse. | ✅ |
 | I. Mennesket bevares | Intet sendes til artister, band eller crew. Kun interne tjek-up-mails sendes, efter at koordinatoren har trykket "Send til agenter". | ✅ |
-| I. Korrekthed (v2.2.2) | Matching er deterministisk og testet. Showværdier ændres kun af import eller af en rettelse bekræftet udført i SystemOne. | ✅ |
+| I. Korrekthed (v2.3.0) | Matching er deterministisk og testet. Showværdier ændres kun af import, af agentens rettelse eller af en rettelse bekræftet udført i SystemOne. En import overskriver ikke en åben agentrettelse med den gamle værdi. | ✅ |
 | I. Honorar | Alle interne ser honorar (afklaret 2026-12-05). Freelancere får 403. Reglen om honorar i udsendte tourplaner hører til udsendelsesfeaturen. | ✅ |
 | I. Processen må ikke hænge | Alle opgaver har en ansvarlig og en frist (beregnet). Rettelser kan afvises. Afsendelse sker per artist, så én artist ikke blokerer resten. Kollegaer kan løse andres opgaver. | ✅ |
 | II. Genbrug og én kilde | Importen genbruger `readTable`, `limits`, `importBody`, `tokenFor` og låsen. Kolonner, labels og parsere for showfelter ligger kun i `shows/fields.js`. Frister ligger kun i `config/tasks.js`. Tourplanformatet ligger kun i `TourplanTable.jsx`, og formatering kun i `format.js`. | ✅ |
@@ -154,7 +156,7 @@ frontend/src/
 - **Valg af mulige match**: Valideres mod den genberegnede plan. Et `showId`, der ikke er kandidat, giver 400, ikke 404. Det må ikke afsløre, om showet findes.
 - **Lås**: Import, "rettelse udført" og "send til agenter" tager `imports.lock`. Godkendelser bruger rækkelåse (`FOR UPDATE`) på de berørte `show_change`.
 - **Afsendelse**: "Send til agenter" sætter `sent_to_agent_at` og lukker mandagsopgaven i én transaktion. Mails sendes bagefter, én per artist, og fejl logges uden at blive vist som 500.
-- **Rettelse oprettet**: Værdien parses med feltets parser og gemmes i normaliseret form. Ugyldig værdi giver 400 med feltets label.
+- **Rettelse oprettet**: Værdien parses med feltets parser og gemmes i normaliseret form. Ugyldig værdi giver 400 med feltets label. Serveren afgør, om det er en agentrettelse (showet er i en åben tjek-up). I så fald sættes showet straks under importlåsen.
 - **Rettigheder**: Freelancere afvises af `requireInternal` på alle nye routere. `PUT /settings` kræver også `requireAdmin`. Agentvalg og koordinatorvalg tjekker i service-laget, at brugeren er en aktiv medarbejder.
 
 ## Complexity Tracking

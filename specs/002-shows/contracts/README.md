@@ -43,7 +43,7 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
   - `members: [{ freelancerId, name, email, phone, relation }]`
   - `changes: [{ id, kind, field, oldValue, newValue, step: 'coordinator'|'agent'|'sent'|'approved', coordinatorApprovedBy?, agentApprovedBy? }]`
   - `corrections: Correction[]`
-- **Correction**: `id`, `showId`, `field`, `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
+- **Correction**: `id`, `showId`, `field`, `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `applied` (bool: showet har allerede værdien, dvs. en agentrettelse), `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
 - **ShowImportPreview**: `token`, `summary { new, changed, missing, returned, possible, newSetups }`, `changes { new: Row[], changed: [{ row, showId, fields: [{ field, from, to }] }], missing: ShowRef[], returned: ShowRef[], newSetups: string[] }`, `possible: [{ row, candidates: ShowRef[] }]`, `warnings: string[]` (FR-005, partial export), `errors: [{ row, message }]`.
 - **ShowImportSummary**: `summary` som ovenfor og `upToDate: bool` (FR-032).
 - **Task**:
