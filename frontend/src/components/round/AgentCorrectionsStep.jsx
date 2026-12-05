@@ -1,6 +1,7 @@
 import useList from '../../useList.js';
 import CorrectionList from '../CorrectionList.jsx';
 import ErrorText from '../ErrorText.jsx';
+import Section from '../Section.jsx';
 
 // Trin 6. Listen kan bruges, så snart der er agentrettelser; kun godkendelsen af trinnet venter på trin 5.
 export default function AgentCorrectionsStep({ round, onChanged }) {
@@ -15,9 +16,9 @@ export default function AgentCorrectionsStep({ round, onChanged }) {
         <p className="max-w-prose leading-relaxed text-muted normal-case">Agenterne har ingen åbne rettelser i runden.</p>
       )}
       {corrections?.length > 0 && (
-        <section aria-label="Agentrettelser" className="border border-ink bg-paper p-7">
+        <Section label="Agentrettelser">
           <CorrectionList corrections={corrections} onChanged={() => Promise.all([load(), onChanged()])} />
-        </section>
+        </Section>
       )}
     </>
   );

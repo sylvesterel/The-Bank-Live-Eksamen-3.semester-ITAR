@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import useList from '../../useList.js';
 import CorrectionList from '../CorrectionList.jsx';
 import ErrorText from '../ErrorText.jsx';
+import Section from '../Section.jsx';
 
 const muted = 'max-w-prose leading-relaxed text-muted normal-case';
 const names = (artists) => artists.map((a) => a.name).join(', ');
@@ -27,9 +28,9 @@ export default function CorrectionsStep({ round, onChanged }) {
       {list === null && !error && <p className="text-muted">Henter rettelser …</p>}
       {corrections?.length === 0 && <p className={muted}>Der er ingen åbne rettelser at rette i SystemOne.</p>}
       {corrections?.length > 0 && (
-        <section aria-label="Rettelser til SystemOne" className="border border-ink bg-paper p-7">
+        <Section label="Rettelser til SystemOne">
           <CorrectionList corrections={corrections} onChanged={() => Promise.all([load(), onChanged()])} />
-        </section>
+        </Section>
       )}
     </>
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../../api.js';
 import Button from '../Button.jsx';
 import ErrorText from '../ErrorText.jsx';
+import Section from '../Section.jsx';
 import { MissingAgent } from './ArtistState.jsx';
 
 // Svaret har kun id'er; navnene står allerede i rundens artister.
@@ -45,7 +46,7 @@ export default function SendStep({ round, onChanged }) {
   }
 
   return (
-    <section className="flex flex-col gap-5 border border-ink bg-paper p-7">
+    <Section label="Send til agenter">
       {!sent && (
         <>
           <p className="max-w-prose leading-relaxed normal-case">
@@ -61,6 +62,6 @@ export default function SendStep({ round, onChanged }) {
       )}
       <ErrorText>{error}</ErrorText>
       {sent && <SentResult artists={sent} round={round} />}
-    </section>
+    </Section>
   );
 }

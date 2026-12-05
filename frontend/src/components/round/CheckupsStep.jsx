@@ -5,6 +5,7 @@ import { dueText } from '../../format.js';
 import Button from '../Button.jsx';
 import ErrorText from '../ErrorText.jsx';
 import Notice from '../Notice.jsx';
+import Section from '../Section.jsx';
 import Table from '../Table.jsx';
 import ArtistState, { CheckupDue, MissingAgent } from './ArtistState.jsx';
 
@@ -32,7 +33,7 @@ export default function CheckupsStep({ round, onChanged }) {
     return <p className="max-w-prose leading-relaxed text-muted normal-case">Ingen artister blev sendt til agenterne i runden.</p>;
   }
   return (
-    <section className="flex flex-col gap-5 border border-ink bg-paper p-7">
+    <Section label="Artister i runden">
       <Notice>{notice}</Notice>
       <ErrorText>{error}</ErrorText>
       <Table label="Agenternes tjek-up" headers={['Artist', 'Agent', 'Status', 'Frist', 'Agentrettelser', '']}>
@@ -67,6 +68,6 @@ export default function CheckupsStep({ round, onChanged }) {
           </tr>
         ))}
       </Table>
-    </section>
+    </Section>
   );
 }

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { dueText } from '../../format.js';
 import Button from '../Button.jsx';
+import Section from '../Section.jsx';
 
 // Efter upload er runden låst: et nyt udtræk starter den forfra, eller åbner en ny runde, når den er sendt.
 function uploadedText(upload, sent) {
@@ -13,7 +14,7 @@ export default function UploadStep({ round }) {
   const done = upload.status === 'done';
   const sent = round.steps.find((s) => s.key === 'send').status === 'done';
   return (
-    <section className="flex flex-col items-start gap-5 border border-ink bg-paper p-7">
+    <Section label="Upload udtræk">
       <p className="max-w-prose leading-relaxed normal-case">
         {done
           ? uploadedText(upload, sent)
@@ -30,6 +31,6 @@ export default function UploadStep({ round }) {
           </Link>
         )}
       </div>
-    </section>
+    </Section>
   );
 }
