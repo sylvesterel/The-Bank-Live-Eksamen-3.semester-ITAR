@@ -41,28 +41,20 @@ function StepLine({ step }) {
       </span>
     );
   }
-  if (step.status === 'locked') return null;
+  // Blockers står kun ved trinnets godkend-knap, så pipelinen forbliver én kompakt række.
+  if (step.status === 'locked' || !step.dueAt) return null;
   return (
-    <>
-      {step.dueAt && (
-        // Kun fristen får alert-farven, fordi det er den, der kræver handling.
-        <span className={step.overdue ? 'self-start bg-alert px-1 text-ink' : undefined}>
-          {step.overdue ? 'Overskredet' : 'Frist'} {dueText(step.dueAt)}
-        </span>
-      )}
-      {step.blockers.map((blocker) => (
-        <span key={blocker} className="opacity-70">
-          {blocker}
-        </span>
-      ))}
-    </>
+    // Kun fristen får alert-farven, fordi det er den, der kræver handling.
+    <span className={step.overdue ? 'self-start bg-alert px-1 text-ink' : undefined}>
+      {step.overdue ? 'Overskredet' : 'Frist'} {dueText(step.dueAt)}
+    </span>
   );
 }
 
 // stepHref gør trinene til links, så man på /runde kan åbne et trins arbejdsflade; current er det viste trin.
 export default function RoundPipeline({ round, stepHref, current }) {
   return (
-    <ol aria-label="Rundens trin" className="grid grid-cols-2 gap-px border border-ink bg-ink md:grid-cols-3 xl:grid-cols-6">
+    <ol aria-label="Rundens trin" className="grid grid-cols-2 gap-px border border-ink bg-ink md:grid-cols-3 lg:grid-cols-6">
       {round.steps.map((step, i) => {
         const look = looks[step.status];
         const Cell = stepHref ? Link : 'div';
@@ -81,7 +73,7 @@ export default function RoundPipeline({ round, stepHref, current }) {
               <span className={`font-medium normal-case ${current === step.key ? 'underline underline-offset-4' : ''}`}>
                 {step.label}
               </span>
-              <span className="flex flex-col gap-0.5 text-label normal-case">
+              <span className="flex flex-col text-label normal-case">
                 <StepLine step={step} />
               </span>
             </Cell>

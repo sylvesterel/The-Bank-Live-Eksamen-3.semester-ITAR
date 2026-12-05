@@ -51,7 +51,7 @@ export default function StepApproval({ round, onDone }) {
   return (
     <div className="flex max-w-xl flex-wrap items-center justify-end gap-3">
       {!step.canApprove && step.blockers.length > 0 && (
-        <span className="text-muted normal-case">{step.blockers.join(' · ')}</span>
+        <span className="line-clamp-2 max-w-sm text-muted normal-case">{step.blockers.join(' · ')}</span>
       )}
       <Button
         variant={step.canApprove ? 'primary' : 'ghost'}

@@ -55,7 +55,7 @@ export default function SendStep({ round, onChanged }) {
             <Button disabled={blocked} onClick={send}>
               Send til agenter <span aria-hidden="true">→</span>
             </Button>
-            {step.blockers.length > 0 && <span className="text-muted normal-case">{step.blockers.join(' · ')}</span>}
+            {step.blockers.length > 0 && <span className="line-clamp-2 max-w-sm text-muted normal-case">{step.blockers.join(' · ')}</span>}
           </div>
         </>
       )}
