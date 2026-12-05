@@ -1,9 +1,10 @@
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
+import Notice from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import Table, { Status } from '../components/Table.jsx';
@@ -13,7 +14,6 @@ const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg
 
 export default function ArtistPage() {
   const { id } = useParams();
-  const notice = useLocation().state?.notice;
   const { list: artist, error, run } = useList(`/api/artists/${id}`);
 
   const member = (setupId, freelancerId, method, body) =>
@@ -36,10 +36,8 @@ export default function ArtistPage() {
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link to="/artister" className="self-start text-label text-muted hover:text-ink">
-          <span aria-hidden="true">← </span>Artister
-        </Link>
         <PageHead
+          crumbs={[['/artister', 'Artister']]}
           title={artist?.name ?? 'Artist'}
           action={
             artist && (
@@ -57,11 +55,7 @@ export default function ArtistPage() {
           </p>
         )}
       </div>
-      {notice && (
-        <p role="status" className="self-start bg-mint px-2 py-1 normal-case">
-          {notice}
-        </p>
-      )}
+      <Notice />
       <ErrorText>{error}</ErrorText>
       {!artist && !error && <p className="text-muted normal-case">Henter artist …</p>}
 

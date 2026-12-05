@@ -45,32 +45,24 @@ export default function FreelancerEditPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <nav aria-label="Brødkrumme" className="text-label text-muted">
-          <span aria-hidden="true">← </span>
-          <Link to="/freelancere" className="hover:text-ink">
-            Freelancere
-          </Link>
-          {' / '}
-          <Link to={back} className="hover:text-ink">
-            {freelancer?.name ?? 'Freelancer'}
-          </Link>
-        </nav>
-        <PageHead
-          title={`Rediger ${freelancer?.name ?? 'freelancer'}`}
-          compact
-          action={
-            <>
-              <Button as={Link} to={back} variant="ghost">
-                Annullér
-              </Button>
-              <Button type="submit" form="freelancer-edit" disabled={!freelancer}>
-                Gem <span aria-hidden="true">→</span>
-              </Button>
-            </>
-          }
-        />
-      </div>
+      <PageHead
+        crumbs={[
+          ['/freelancere', 'Freelancere'],
+          [back, freelancer?.name ?? 'Freelancer'],
+        ]}
+        title={`Rediger ${freelancer?.name ?? 'freelancer'}`}
+        compact
+        action={
+          <>
+            <Button as={Link} to={back} variant="ghost">
+              Annullér
+            </Button>
+            <Button type="submit" form="freelancer-edit" disabled={!freelancer}>
+              Gem <span aria-hidden="true">→</span>
+            </Button>
+          </>
+        }
+      />
       <ErrorText>{error || loadError}</ErrorText>
       {!freelancers && !loadError && <p className="text-muted normal-case">Henter freelancer …</p>}
       {freelancers && !freelancer && <EmptyState>Freelanceren findes ikke.</EmptyState>}

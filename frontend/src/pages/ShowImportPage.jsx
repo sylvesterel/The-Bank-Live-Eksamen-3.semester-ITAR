@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { uploadFile } from '../api.js';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
@@ -83,25 +83,21 @@ export default function ShowImportPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <Link to="/shows" className="self-start text-label text-muted hover:text-ink">
-          <span aria-hidden="true">← </span>Shows
-        </Link>
-        <PageHead
-          title="Importér shows"
-          compact
-          action={
-            preview && (
-              <>
-                {blocked && <span className="text-muted normal-case">{blocked}</span>}
-                <Button disabled={Boolean(blocked)} onClick={approve}>
-                  Godkend import <span aria-hidden="true">→</span>
-                </Button>
-              </>
-            )
-          }
-        />
-      </div>
+      <PageHead
+        crumbs={[['/shows', 'Shows']]}
+        title="Importér shows"
+        compact
+        action={
+          preview && (
+            <>
+              {blocked && <span className="text-muted normal-case">{blocked}</span>}
+              <Button disabled={Boolean(blocked)} onClick={approve}>
+                Godkend import <span aria-hidden="true">→</span>
+              </Button>
+            </>
+          )
+        }
+      />
       <ErrorText>{error}</ErrorText>
 
       <form onSubmit={upload} className="flex flex-wrap items-end gap-5">

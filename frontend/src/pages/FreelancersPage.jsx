@@ -1,23 +1,19 @@
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import Notice from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Table, { Status } from '../components/Table.jsx';
 import useList from '../useList.js';
 
 export default function FreelancersPage() {
   const navigate = useNavigate();
-  const notice = useLocation().state?.notice;
   const { list, error } = useList('/api/freelancers');
 
   return (
     <>
       <PageHead title="Freelancere" />
-      {notice && (
-        <p role="status" className="self-start bg-mint px-2 py-1 normal-case">
-          {notice}
-        </p>
-      )}
+      <Notice />
       <ErrorText>{error}</ErrorText>
 
       <div className="flex flex-col gap-2">

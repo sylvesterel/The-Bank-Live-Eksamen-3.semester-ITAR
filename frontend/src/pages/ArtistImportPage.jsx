@@ -72,10 +72,7 @@ export default function ArtistImportPage() {
 
   return (
     <>
-      <Link to="/artister" className="self-start text-muted hover:text-ink">
-        <span aria-hidden="true">← </span>Artister
-      </Link>
-      <PageHead title="Importér udtræk" num="/02" />
+      <PageHead title="Importér udtræk" compact crumbs={[['/artister', 'Artister']]} />
       <ErrorText>{error}</ErrorText>
 
       <Section title="Upload fil">

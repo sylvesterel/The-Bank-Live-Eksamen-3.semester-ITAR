@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
 import CorrectionPanel, { neighbour } from '../components/CorrectionPanel.jsx';
@@ -35,10 +35,8 @@ export default function CheckupPage() {
 
   return (
     <>
-      <Link to="/opgaver" className="self-start text-label text-muted hover:text-ink">
-        <span aria-hidden="true">← </span>Opgaver
-      </Link>
       <PageHead
+        crumbs={[['/opgaver', 'Opgaver']]}
         title={`Tjek-up: ${artistName}`}
         compact
         action={

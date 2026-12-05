@@ -30,32 +30,24 @@ export default function ArtistEditPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <nav aria-label="Brødkrumme" className="text-label text-muted">
-          <span aria-hidden="true">← </span>
-          <Link to="/artister" className="hover:text-ink">
-            Artister
-          </Link>
-          {' / '}
-          <Link to={back} className="hover:text-ink">
-            {artist?.name ?? 'Artist'}
-          </Link>
-        </nav>
-        <PageHead
-          title={`Rediger ${name}`}
-          compact
-          action={
-            <>
-              <Button as={Link} to={back} variant="ghost">
-                Annullér
-              </Button>
-              <Button type="submit" form="artist-edit" disabled={!artist}>
-                Gem <span aria-hidden="true">→</span>
-              </Button>
-            </>
-          }
-        />
-      </div>
+      <PageHead
+        crumbs={[
+          ['/artister', 'Artister'],
+          [back, artist?.name ?? 'Artist'],
+        ]}
+        title={`Rediger ${name}`}
+        compact
+        action={
+          <>
+            <Button as={Link} to={back} variant="ghost">
+              Annullér
+            </Button>
+            <Button type="submit" form="artist-edit" disabled={!artist}>
+              Gem <span aria-hidden="true">→</span>
+            </Button>
+          </>
+        }
+      />
       <ErrorText>{error || loadError}</ErrorText>
       {!artist && !loadError && <p className="text-muted normal-case">Henter artist …</p>}
 

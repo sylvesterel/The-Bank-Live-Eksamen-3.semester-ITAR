@@ -1,4 +1,3 @@
-import { Link } from 'react-router';
 import CorrectionList from '../components/CorrectionList.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
@@ -23,10 +22,7 @@ export default function CorrectionsPage() {
 
   return (
     <>
-      <Link to="/opgaver" className="self-start text-label text-muted hover:text-ink">
-        <span aria-hidden="true">← </span>Opgaver
-      </Link>
-      <PageHead title="Ret i SystemOne" compact />
+      <PageHead title="Ret i SystemOne" compact crumbs={[['/opgaver', 'Opgaver']]} />
       <ErrorText>{error}</ErrorText>
       {corrections === null && !error && <p className="text-muted">Henter rettelser …</p>}
       {corrections?.length === 0 && <EmptyState>Der er ingen åbne rettelser uden for ugens runde.</EmptyState>}
