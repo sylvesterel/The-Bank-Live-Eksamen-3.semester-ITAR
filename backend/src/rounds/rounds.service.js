@@ -5,7 +5,7 @@ import * as imports from '../repositories/imports.js';
 import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
-import { evaluate } from './conditions.js';
+import { artistsBlocker, evaluate } from './conditions.js';
 
 // Nothing may wait without someone answering for it (constitution I, analyse M8)
 export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
@@ -82,7 +82,7 @@ export function approveStep(roundId, key, { confirm = false }, actorUserId, now 
     if (key === 'corrections' && deferred.length && !confirm) {
       throw conflict(
         'Bekræft, at artister med åbne rettelser venter til næste runde',
-        deferred.map((a) => `${a.name} har åbne rettelser og venter til næste runde`),
+        artistsBlocker(deferred, 'har åbne rettelser'),
       );
     }
     if (key === 'agentCorrections') await rounds.close(client, roundId, 'done', actorUserId);

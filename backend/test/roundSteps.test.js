@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { api, approveAllArtists, approveArtist, createEmployee, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
+import { artistsBlocker } from '../src/rounds/conditions.js';
 import { artistId, events, importAt, MONDAY, NEXT_MONDAY, roundApi, roundsAt, rows, showId, step, TUESDAY } from './roundHelpers.js';
 
 // The six steps of the week's round (FR-032, data-model.md "Trinenes betingelser")
@@ -31,6 +32,13 @@ const round = async () => {
   const { active, followUp, latest } = await roundsAt(MONDAY);
   return [active, ...followUp, latest].find((r) => r?.id === roundId);
 };
+test('blockers samler artisterne i én kort sætning; navne kun op til tre', () => {
+  const named = (n) => Array.from({ length: n }, (_, i) => ({ name: `A${i + 1}` }));
+  assert.deepEqual(artistsBlocker([], 'mangler gennemgang'), []);
+  assert.deepEqual(artistsBlocker(named(3), 'mangler gennemgang'), ['3 artister mangler gennemgang: A1, A2, A3']);
+  assert.deepEqual(artistsBlocker(named(10), 'mangler gennemgang'), ['10 artister mangler gennemgang']);
+});
+
 const blockers = (res) => res.body.error.blockers.join(' | ');
 const states = async () => (await round()).artists.map((a) => [a.name, a.state]);
 
@@ -49,7 +57,7 @@ test('et trin kræver sin betingelse og det forrige trin, ellers 409 med blocker
 
   res = await as.approveStep(roundId, 'review');
   assert.equal(res.status, 409);
-  assert.match(blockers(res), /Anden Artist.*Testartist/);
+  assert.deepEqual(res.body.error.blockers, ['2 artister mangler gennemgang: Anden Artist, Testartist']);
   assert.deepEqual(step(await round(), 'review').canApprove, false);
 
   await approveAllArtists(call);
@@ -79,7 +87,7 @@ test('trin 3 kan godkendes med bekræftelse; artisten med rettelser udskydes, og
   assert.equal((await as.approveStep(roundId, 'review')).status, 204);
   const unconfirmed = await as.approveStep(roundId, 'corrections');
   assert.equal(unconfirmed.status, 409);
-  assert.match(blockers(unconfirmed), /Anden Artist/);
+  assert.deepEqual(unconfirmed.body.error.blockers, ['1 artist har åbne rettelser: Anden Artist']);
   assert.equal((await as.approveStep(roundId, 'corrections', { confirm: true })).status, 204);
 
   assert.deepEqual((await as.send()).body.artists.map((a) => a.artistId), [testartist]);

@@ -32,10 +32,19 @@ const STAGE = { pending: 'pending', hasCorrections: 'pending', approved: 'approv
 const iso = (date) => date?.toISOString() ?? null;
 const earliest = (dates) => dates.filter(Boolean).sort((a, b) => a - b)[0] ?? null;
 
+// One short sentence per reason, so ten artists are one line, not ten. Names only while they fit.
+export function artistsBlocker(artists, text) {
+  if (!artists.length) return [];
+  const who = artists.length === 1 ? '1 artist' : `${artists.length} artister`;
+  const names = artists.length <= 3 ? `: ${artists.map((a) => a.name).join(', ')}` : '';
+  return [`${who} ${text}${names}`];
+}
+
 function conditions(artists, agentCorrections, hasCoordinator) {
-  const pending = artists.filter((a) => a.state === 'pending').map((a) => `${a.name} har ændringer, der ikke er gennemgået`);
-  const unchecked = artists.filter((a) => a.state === 'sent').map((a) => `${a.name} mangler agentens tjek-up`);
-  const open = agentCorrections.count ? [`${agentCorrections.count} agentrettelser er ikke rettet i SystemOne`] : [];
+  const pending = artistsBlocker(artists.filter((a) => a.state === 'pending'), 'mangler gennemgang');
+  const unchecked = artistsBlocker(artists.filter((a) => a.state === 'sent'), 'mangler agentens tjek-up');
+  const { count } = agentCorrections;
+  const open = count ? [`${count} ${count === 1 ? 'agentrettelse' : 'agentrettelser'} mangler i SystemOne`] : [];
   return {
     upload: ['Upload et udtræk fra SystemOne'],
     review: pending,
