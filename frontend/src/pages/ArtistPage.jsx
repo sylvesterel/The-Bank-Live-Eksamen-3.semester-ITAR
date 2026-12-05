@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
-import Button, { actionLink } from '../components/Button.jsx';
-import EmptyState from '../components/EmptyState.jsx';
+import Button, { actionLink, quietLink } from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import Notice, { NavigationNotice } from '../components/Notice.jsx';
@@ -115,7 +114,7 @@ export default function ArtistPage() {
 
       {artist?.setups.map((setup) => (
         <Section key={setup.id} title={setup.systemoneName}>
-          {setup.members.length === 0 && <EmptyState>Der er ingen personer i setuppet endnu.</EmptyState>}
+          {setup.members.length === 0 && <p className="text-muted normal-case">Der er ingen personer i setuppet endnu.</p>}
           {setup.members.length > 0 && (
             <Table label={`Personer i ${setup.systemoneName}`} headers={['Navn', 'Mail', 'Telefon', 'Relation', 'Status', '']}>
               {setup.members.map((m) => (
@@ -144,8 +143,8 @@ export default function ArtistPage() {
                     <Status active={m.isActive} />
                   </td>
                   <td className="text-right whitespace-nowrap">
-                    <button type="button" className={actionLink} onClick={() => member(setup.id, m.freelancerId, 'DELETE')}>
-                      Fjern fra setup
+                    <button type="button" className={quietLink} onClick={() => member(setup.id, m.freelancerId, 'DELETE')}>
+                      Fjern<span className="sr-only"> {m.name} fra setuppet</span>
                     </button>
                   </td>
                 </tr>
