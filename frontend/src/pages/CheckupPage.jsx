@@ -99,19 +99,18 @@ function Checkup({ artistId }) {
             {pending.length > 0 ? (
               <Part
                 title={`Til godkendelse (${pending.length})`}
-                note="Tjek hver ændring. Klik på et show for at se alle felter og rette det, der er forkert. Din rettelse står på showet med det samme og går til koordinatoren, der retter SystemOne."
               >
                 {list(`Til godkendelse for ${artistName}`, pending)}
               </Part>
             ) : (
               <p className="max-w-prose leading-relaxed normal-case">
-                Du har godkendt alt for {artistName}. Du kan stadig rette et show, indtil koordinatoren sender {artistName} videre.
+                Du har godkendt alt for {artistName}.
               </p>
             )}
             {checked.length > 0 && (
               <Part
                 title={`Godkendt af ${approver && approver.id !== me?.id ? approver.name : 'dig'} (${checked.length})`}
-                note={approval?.agentApprovedAt && `Godkendt ${dueText(approval.agentApprovedAt)}. Kan rettes, indtil koordinatoren sender ${artistName} videre.`}
+                note={approval?.agentApprovedAt && `Godkendt ${dueText(approval.agentApprovedAt)}`}
               >
                 {list(`Godkendt for ${artistName}`, checked)}
               </Part>

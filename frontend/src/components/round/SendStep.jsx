@@ -49,8 +49,7 @@ export default function SendStep({ round, onChanged }) {
       {!sent && (
         <>
           <p className="max-w-prose leading-relaxed normal-case">
-            {ready.length === 1 ? '1 artist er klar' : `${ready.length} artister er klar`} til agenternes tjek-up. Hver agent
-            får én mail med et link. En artist uden agent sendes uden mail, til du har valgt en agent.
+            {ready.length === 1 ? '1 artist er klar' : `${ready.length} artister er klar`} til agenterne.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button disabled={blocked} onClick={send}>

@@ -17,7 +17,7 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
   // Kun ændringer, der venter på koordinatoren; dem, der venter på agenten, er allerede godkendt.
   const pending = loaded ? sortForReview(showsAt(shows, 'coordinator')) : [];
   const open = pending.find((s) => s.id === openId) ?? null;
-  // Rettelserne blokerer ikke godkendelsen; de rettes i SystemOne i trin 3, før artisten kan sendes (FR-024).
+  // Rettelserne står allerede på showene og blokerer intet; de rettes i SystemOne i trin 3.
   const waiting = corrections?.filter((c) => c.artist?.id === artist.artistId && c.kind === 'coordinator') ?? [];
 
   // Et show i URL'en, der ikke (længere) er i listen, lukkes, så panelet aldrig står tomt.
@@ -58,10 +58,6 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
         )}
         {pending.length > 0 && (
           <>
-            <p className="max-w-prose leading-relaxed text-muted normal-case">
-              Tjek hver ændring. Klik på et show for at se alle felter og rette det, der er forkert i SystemOne. ↑/↓ skifter
-              show, Esc lukker.
-            </p>
             <TourplanTable
               label={`Ændringer for ${artist.name}`}
               shows={pending}

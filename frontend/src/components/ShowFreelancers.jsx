@@ -12,15 +12,14 @@ const person = (m) => `${m.name} · ${m.relation}`;
 const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
 const who = (user) => user?.name ?? 'en slettet bruger';
 
-// Hvor listen kommer fra, i den rækkefølge det betyder noget: en manuel ændring vejer tungere end låsen.
+// Kun fakta om listen; intet vises, når den bare er kopieret fra setuppet.
 function Origin({ show }) {
   const parts = [
-    show.freelancersEditedAt
-      ? `Ændret manuelt ${dueText(show.freelancersEditedAt)} af ${who(show.freelancersEditedBy)}. Artistens masseopdatering springer showet over.`
-      : `Kopieret fra ${show.systemoneName}. En ny freelancerliste ændrer ikke showet.`,
-    show.freelancersLockedAt && `Låst ved afsendelse til agent ${dueText(show.freelancersLockedAt)} af ${who(show.freelancersLockedBy)}.`,
-  ];
-  return <p className="text-muted normal-case">{parts.filter(Boolean).join(' ')}</p>;
+    show.freelancersEditedAt && `Ændret manuelt ${dueText(show.freelancersEditedAt)} af ${who(show.freelancersEditedBy)}`,
+    show.freelancersLockedAt && `Låst ${dueText(show.freelancersLockedAt)} af ${who(show.freelancersLockedBy)}`,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <p className="text-label text-muted">{parts.join(' · ')}</p>;
 }
 
 // Showets egen liste. En ny freelancerliste ændrer kun setuppet, så forskellen vises roligt (den kræver ikke handling nu).

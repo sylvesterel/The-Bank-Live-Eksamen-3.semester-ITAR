@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { api } from '../api.js';
-import { plural, shortDate } from '../format.js';
+import { shortDate } from '../format.js';
 import Button from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
 import Notice from './Notice.jsx';
@@ -9,7 +9,7 @@ import RejectForm, { linkClass } from './RejectForm.jsx';
 import useList from '../useList.js';
 import Table from './Table.jsx';
 
-const headers = ['Felt', 'SystemOne → ret til', ''];
+const headers = ['Felt', 'SystemOne → ret til', 'Rettet af', ''];
 
 // Spejler requireCoordinator på serveren, som afgør det (constitution III): kun den ansvarlige koordinator og
 // administratorerne retter i SystemOne. Andre ser listen uden handlinger, så de ikke møder en afvisning.
@@ -68,16 +68,14 @@ function ShowGroup({ rows, first, readOnly, selected, onToggle, rejecting, onRej
           <td className="text-label text-muted uppercase">{c.label}</td>
           {/* max-w-0 + w-full giver værdierne resten af bredden og afkorter dem i stedet for at sprænge tabellen. */}
           <td className="w-full max-w-0">
-            <div className="flex items-baseline gap-4">
-              <span className="truncate" title={`${c.systemoneValue || '–'} → ${c.correctedValue || '–'}`}>
-                <del className="text-muted">{c.systemoneValue || '–'}</del> <span className="text-muted">→</span>{' '}
-                <span className="font-medium">{c.correctedValue || '–'}</span>
-              </span>
-              <span className="shrink-0 text-label text-muted">
-                {c.createdBy?.name}
-                {c.applied && <span title="Står allerede på showet"> · agentrettelse</span>}
-              </span>
+            <div className="truncate" title={`${c.systemoneValue || '–'} → ${c.correctedValue || '–'}`}>
+              <del className="text-muted">{c.systemoneValue || '–'}</del> <span className="text-muted">→</span>{' '}
+              <span className="font-medium">{c.correctedValue || '–'}</span>
             </div>
+          </td>
+          <td className="text-label text-muted">
+            {c.createdBy?.name}
+            {c.kind === 'agent' && ' · agent'}
           </td>
           <td className="text-right">
             {readOnly ? null : rejecting === c.id ? (
@@ -140,13 +138,12 @@ export default function CorrectionList({ corrections, onChanged }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-prose leading-relaxed text-muted normal-case">
-          {plural(corrections.length, 'rettelse', 'rettelser')} på {plural(byShow.size, 'show', 'shows')}.{' '}
-          {canResolve
-            ? 'Ret dem i SystemOne, sæt kryds ved dem, du har rettet, og bekræft.'
-            : `Kun den ansvarlige koordinator${coordinator ? ` (${coordinator.name})` : ''} og administratorer retter dem i SystemOne.`}
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {!canResolve && (
+          <p className="mr-auto text-muted normal-case">
+            Kun {coordinator ? coordinator.name : 'den ansvarlige koordinator'} og administratorer retter i SystemOne.
+          </p>
+        )}
         {canResolve && (
           <div className="flex flex-wrap items-center gap-3">
             {confirming ? (

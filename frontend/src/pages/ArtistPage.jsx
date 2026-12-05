@@ -37,7 +37,7 @@ function OutOfSync({ artist, run }) {
       {/* Manuelt ændrede shows er med vilje anderledes end setuppet, så masseopdateringen springer dem over. */}
       {edited > 0 && (
         <p className="flex flex-wrap items-center gap-3 text-muted normal-case">
-          {showsText(edited)} har manuelt ændrede freelancere og opdateres ikke herfra.
+          {showsText(edited)} er manuelt ændret.
           <Link to={`/shows?artistId=${artist.id}&freelancere=manuelt`} className={textLink}>
             Se {edited === 1 ? 'showet' : 'showene'} →
           </Link>
@@ -53,7 +53,7 @@ function OutOfSync({ artist, run }) {
       )}
       {n > 0 && confirming && (
         <p className="flex flex-wrap items-center gap-3 normal-case">
-          Giv {showsText(n)} setuppets nuværende freelancere? Det gælder også shows, der er sendt til agenten.
+          Giv {showsText(n)} setuppets nuværende freelancere?
           <button type="button" className={textLink} onClick={sync}>
             Opdatér
           </button>

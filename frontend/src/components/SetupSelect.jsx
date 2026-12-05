@@ -34,9 +34,6 @@ export default function SetupSelect({ label, value, onChange, onKeyDown }) {
           ))}
       </Field>
       <ErrorText>{error}</ErrorText>
-      <p className="max-w-prose leading-relaxed text-muted normal-case">
-        Showets freelancere skifter til det valgte setups, når rettelsen står på showet.
-      </p>
     </div>
   );
 }

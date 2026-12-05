@@ -102,8 +102,7 @@ function ApprovedByMe({ me }) {
         {rows.map(({ round, artist: a }) => (
           <tr key={`${round.id}-${a.artistId}`}>
             <td className="normal-case">
-              <span className="block font-medium">{a.name}</span>
-              <span className="text-muted">Kan rettes, indtil koordinatoren sender videre</span>
+              <span className="font-medium">{a.name}</span>
             </td>
             <td className="normal-case">{weekText(round)}</td>
             <td className="text-right">
