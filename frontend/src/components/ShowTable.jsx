@@ -34,6 +34,8 @@ function Cell({ className, children }) {
 
 const headers = ['Dato', 'Tid', 'Artist · setup', 'Venue', 'By', 'Status'];
 
+// Hierarki: dato og venue identificerer showet og står stærkest, artisten er sekundær, og tid, by, setup og
+// SystemOnes status er dæmpede opslagsværdier. Månedens streg står over gruppen, så måneden hører til sine shows.
 export default function ShowTable({ label, shows }) {
   const navigate = useNavigate();
   const months = Map.groupBy(shows, (s) => s.startDate.slice(0, 7));
@@ -41,11 +43,16 @@ export default function ShowTable({ label, shows }) {
   return (
     <div className="border border-ink bg-paper px-3">
       <Table label={label} headers={headers}>
-        {[...months].map(([month, rows]) => (
+        {[...months].map(([month, rows], i) => (
           <Fragment key={month}>
             <tr>
-              <th colSpan={headers.length} scope="colgroup" className="border-b border-ink pt-2 pb-1 text-left text-label leading-none font-normal">
-                {monthText(rows[0].startDate)} — {rows.length} {rows.length === 1 ? 'show' : 'shows'}
+              <th
+                colSpan={headers.length}
+                scope="colgroup"
+                className={`pt-5 pb-1 text-left text-label leading-none font-normal ${i === 0 ? '' : 'border-t border-ink'}`}
+              >
+                <span className="font-medium">{monthText(rows[0].startDate)}</span>{' '}
+                <span className="text-muted">· {rows.length} {rows.length === 1 ? 'show' : 'shows'}</span>
               </th>
             </tr>
             {rows.map((s) => (
@@ -56,13 +63,18 @@ export default function ShowTable({ label, shows }) {
                     {shortDate(s.startDate, s.endDate)}
                   </Link>
                 </td>
-                <Cell className="max-w-24">{s.timeText || '–'}</Cell>
-                <Cell className="max-w-64">{[s.artistName, s.setupName].filter(Boolean).join(' · ')}</Cell>
+                <Cell className="max-w-24 text-muted">{s.timeText || '–'}</Cell>
+                <td>
+                  <div className="max-w-64 truncate" title={[s.artistName, s.setupName].filter(Boolean).join(' · ')}>
+                    {s.artistName}
+                    {s.setupName && <span className="text-muted"> · {s.setupName}</span>}
+                  </div>
+                </td>
                 <Cell className="max-w-72 font-medium">{s.venue}</Cell>
-                <Cell className="max-w-40">{s.city}</Cell>
+                <Cell className="max-w-40 text-muted">{s.city}</Cell>
                 <td>
                   <div className="flex items-center gap-1.5">
-                    {s.systemoneStatus && <span>{s.systemoneStatus}</span>}
+                    {s.systemoneStatus && <span className="text-muted">{s.systemoneStatus}</span>}
                     <Badges show={s} />
                   </div>
                 </td>
