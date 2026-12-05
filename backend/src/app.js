@@ -4,8 +4,9 @@ import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { agentRouter } from './artists/agent.route.js';
 import { artistsRouter } from './artists/artists.route.js';
-import { importBody, importRouter } from './artists/import/import.route.js';
+import { importRouter } from './artists/import/import.route.js';
 import { setupsRouter } from './artists/setups.route.js';
 import { devLoginRouter } from './auth/employee/devLogin.route.js';
 import { freelancerCodeRouter } from './auth/freelancer/code.route.js';
@@ -13,7 +14,15 @@ import { logoutRouter } from './auth/logout.route.js';
 import { AUTH_IP_LIMIT, AUTH_IP_WINDOW_MIN } from './config/auth.js';
 import { query } from './db/pool.js';
 import { errorHandler, HttpError, notFoundApi } from './http/errors.js';
+import { importBody } from './import/importBody.js';
 import { requireAuth } from './http/session.js';
+import { changesRouter } from './shows/changes.route.js';
+import { checkupsRouter } from './shows/checkups.route.js';
+import { settingsRouter } from './settings/settings.route.js';
+import { correctionsRouter } from './shows/corrections.route.js';
+import { showImportRouter } from './shows/import/showImport.route.js';
+import { showsRouter } from './shows/shows.route.js';
+import { tasksRouter } from './tasks/tasks.route.js';
 import { employeesRouter } from './users/employees.route.js';
 import { freelancersRouter } from './users/freelancers.route.js';
 import { meRouter } from './users/me.route.js';
@@ -46,10 +55,10 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
   app.use(
-    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups'],
+    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks', '/api/employee-options', '/api/agent-checkups', '/api/settings'],
     requireAuth,
   );
-  app.use('/api/artist-imports', requireAuth, importBody);
+  app.use(['/api/artist-imports', '/api/show-imports'], requireAuth, importBody);
 
   app.use(
     OpenApiValidator.middleware({
@@ -77,8 +86,16 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(employeesRouter);
   app.use(freelancersRouter);
   app.use(artistsRouter);
+  app.use(agentRouter);
   app.use(setupsRouter);
   app.use(importRouter);
+  app.use(showImportRouter);
+  app.use(showsRouter);
+  app.use(changesRouter);
+  app.use(checkupsRouter);
+  app.use(correctionsRouter);
+  app.use(tasksRouter);
+  app.use(settingsRouter);
 
   app.use('/api', notFoundApi);
   app.use(errorHandler);

@@ -27,5 +27,5 @@ export default function useList(path) {
     return true;
   }
 
-  return { list, error, run };
+  return { list, error, run, load };
 }

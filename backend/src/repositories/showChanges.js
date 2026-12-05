@@ -1,0 +1,143 @@
+// Only changes the agent has not approved; approved ones are history and never touched again
+const CONFLICT = 'ON CONFLICT (show_id, kind, field_key) WHERE agent_approved_at IS NULL';
+// FR-014: a change that moves again goes back to the coordinator, even if it was sent to the agent
+const RESET = 'coordinator_approved_at = NULL, coordinator_approved_by = NULL, sent_to_agent_at = NULL';
+
+export async function pendingFor(client, showIds) {
+  const { rows } = await client.query(
+    `SELECT show_id AS "showId", kind, field_key AS field, old_value AS "oldValue"
+     FROM show_change WHERE show_id = ANY($1) AND agent_approved_at IS NULL`,
+    [showIds],
+  );
+  return rows;
+}
+
+// old_value is kept on conflict, so it stays the last approved value
+export async function upsertChanged(client, { showId, importId, field, oldValue, newValue }) {
+  await client.query(
+    `INSERT INTO show_change (show_id, import_id, kind, field_key, old_value, new_value)
+     VALUES ($1, $2, 'changed', $3, $4, $5)
+     ${CONFLICT} DO UPDATE SET import_id = EXCLUDED.import_id, new_value = EXCLUDED.new_value, ${RESET}`,
+    [showId, importId, field, oldValue, newValue],
+  );
+}
+
+// new, missing and returned; an existing one is reset, since the show it covers has changed
+export async function upsertKind(client, { showId, importId, kind }) {
+  await client.query(
+    `INSERT INTO show_change (show_id, import_id, kind) VALUES ($1, $2, $3)
+     ${CONFLICT} DO UPDATE SET import_id = EXCLUDED.import_id, ${RESET}`,
+    [showId, importId, kind],
+  );
+}
+
+export async function deletePending(client, showId, kind, field = null) {
+  await client.query(
+    `DELETE FROM show_change
+     WHERE show_id = $1 AND kind = $2 AND field_key IS NOT DISTINCT FROM $3 AND agent_approved_at IS NULL`,
+    [showId, kind, field],
+  );
+}
+
+// Fixed SQL per stage, never built from input. The agent stage only reaches sent changes, so an
+// agent never approves what the coordinator has not seen (FR-015).
+const STAGES = {
+  coordinator: {
+    pending: 'c.coordinator_approved_at IS NULL',
+    set: 'coordinator_approved_at = now(), coordinator_approved_by = $3',
+  },
+  agent: {
+    pending: 'c.sent_to_agent_at IS NOT NULL AND c.agent_approved_at IS NULL',
+    set: 'agent_approved_at = now(), agent_approved_by = $3',
+  },
+};
+
+// Row locks: a second approval waits, then finds the rows no longer pending and skips them
+export async function approve(client, { stage, showIds = null, artistId = null, actorUserId }) {
+  const { pending, set } = STAGES[stage];
+  const { rows } = await client.query(
+    `WITH locked AS (
+       SELECT c.id FROM show_change c
+       JOIN show s ON s.id = c.show_id
+       JOIN setup st ON st.id = s.setup_id
+       WHERE ${pending}
+         AND ($1::bigint[] IS NULL OR c.show_id = ANY($1))
+         AND ($2::bigint IS NULL OR st.artist_id = $2)
+       FOR UPDATE OF c
+     )
+     UPDATE show_change SET ${set} FROM locked WHERE show_change.id = locked.id
+     RETURNING show_change.id, show_change.show_id AS "showId", show_change.kind`,
+    [showIds, artistId, actorUserId],
+  );
+  return rows;
+}
+
+// import_id is the latest import that touched the change, so a re-touched change counts from then
+export async function awaitingCoordinator(client) {
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS changes, min(i.imported_at) AS "oldestImportAt"
+     FROM show_change c JOIN show_import i ON i.id = c.import_id
+     WHERE c.coordinator_approved_at IS NULL`,
+  );
+  return rows[0];
+}
+
+// FR-024: an artist is ready when nothing of theirs awaits the coordinator and none of the coordinator's
+// corrections is open (blockedArtistIds); agent corrections run in parallel (BPMN). The row locks make
+// a concurrent approval wait for the send. Returns the artists whose changes were sent.
+export async function sendReady(client, blockedArtistIds) {
+  const { rows } = await client.query(
+    `WITH pending AS (
+       SELECT c.id, c.coordinator_approved_at, c.sent_to_agent_at, st.artist_id
+       FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+       WHERE c.agent_approved_at IS NULL
+       FOR UPDATE OF c
+     ), ready AS (
+       SELECT artist_id FROM pending
+       WHERE NOT artist_id = ANY($1)
+       GROUP BY artist_id
+       HAVING bool_and(coordinator_approved_at IS NOT NULL) AND bool_or(sent_to_agent_at IS NULL)
+     )
+     UPDATE show_change c SET sent_to_agent_at = now()
+     FROM pending p JOIN ready r USING (artist_id)
+     WHERE c.id = p.id AND p.sent_to_agent_at IS NULL
+     RETURNING p.artist_id AS "artistId"`,
+    [blockedArtistIds],
+  );
+  return [...new Set(rows.map((r) => r.artistId))];
+}
+
+// One open check-up per artist (FR-025): its due date counts from the oldest send the agent has not
+// approved, so later sends do not extend it. A deactivated agent counts as none (FR-023).
+export async function openCheckups(client) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.name, min(c.sent_to_agent_at) AS "oldestSentAt", count(*)::int AS changes,
+            CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent
+     FROM show_change c
+     JOIN show s ON s.id = c.show_id
+     JOIN setup st ON st.id = s.setup_id
+     JOIN artist a ON a.id = st.artist_id
+     LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active
+     WHERE c.sent_to_agent_at IS NOT NULL AND c.agent_approved_at IS NULL
+     GROUP BY a.id, ag.id
+     ORDER BY a.name, a.id`,
+  );
+  return rows;
+}
+
+// An open check-up: changes sent to the agent and not yet approved by them (FR-018)
+export async function inCheckup(client, showId) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM show_change WHERE show_id = $1 AND sent_to_agent_at IS NOT NULL AND agent_approved_at IS NULL
+     ) AS open`,
+    [showId],
+  );
+  return rows[0].open;
+}
+
+// Anything the coordinator or the agent has yet to approve
+export async function anyPending(client) {
+  const { rows } = await client.query('SELECT EXISTS (SELECT 1 FROM show_change WHERE agent_approved_at IS NULL) AS pending');
+  return rows[0].pending;
+}

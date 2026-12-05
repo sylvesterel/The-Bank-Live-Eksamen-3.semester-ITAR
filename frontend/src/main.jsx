@@ -15,11 +15,20 @@ import Layout from './components/Layout.jsx';
 import ArtistImportPage from './pages/ArtistImportPage.jsx';
 import ArtistPage from './pages/ArtistPage.jsx';
 import ArtistsPage from './pages/ArtistsPage.jsx';
+import CheckupPage from './pages/CheckupPage.jsx';
+import CorrectionsPage from './pages/CorrectionsPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
+import FreelancerPage from './pages/FreelancerPage.jsx';
 import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MyShowsPage from './pages/MyShowsPage.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
+import ReviewPage from './pages/ReviewPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
+import ShowImportPage from './pages/ShowImportPage.jsx';
+import ShowPage from './pages/ShowPage.jsx';
+import ShowsPage from './pages/ShowsPage.jsx';
+import TasksPage from './pages/TasksPage.jsx';
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -35,10 +44,19 @@ const router = createBrowserRouter([
           { path: 'artister/import', element: <ArtistImportPage /> },
           { path: 'artister/:id', element: <ArtistPage /> },
           { path: 'freelancere', element: <FreelancersPage /> },
+          { path: 'freelancere/:id', element: <FreelancerPage /> },
+          { path: 'shows', element: <ShowsPage /> },
+          { path: 'shows/import', element: <ShowImportPage /> },
+          { path: 'shows/:id', element: <ShowPage /> },
+          { path: 'opgaver', element: <TasksPage /> },
+          { path: 'opgaver/godkend', element: <ReviewPage /> },
+          { path: 'opgaver/ret', element: <CorrectionsPage /> },
+          { path: 'opgaver/tjek-up/:artistId', element: <CheckupPage /> },
           {
             element: <RequireUser kind="employee" role="admin" />,
             children: [
               { path: 'medarbejdere', element: <EmployeesPage /> },
+              { path: 'indstillinger', element: <SettingsPage /> },
             ],
           },
         ],

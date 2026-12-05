@@ -1,0 +1,110 @@
+import { parseSystemoneName } from '../../artists/systemoneName.js';
+import { withTransaction } from '../../db/pool.js';
+import { HttpError, rethrowConflict } from '../../http/errors.js';
+import * as artists from '../../repositories/artists.js';
+import * as imports from '../../repositories/imports.js';
+import * as securityEvents from '../../repositories/securityEvents.js';
+import * as setups from '../../repositories/setups.js';
+import * as showChanges from '../../repositories/showChanges.js';
+import * as shows from '../../repositories/shows.js';
+import { closeUpToDate, ensureMondayTask } from '../../tasks/mondayTask.js';
+import { applyCorrections, correctPairs } from './applyCorrections.js';
+import { missingOf, readShowPlan } from './planShowImport.js';
+import { describe, diffPair, summarize } from './showDiff.js';
+
+const CHANGED = 'Data er ændret siden forhåndsvisningen. Upload filen igen.';
+// The same answer for an unknown show and one that is not a candidate, so ids reveal nothing
+const BAD_CHOICES = 'Vælg et af de foreslåede shows eller "Nyt show" for hvert muligt match';
+const badChoices = () => new HttpError(400, 'bad_request', BAD_CHOICES);
+
+// matches is "row:showId|new,…" (pattern in openapi.yaml) and must cover exactly the possible matches
+function resolveChoices({ pairs, possible, unmatchedRows, unmatchedShows }, matches, today) {
+  const choices = new Map();
+  for (const part of matches ? matches.split(',') : []) {
+    const [row, choice] = part.split(':');
+    if (choices.has(row)) throw badChoices();
+    choices.set(row, choice);
+  }
+  if (choices.size !== possible.length) throw badChoices();
+
+  const chosen = [];
+  const newRows = [...unmatchedRows];
+  for (const { row, candidates } of possible) {
+    const choice = choices.get(String(row.row));
+    const show = candidates.find((s) => String(s.id) === choice);
+    if (choice === 'new') newRows.push(row);
+    else if (show && !chosen.some((p) => p.show === show)) chosen.push({ row, show });
+    else throw badChoices();
+  }
+  const missing = missingOf(unmatchedShows.filter((s) => !chosen.some((p) => p.show === s)), today);
+  return { pairs: [...pairs, ...chosen], newRows, missing };
+}
+
+// The extract is SystemOne's truth, so the show takes the new values at once; the change rows are
+// what the coordinator and agent approve afterwards (FR-011, FR-014)
+async function applyPair(client, { row, show, quiet }, pending, values, importId) {
+  const showId = show.id;
+  const { diffs: all, absorbedBy } = diffPair(row, show, pending, quiet);
+  if (all.length) await shows.updateFields(client, showId, values);
+  // A quiet field that reverts still removes the change it makes stale
+  const diffs = all.filter((d) => d.revert || !d.quiet);
+  if (show.presence !== 'present') {
+    if (show.presence === 'missing') await showChanges.deletePending(client, showId, 'missing');
+    await shows.setPresence(client, showId, 'present');
+  }
+  if (absorbedBy) {
+    if (diffs.length || show.presence === 'cancelled') await showChanges.upsertKind(client, { showId, importId, kind: absorbedBy });
+    return;
+  }
+  for (const { field, from, to, revert } of diffs) {
+    if (revert) await showChanges.deletePending(client, showId, 'changed', field);
+    else await showChanges.upsertChanged(client, { showId, importId, field, oldValue: from, newValue: to });
+  }
+}
+
+async function execute(client, resolved, work, actorUserId) {
+  const importId = await shows.insertImport(client, actorUserId);
+  const setupIds = new Map(work.setupIds);
+  // An agent's setup that the import keeps (applyCorrections.js) need not be in the file
+  for (const { show } of resolved.pairs) setupIds.set(show.setup, show.setupId);
+  for (const systemoneName of work.newSetups) {
+    const { artistName, setupName } = parseSystemoneName(systemoneName);
+    const artistId = await artists.findOrCreateByName(client, artistName);
+    setupIds.set(systemoneName, await setups.insert(client, { artistId, name: setupName, systemoneName }));
+  }
+  const values = (row) => ({ ...row, setupId: setupIds.get(row.setup) });
+
+  for (const row of resolved.newRows) {
+    const showId = await shows.insert(client, values(row));
+    await showChanges.upsertKind(client, { showId, importId, kind: 'new' });
+  }
+  for (const pair of resolved.pairs) {
+    await applyPair(client, pair, work.pendingByShow.get(pair.show.id), values(pair.row), importId);
+  }
+  await applyCorrections(client, resolved.pairs, actorUserId);
+  for (const { id } of resolved.missing) {
+    await showChanges.upsertKind(client, { showId: id, importId, kind: 'missing' });
+    await shows.setPresence(client, id, 'missing');
+  }
+}
+
+// The plan is recomputed under the lock; the token proves it is the one the coordinator saw (FR-006)
+export function applyShowImport(buffer, token, matches, actorUserId) {
+  return withTransaction(async (client) => {
+    await imports.lock(client);
+    await ensureMondayTask(client, new Date());
+    const { token: current, errors, possible, work } = await readShowPlan(client, buffer);
+    if (errors.length) throw new HttpError(400, 'bad_request', 'Filen har ugyldige rækker. Ret dem, og upload igen.');
+    if (current !== token) throw new HttpError(409, 'conflict', CHANGED);
+    const chosen = resolveChoices(work.match, matches, work.today);
+    const resolved = { ...chosen, pairs: correctPairs(chosen.pairs, work.openByShow) };
+    // A manual change committed after the plan was read can still collide with it
+    await execute(client, resolved, work, actorUserId).catch(rethrowConflict(CHANGED));
+    await securityEvents.record(client, 'shows_imported', { actorUserId });
+
+    const summary = summarize(describe(resolved, work.pendingByShow, work.newSetups), possible.length);
+    const upToDate = ['new', 'changed', 'missing', 'returned', 'newSetups'].every((key) => summary[key] === 0);
+    if (upToDate) await closeUpToDate(client, actorUserId);
+    return { summary, upToDate };
+  });
+}

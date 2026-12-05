@@ -16,6 +16,15 @@ export async function findByNames(client, names) {
   return rows;
 }
 
+// Case-insensitive, so the import can refuse a name that differs only in case (FR-004)
+export async function findByNamesInsensitive(client, names) {
+  const { rows } = await client.query(
+    'SELECT id, name FROM artist WHERE lower(name) = ANY(SELECT lower(n) FROM unnest($1::text[]) n)',
+    [names],
+  );
+  return rows;
+}
+
 export async function list(client) {
   const { rows } = await client.query(
     `SELECT a.id, a.name, COALESCE((
@@ -41,7 +50,9 @@ export async function findDetail(client, id) {
          ), '[]') AS members
          FROM setup s WHERE s.artist_id = a.id
        ) x
-     ), '[]') AS setups
+     ), '[]') AS setups,
+     (SELECT json_build_object('id', u.id, 'name', u.name, 'active', u.is_active)
+      FROM app_user u WHERE u.id = a.agent_user_id) AS agent
      FROM artist a
      WHERE a.id = $1`,
     [id],
@@ -49,7 +60,22 @@ export async function findDetail(client, id) {
   return rows[0] ?? null;
 }
 
-// Transaction-scoped, so two imports run one after the other and each plans on the other's result
-export async function lockImports(client) {
-  await client.query("SELECT pg_advisory_xact_lock(hashtext('artist_import'))");
+export async function setAgent(client, id, userId) {
+  const { rowCount } = await client.query('UPDATE artist SET agent_user_id = $2 WHERE id = $1', [id, userId]);
+  return rowCount === 1;
+}
+
+// The artist's active agent, else the coordinator: a deactivated agent counts as none (FR-023, FR-025)
+export async function checkupRecipients(client, ids, coordinatorId) {
+  const { rows } = await client.query(
+    `SELECT a.id AS "artistId", a.name AS "artistName", COALESCE(ag.id, co.id) AS "assigneeUserId",
+            COALESCE(ag.email, co.email) AS email, ag.id IS NULL AS "missingAgent"
+     FROM artist a
+     LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active
+     JOIN app_user co ON co.id = $2
+     WHERE a.id = ANY($1)
+     ORDER BY a.name, a.id`,
+    [ids, coordinatorId],
+  );
+  return rows;
 }

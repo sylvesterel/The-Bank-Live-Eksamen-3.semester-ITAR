@@ -1,0 +1,102 @@
+// Values are stored as parsed by fields.js; the service turns them into display text
+const SELECT_CORRECTION = `
+  SELECT c.id, c.show_id AS "showId", c.field_key AS field, c.systemone_value AS "systemoneValue",
+         c.corrected_value AS "correctedValue",
+         CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.name) END AS "createdBy",
+         c.created_at AS "createdAt", c.applied_at IS NOT NULL AS applied, c.resolution,
+         c.reject_reason AS "rejectReason"
+  FROM correction c
+  LEFT JOIN app_user u ON u.id = c.created_by`;
+
+const OPEN = 'c.resolution IS NULL';
+
+// Open ones first, then the newest, so the show page leads with what still needs doing
+export async function forShow(client, showId) {
+  const { rows } = await client.query(
+    `${SELECT_CORRECTION} WHERE c.show_id = $1 ORDER BY c.resolution IS NOT NULL, c.created_at DESC, c.id DESC`,
+    [showId],
+  );
+  return rows;
+}
+
+export async function findById(client, id) {
+  const { rows } = await client.query(`${SELECT_CORRECTION} WHERE c.id = $1`, [id]);
+  return rows[0] ?? null;
+}
+
+// In the order of the tour plan, so the coordinator works through SystemOne show by show
+export async function listOpen(client) {
+  const { rows } = await client.query(
+    `SELECT x.*,
+            json_build_object('id', s.id, 'startDate', s.start_date::text, 'endDate', s.end_date::text, 'venue', s.venue) AS show,
+            json_build_object('id', a.id, 'name', a.name) AS artist
+     FROM (${SELECT_CORRECTION} WHERE ${OPEN}) x
+     JOIN show s ON s.id = x."showId"
+     JOIN setup st ON st.id = s.setup_id
+     JOIN artist a ON a.id = st.artist_id
+     ORDER BY s.start_date, s.id, x.id`,
+  );
+  return rows;
+}
+
+export async function openForShows(client, showIds) {
+  const { rows } = await client.query(
+    `SELECT c.id, c.show_id AS "showId", c.field_key AS field, c.systemone_value AS "systemoneValue",
+            c.corrected_value AS "correctedValue", c.applied_at IS NOT NULL AS applied
+     FROM correction c WHERE ${OPEN} AND c.show_id = ANY($1) ORDER BY c.id`,
+    [showIds],
+  );
+  return rows;
+}
+
+// FR-019: one open correction per field. systemone_value is kept on conflict, since only an import
+// may move it, and a rejected agent correction must restore what SystemOne really has.
+export async function upsertOpen(client, { showId, field, systemoneValue, correctedValue, createdBy, applied }) {
+  const { rows } = await client.query(
+    `INSERT INTO correction (show_id, field_key, systemone_value, corrected_value, created_by, applied_at)
+     VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() END)
+     ON CONFLICT (show_id, field_key) WHERE resolution IS NULL DO UPDATE SET
+       corrected_value = EXCLUDED.corrected_value, created_by = EXCLUDED.created_by,
+       created_at = EXCLUDED.created_at, applied_at = EXCLUDED.applied_at
+     RETURNING id`,
+    [showId, field, systemoneValue, correctedValue, createdBy, applied],
+  );
+  return rows[0].id;
+}
+
+// Only open ones, so a repeated click resolves nothing twice. "applied" is the state before, which
+// tells the service whether the show still needs the corrected value (done) or the old one (rejected).
+export async function resolve(client, ids, resolution, actorUserId, reason = null) {
+  const { rows } = await client.query(
+    `UPDATE correction c SET resolution = $2, resolved_by = $3, resolved_at = now(), reject_reason = $4,
+       applied_at = CASE WHEN $2 = 'done' THEN COALESCE(c.applied_at, now()) ELSE c.applied_at END
+     WHERE c.id = ANY($1) AND ${OPEN}
+     RETURNING c.id, c.show_id AS "showId", c.field_key AS field, c.systemone_value AS "systemoneValue",
+               c.corrected_value AS "correctedValue", old.applied_at IS NOT NULL AS applied`,
+    [ids, resolution, actorUserId, reason],
+  );
+  return rows;
+}
+
+// SystemOne moved to a third value: the show takes it, so the correction is no longer applied (FR-021)
+export async function updateSystemoneValue(client, id, value) {
+  await client.query('UPDATE correction SET systemone_value = $2, applied_at = NULL WHERE id = $1', [id, value]);
+}
+
+// FR-024: only coordinator corrections (not yet on the show) hold an artist back; agent ones run in
+// parallel with SystemOne (BPMN)
+export async function openCoordinatorArtistIds(client) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT st.artist_id AS id
+     FROM correction c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+     WHERE ${OPEN} AND c.applied_at IS NULL ORDER BY st.artist_id`,
+  );
+  return rows.map((r) => r.id);
+}
+
+export async function openSummary(client) {
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS corrections, min(c.created_at) AS "oldestCreatedAt" FROM correction c WHERE ${OPEN}`,
+  );
+  return rows[0];
+}

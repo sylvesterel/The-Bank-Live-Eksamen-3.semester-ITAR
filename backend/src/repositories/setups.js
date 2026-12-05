@@ -71,3 +71,12 @@ export async function membersOf(client, setupIds) {
   );
   return rows;
 }
+
+// Case-insensitive, so the import can refuse a name that differs only in case (FR-004)
+export async function findBySystemoneNames(client, names) {
+  const { rows } = await client.query(
+    `${SELECT_SETUP} WHERE lower(s.systemone_name) = ANY(SELECT lower(n) FROM unnest($1::text[]) n)`,
+    [names],
+  );
+  return rows;
+}

@@ -77,3 +77,11 @@ export async function lockActiveAdmins(client) {
   );
   return rows.map((r) => r.user_id);
 }
+
+// For choosing an agent or coordinator; GET /employees is for administrators only
+export async function listActiveOptions(client) {
+  const { rows } = await client.query(
+    'SELECT u.id, u.name FROM employee e JOIN app_user u ON u.id = e.user_id WHERE u.is_active ORDER BY u.name, u.id',
+  );
+  return rows;
+}

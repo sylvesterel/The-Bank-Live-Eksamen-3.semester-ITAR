@@ -60,7 +60,11 @@ export default function FreelancersPage() {
           <Table label="Freelancere" headers={['Navn', 'Mail', 'Telefon', 'Setups', 'Status', 'Handling']}>
             {list.map((f) => (
               <tr key={f.id}>
-                <td className="font-display text-lg font-semibold normal-case">{f.name}</td>
+                <td className="font-display text-lg font-semibold normal-case">
+                  <Link to={`/freelancere/${f.id}`} className="underline underline-offset-4 hover:bg-mint">
+                    {f.name}
+                  </Link>
+                </td>
                 <td className="normal-case">{f.email}</td>
                 <td className="whitespace-nowrap">{f.phone}</td>
                 <td>

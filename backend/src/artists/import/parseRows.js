@@ -1,4 +1,4 @@
-import { HttpError } from '../../http/errors.js';
+import { columnIndexes } from '../../import/table.js';
 import { normalizeEmail } from '../../users/email.js';
 import { parseSystemoneName } from '../systemoneName.js';
 
@@ -9,19 +9,6 @@ const COLUMNS = { systemone: 'Artist', name: 'Navn', email: 'Email', phone: 'Tel
 const PHONE = /^\+?[0-9 ]{6,30}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX = { name: 200, email: 254, relation: 100 };
-
-function columnIndexes(header) {
-  const lower = header.map((cell) => cell.toLowerCase());
-  const index = Object.fromEntries(
-    Object.entries(COLUMNS).map(([key, label]) => [key, lower.indexOf(label.toLowerCase())]),
-  );
-  const missing = Object.keys(COLUMNS).filter((key) => index[key] < 0);
-  if (missing.length) {
-    const noun = missing.length > 1 ? 'kolonnerne' : 'kolonnen';
-    throw new HttpError(400, 'bad_request', `Filen mangler ${noun} ${missing.map((k) => COLUMNS[k]).join(', ')}`);
-  }
-  return index;
-}
 
 function validate(get) {
   const problems = [];
@@ -54,7 +41,7 @@ function dropConflicts(rows, keyOf, valueOf, message, errors) {
 // Row numbers count the header as row 1, like Excel does
 export function parseRows(table) {
   const [header, ...body] = table;
-  const index = columnIndexes(header);
+  const index = columnIndexes(header, COLUMNS);
   const errors = [];
   let rows = [];
   body.forEach((cells, i) => {

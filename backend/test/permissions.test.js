@@ -1,23 +1,33 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { previewImport } from '../src/artists/import/planImport.js';
+import { getPool, query } from '../src/db/pool.js';
+import { upsertOpen } from '../src/repositories/corrections.js';
+import { previewShowImport } from '../src/shows/import/planShowImport.js';
 import {
   api,
   createEmployee,
   createFreelancer,
   createMember,
   createSetup,
+  createShow,
   resetDb,
   sessionFor,
+  setCoordinator,
   startTestApp,
 } from './helpers.js';
 
-// SC-005: every protected operation in openapi.yaml against the "Rettigheder" table in spec.md
+// SC-005 (001) and SC-007 (002): every protected operation in openapi.yaml against the permission
+// tables in the specs
 let app;
+let coordinator;
 
 before(async () => {
   app = await startTestApp();
   await resetDb();
+  // "Send til agenter" answers 409 without one
+  coordinator = await createEmployee();
+  await setCoordinator(coordinator.id);
 });
 after(() => app.close());
 
@@ -30,6 +40,27 @@ const importFile = () =>
 const plannedImport = async () => {
   const file = importFile();
   return { file, token: (await previewImport(file)).token };
+};
+
+// A new artist, venue and city each time, so the row never looks like an earlier show
+const SHOW_HEADER = 'Venue;By;Start Dato;Slut Dato;Tidspunkt;Setlængde;Artist;Setup;Noter;Scene;Status;Honorar;Breakeven;Valuta;Synlighed';
+const showFile = () =>
+  Buffer.from(`${SHOW_HEADER}\nVenue ${++n};By ${n};01.06.2031;;20.00;;Perm ${n} - Band;Band;;;Bekræftet;1000;;DKK;IE-`);
+const plannedShowImport = async () => {
+  const file = showFile();
+  return { file, token: (await previewShowImport(file)).token };
+};
+const openCorrection = async () => {
+  const { id: showId } = await createShow();
+  const correction = { showId, field: 'city', systemoneValue: 'Testby', correctedValue: 'Andenby', createdBy: null, applied: false };
+  return { id: await upsertOpen(getPool(), correction) };
+};
+// At most one Monday task is open, so the one before is closed first
+let week = 0;
+const openMondayTask = async () => {
+  await query("UPDATE monday_task SET outcome = 'skipped', closed_at = now() WHERE outcome IS NULL");
+  await query("INSERT INTO monday_task (week_start) VALUES (DATE '2000-01-03' + 7 * $1::int)", [++week]);
+  return {};
 };
 
 const actors = {
@@ -139,6 +170,42 @@ const operations = [
     expect: { anonym: 401, freelancer: 403, medarbejder: 200, administrator: 200 },
   },
 ];
+
+// 002: internal employees may do everything but choose the coordinator (contracts/README.md)
+const internal = (status) => ({ anonym: 401, freelancer: 403, medarbejder: status, administrator: status });
+const reject = { reason: 'Forkert' };
+const correction = { field: 'city', value: 'Andenby', checkup: false };
+operations.push(
+  { method: 'POST', path: '/api/show-imports/preview', type: 'text/csv', body: showFile, expect: internal(200) },
+  {
+    method: 'POST',
+    path: '/api/show-imports/apply?token=:token',
+    type: 'text/csv',
+    target: plannedShowImport,
+    body: (target) => target.file,
+    expect: internal(200),
+  },
+  { method: 'GET', path: '/api/shows', expect: internal(200) },
+  { method: 'GET', path: '/api/shows/:id', target: createShow, expect: internal(200) },
+  { method: 'GET', path: '/api/freelancers/:id/shows', target: createFreelancer, expect: internal(200) },
+  { method: 'POST', path: '/api/show-changes/approve', body: () => ({ stage: 'coordinator', showIds: [] }), expect: internal(200) },
+  { method: 'POST', path: '/api/shows/:id/corrections', target: createShow, body: () => correction, expect: internal(201) },
+  { method: 'GET', path: '/api/corrections', expect: internal(200) },
+  { method: 'POST', path: '/api/corrections/done', body: () => ({ ids: [999999] }), expect: internal(200) },
+  { method: 'POST', path: '/api/corrections/:id/reject', target: openCorrection, body: () => reject, expect: internal(204) },
+  { method: 'POST', path: '/api/agent-checkups/send', expect: internal(200) },
+  { method: 'GET', path: '/api/tasks', expect: internal(200) },
+  { method: 'POST', path: '/api/tasks/monday/skip', target: openMondayTask, expect: internal(204) },
+  { method: 'GET', path: '/api/employee-options', expect: internal(200) },
+  { method: 'PUT', path: '/api/artists/:artistId/agent', target: createSetup, body: () => ({ userId: null }), expect: internal(204) },
+  { method: 'GET', path: '/api/settings', expect: internal(200) },
+  {
+    method: 'PUT',
+    path: '/api/settings',
+    body: () => ({ responsibleCoordinatorUserId: coordinator.id }),
+    expect: { anonym: 401, freelancer: 403, medarbejder: 403, administrator: 204 },
+  },
+);
 
 for (const op of operations) {
   for (const [actor, status] of Object.entries(op.expect)) {
