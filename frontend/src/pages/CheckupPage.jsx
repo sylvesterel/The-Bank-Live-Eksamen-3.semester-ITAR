@@ -79,7 +79,6 @@ function Checkup({ artistId }) {
       <PageHead
         crumbs={[['/opgaver', 'Opgaver']]}
         title={`Tjek-up: ${artistName}`}
-        compact
         action={
           pending.length > 0 && (
             <Button onClick={approve}>
@@ -92,7 +91,7 @@ function Checkup({ artistId }) {
       {/* key: hentes igen, når en godkendelse flytter shows fra den ene del til den anden. */}
       <CheckupProgress key={pending.length} artistId={artistId} />
       <ErrorText>{error}</ErrorText>
-      {!loaded && !error && <p className="text-muted">Henter shows …</p>}
+      {!loaded && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {loaded && all.length === 0 && <EmptyState>Ingen shows venter på tjek-up for {artistName}.</EmptyState>}
 
       {all.length > 0 && (

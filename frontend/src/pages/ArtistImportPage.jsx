@@ -63,7 +63,6 @@ export default function ArtistImportPage() {
     <>
       <PageHead
         title="Importér artister"
-        compact
         crumbs={[['/artister', 'Artister']]}
         action={
           preview && (

@@ -11,9 +11,9 @@ export default function CorrectionsPage() {
 
   return (
     <>
-      <PageHead title="Ret i SystemOne" compact crumbs={[['/opgaver', 'Opgaver']]} />
+      <PageHead title="Ret i SystemOne" crumbs={[['/opgaver', 'Opgaver']]} />
       <ErrorText>{error}</ErrorText>
-      {corrections === null && !error && <p className="text-muted">Henter rettelser …</p>}
+      {corrections === null && !error && <p className="text-muted normal-case">Henter rettelser …</p>}
       {corrections?.length === 0 && <EmptyState>Der er ingen åbne rettelser uden for ugens runde.</EmptyState>}
       {corrections?.length > 0 && (
         <section className="border border-ink bg-paper p-7">

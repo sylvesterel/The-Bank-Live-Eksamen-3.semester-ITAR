@@ -44,7 +44,7 @@ export function Counters({ summary, kinds: counted = kinds }) {
       {shown.map(({ key, label }) => (
         <div key={key} className="flex flex-col gap-1 border-l border-ink px-5 first:border-l-0 first:pl-0">
           <dt className="text-label text-muted">{label}</dt>
-          <dd className="font-display text-5xl font-semibold tracking-[-.03em]">{summary[key]}</dd>
+          <dd className="font-display text-5xl font-semibold tracking-display">{summary[key]}</dd>
         </div>
       ))}
     </dl>
