@@ -38,3 +38,36 @@ export async function deletePending(client, showId, kind, field = null) {
     [showId, kind, field],
   );
 }
+
+// Fixed SQL per stage, never built from input. The agent stage only reaches sent changes, so an
+// agent never approves what the coordinator has not seen (FR-015).
+const STAGES = {
+  coordinator: {
+    pending: 'c.coordinator_approved_at IS NULL',
+    set: 'coordinator_approved_at = now(), coordinator_approved_by = $3',
+  },
+  agent: {
+    pending: 'c.sent_to_agent_at IS NOT NULL AND c.agent_approved_at IS NULL',
+    set: 'agent_approved_at = now(), agent_approved_by = $3',
+  },
+};
+
+// Row locks: a second approval waits, then finds the rows no longer pending and skips them
+export async function approve(client, { stage, showIds = null, artistId = null, actorUserId }) {
+  const { pending, set } = STAGES[stage];
+  const { rows } = await client.query(
+    `WITH locked AS (
+       SELECT c.id FROM show_change c
+       JOIN show s ON s.id = c.show_id
+       JOIN setup st ON st.id = s.setup_id
+       WHERE ${pending}
+         AND ($1::bigint[] IS NULL OR c.show_id = ANY($1))
+         AND ($2::bigint IS NULL OR st.artist_id = $2)
+       FOR UPDATE OF c
+     )
+     UPDATE show_change SET ${set} FROM locked WHERE show_change.id = locked.id
+     RETURNING show_change.id, show_change.show_id AS "showId", show_change.kind`,
+    [showIds, artistId, actorUserId],
+  );
+  return rows;
+}

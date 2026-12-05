@@ -474,6 +474,31 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /show-changes/approve:
+    post:
+      summary: 'Godkend afventende ændringer. Koordinatoren: valgte shows, én artist eller alt. Agenten: sendte ændringer i én artists tjek-up (interne).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/CoordinatorApproval'
+                - $ref: '#/components/schemas/AgentApproval'
+      responses:
+        '200':
+          description: Antal godkendte ændringer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approved]
+                properties:
+                  approved: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     session:
@@ -929,3 +954,26 @@ components:
         applied: { type: boolean, description: 'Showet har allerede værdien (agentrettelse)' }
         resolution: { type: string, nullable: true, enum: [done, import, rejected, null] }
         rejectReason: { type: string, nullable: true }
+    ShowIds:
+      type: array
+      maxItems: 10000
+      items: { type: integer, format: int64, minimum: 1 }
+      description: 'Kun ændringer på disse shows. UI sender altid de viste, så intet usét godkendes.'
+    CoordinatorApproval:
+      type: object
+      additionalProperties: false
+      required: [stage]
+      description: Uden showIds og artistId godkendes alt, der afventer koordinatoren
+      properties:
+        stage: { type: string, enum: [coordinator] }
+        showIds: { $ref: '#/components/schemas/ShowIds' }
+        artistId: { type: integer, format: int64, minimum: 1 }
+    AgentApproval:
+      type: object
+      additionalProperties: false
+      required: [stage, artistId]
+      description: Kun artistens tjek-up, dvs. sendte og ikke agentgodkendte ændringer
+      properties:
+        stage: { type: string, enum: [agent] }
+        artistId: { type: integer, format: int64, minimum: 1 }
+        showIds: { $ref: '#/components/schemas/ShowIds' }
