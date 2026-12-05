@@ -6,7 +6,7 @@ import { NavigationNotice } from '../components/Notice.jsx';
 import Overdue from '../components/Overdue.jsx';
 import PageHead from '../components/PageHead.jsx';
 import { MiniPipeline, weekText } from '../components/RoundPipeline.jsx';
-import Table from '../components/Table.jsx';
+import Table, { LinkRow } from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { plural } from '../format.js';
 import useList from '../useList.js';
@@ -57,11 +57,11 @@ export const Due = ({ task }) => <Overdue at={task.dueAt} overdue={task.overdue}
 
 function TaskTable({ label, tasks }) {
   return (
-    <Table label={label} headers={['Opgave', 'Ansvarlig', 'Frist', '']}>
+    <Table label={label} headers={['Opgave', 'Ansvarlig', 'Frist', '']} framed>
       {tasks.map((task) => {
         const { title, to } = taskLink(task);
         return (
-          <tr key={taskKey(task)}>
+          <LinkRow key={taskKey(task)} to={to}>
             <td className="normal-case">
               <span className="block font-medium">{title}</span>
               <Details task={task} />
@@ -76,7 +76,7 @@ function TaskTable({ label, tasks }) {
                 Fortsæt <span aria-hidden="true">→</span>
               </Button>
             </td>
-          </tr>
+          </LinkRow>
         );
       })}
     </Table>
@@ -93,23 +93,21 @@ function ApprovedByMe({ me }) {
     : [];
   if (rows.length === 0) return null;
   return (
-    <div className="border border-ink bg-paper px-7 pb-7">
-      <Table label="Godkendt af mig" headers={['Godkendt af mig', 'Runde', '']}>
-        {rows.map(({ round, artist: a }) => (
-          <tr key={`${round.id}-${a.artistId}`}>
-            <td className="normal-case">
-              <span className="font-medium">{a.name}</span>
-            </td>
-            <td className="normal-case">{weekText(round)}</td>
-            <td className="text-right">
-              <Button as={Link} to={`/opgaver/tjek-up/${a.artistId}`} variant="ghost" size="sm">
-                Ret <span aria-hidden="true">→</span>
-              </Button>
-            </td>
-          </tr>
-        ))}
-      </Table>
-    </div>
+    <Table label="Godkendt af mig" headers={['Godkendt af mig', 'Runde', '']} framed>
+      {rows.map(({ round, artist: a }) => (
+        <LinkRow key={`${round.id}-${a.artistId}`} to={`/opgaver/tjek-up/${a.artistId}`}>
+          <td className="normal-case">
+            <span className="font-medium">{a.name}</span>
+          </td>
+          <td className="normal-case">{weekText(round)}</td>
+          <td className="text-right">
+            <Button as={Link} to={`/opgaver/tjek-up/${a.artistId}`} variant="ghost" size="sm">
+              Ret <span aria-hidden="true">→</span>
+            </Button>
+          </td>
+        </LinkRow>
+      ))}
+    </Table>
   );
 }
 
@@ -146,9 +144,7 @@ export default function TasksPage() {
         <EmptyState>{tab === 'alle' ? 'Der er ingen åbne opgaver.' : 'Du har ingen åbne opgaver.'}</EmptyState>
       )}
       {shown?.length > 0 && (
-        <div className="border border-ink bg-paper px-7 pb-7">
-          <TaskTable label={tab === 'alle' ? 'Alle åbne opgaver' : 'Mine opgaver'} tasks={shown} />
-        </div>
+        <TaskTable label={tab === 'alle' ? 'Alle åbne opgaver' : 'Mine opgaver'} tasks={shown} />
       )}
       <ApprovedByMe me={me} />
     </>
