@@ -1,4 +1,4 @@
-import { addWorkdays, CORRECTIONS_WORKDAYS, REVIEW_WORKDAYS } from '../config/tasks.js';
+import { addWorkdays, CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, REVIEW_WORKDAYS } from '../config/tasks.js';
 import { openSummary } from '../repositories/corrections.js';
 import * as showChanges from '../repositories/showChanges.js';
 
@@ -16,4 +16,16 @@ export async function corrections(client) {
   const { corrections: count, oldestCreatedAt } = await openSummary(client);
   if (!count) return [];
   return [{ type: 'corrections', dueAt: addWorkdays(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { corrections: count } }];
+}
+
+// agent is null without an active agent; the coordinator then answers for it (FR-025)
+export async function checkups(client) {
+  return (await showChanges.openCheckups(client)).map(({ id, name, oldestSentAt, changes, agent }) => ({
+    type: 'checkup',
+    artist: { id, name },
+    missingAgent: !agent,
+    agent,
+    dueAt: addWorkdays(oldestSentAt, CHECKUP_WORKDAYS),
+    counts: { changes },
+  }));
 }

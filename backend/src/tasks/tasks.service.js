@@ -10,12 +10,13 @@ const isMine = (assignee, user) => (assignee.kind === 'user' ? assignee.id === u
 export async function listTasks(client, user, now) {
   const { responsibleCoordinator: c } = await settings.get(client);
   const coordinator = c ? { kind: 'user', id: c.id, name: c.name } : ADMINS;
-  const tasks = [...(await derived.review(client)), ...(await derived.corrections(client))];
-  return tasks.map(({ dueAt, ...task }) => ({
-    ...task,
-    assignee: coordinator,
-    dueAt: dueAt.toISOString(),
-    overdue: now > dueAt,
-    mine: isMine(coordinator, user),
-  }));
+  const tasks = [
+    ...(await derived.review(client)),
+    ...(await derived.corrections(client)),
+    ...(await derived.checkups(client)),
+  ];
+  return tasks.map(({ dueAt, agent, ...task }) => {
+    const assignee = agent ? { kind: 'user', ...agent } : coordinator;
+    return { ...task, assignee, dueAt: dueAt.toISOString(), overdue: now > dueAt, mine: isMine(assignee, user) };
+  });
 }

@@ -107,6 +107,24 @@ export async function sendReady(client, blockedArtistIds) {
   return [...new Set(rows.map((r) => r.artistId))];
 }
 
+// One open check-up per artist (FR-025): its due date counts from the oldest send the agent has not
+// approved, so later sends do not extend it. A deactivated agent counts as none (FR-023).
+export async function openCheckups(client) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.name, min(c.sent_to_agent_at) AS "oldestSentAt", count(*)::int AS changes,
+            CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent
+     FROM show_change c
+     JOIN show s ON s.id = c.show_id
+     JOIN setup st ON st.id = s.setup_id
+     JOIN artist a ON a.id = st.artist_id
+     LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active
+     WHERE c.sent_to_agent_at IS NOT NULL AND c.agent_approved_at IS NULL
+     GROUP BY a.id, ag.id
+     ORDER BY a.name, a.id`,
+  );
+  return rows;
+}
+
 // An open check-up: changes sent to the agent and not yet approved by them (FR-018)
 export async function inCheckup(client, showId) {
   const { rows } = await client.query(
