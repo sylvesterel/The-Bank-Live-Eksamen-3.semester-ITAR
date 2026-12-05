@@ -44,9 +44,18 @@ export const fieldGroups = [
   },
 ];
 
-// Ændringer, der gælder hele showet og derfor ikke hører til et felt.
-export const showChangeText = {
-  new: 'Nyt show i SystemOne',
-  missing: 'Findes ikke længere i SystemOne',
-  returned: 'Tilbage i SystemOne',
+// Ændringernes slags (show_change.kind, importens grupper) og alle de tekster, de vises med: mærket, gruppens
+// titel, antallet ("1 ny", "2 nye") og, for dem der gælder hele showet, sætningen.
+export const changeKinds = {
+  new: { badge: 'Ny', title: 'Nye shows', one: 'ny', many: 'nye', text: 'Nyt show i SystemOne' },
+  changed: { badge: 'Ændret', title: 'Ændrede shows', one: 'ændret', many: 'ændrede' },
+  missing: { badge: 'Mangler', title: 'Mangler i SystemOne', one: 'mangler', many: 'mangler', text: 'Findes ikke længere i SystemOne' },
+  returned: { badge: 'Tilbage', title: 'Tilbage i SystemOne', one: 'tilbage', many: 'tilbage', text: 'Tilbage i SystemOne' },
 };
+
+// Ændringer, der gælder hele showet og derfor ikke hører til et felt.
+export const showChangeText = Object.fromEntries(
+  Object.entries(changeKinds)
+    .filter(([, kind]) => kind.text)
+    .map(([key, kind]) => [key, kind.text]),
+);

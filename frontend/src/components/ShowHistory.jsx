@@ -1,7 +1,7 @@
+import { showChangeText } from '../showFields.js';
 import Section from './Section.jsx';
 import Table from './Table.jsx';
 
-const kindText = { new: 'Nyt show', missing: 'Mangler i SystemOne', returned: 'Tilbage i SystemOne' };
 const stepText = {
   coordinator: 'Afventer koordinator',
   ready: 'Godkendt af koordinator',
@@ -27,7 +27,7 @@ export default function ShowHistory({ show }) {
           <Table label="Ændringer, der venter" headers={['Ændring', 'Trin']}>
             {show.changes.map((c) => (
               <tr key={c.id} className="normal-case">
-                <td>{kindText[c.kind] ?? <>{c.label} <OldNew from={c.oldValue} to={c.newValue} /></>}</td>
+                <td>{showChangeText[c.kind] ?? <>{c.label} <OldNew from={c.oldValue} to={c.newValue} /></>}</td>
                 <td className="text-muted">{stepText[c.step]}</td>
               </tr>
             ))}
@@ -43,7 +43,7 @@ export default function ShowHistory({ show }) {
                 <td>
                   {c.label} <OldNew from={c.systemoneValue} to={c.correctedValue} />
                 </td>
-                <td>{c.createdBy.name}</td>
+                <td>{c.createdBy?.name ?? 'En slettet bruger'}</td>
                 <td className="text-muted">
                   {c.resolution ? resolutionText[c.resolution] : c.applied ? 'Står på showet, mangler i SystemOne' : 'SystemOne har en anden værdi'}
                   {c.rejectReason && `: ${c.rejectReason}`}

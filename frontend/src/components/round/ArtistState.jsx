@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { changeKinds } from '../../showFields.js';
 import Overdue from '../Overdue.jsx';
 
 // Form og tekst, ikke kun farve: fyldt mint = godt, ink-kant = kræver gennemsyn, stiplet = venter.
@@ -25,19 +26,14 @@ export default function ArtistState({ state }) {
   );
 }
 
-const countLabels = [
-  ['new', 'ny', 'nye'],
-  ['changed', 'ændret', 'ændrede'],
-  ['missing', 'mangler', 'mangler'],
-  ['returned', 'tilbage', 'tilbage'],
-];
+const kindKeys = Object.keys(changeKinds);
 
-export const changeCount = (counts) => countLabels.reduce((sum, [key]) => sum + (counts[key] ?? 0), 0);
+export const changeCount = (counts) => kindKeys.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
 
 export const countsText = (counts) =>
-  countLabels
-    .filter(([key]) => counts[key] > 0)
-    .map(([key, one, many]) => `${counts[key]} ${counts[key] === 1 ? one : many}`)
+  kindKeys
+    .filter((key) => counts[key] > 0)
+    .map((key) => `${counts[key]} ${counts[key] === 1 ? changeKinds[key].one : changeKinds[key].many}`)
     .join(' · ');
 
 // En tjekket artist venter ikke på noget, så dens frist er aldrig overskredet.

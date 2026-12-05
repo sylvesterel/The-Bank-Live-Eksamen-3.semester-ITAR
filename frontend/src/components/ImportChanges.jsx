@@ -1,4 +1,5 @@
 import { dateText } from '../format.js';
+import { changeKinds } from '../showFields.js';
 import { Badges } from './ShowTable.jsx';
 import Table from './Table.jsx';
 
@@ -7,10 +8,7 @@ const artistOf = (name) => name.slice(0, name.lastIndexOf(' - ')) || name;
 
 // Samme nøgler som summary og changes i API'et; key er også mærket i Badges.
 export const kinds = [
-  { key: 'new', label: 'Nye shows', count: 'nye' },
-  { key: 'changed', label: 'Ændrede shows', count: 'ændrede' },
-  { key: 'missing', label: 'Mangler i SystemOne', count: 'mangler' },
-  { key: 'returned', label: 'Tilbage i SystemOne', count: 'tilbage' },
+  ...Object.entries(changeKinds).map(([key, kind]) => ({ key, label: kind.title, count: kind.many })),
   { key: 'possible', label: 'Mulige match' },
   { key: 'newSetups', label: 'Nye setups' },
 ];
