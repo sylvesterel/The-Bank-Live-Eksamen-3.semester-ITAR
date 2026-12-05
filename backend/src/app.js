@@ -16,6 +16,7 @@ import { errorHandler, HttpError, notFoundApi } from './http/errors.js';
 import { importBody } from './import/importBody.js';
 import { requireAuth } from './http/session.js';
 import { showImportRouter } from './shows/import/showImport.route.js';
+import { showsRouter } from './shows/shows.route.js';
 import { employeesRouter } from './users/employees.route.js';
 import { freelancersRouter } from './users/freelancers.route.js';
 import { meRouter } from './users/me.route.js';
@@ -48,7 +49,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
   app.use(
-    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups'],
+    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows'],
     requireAuth,
   );
   app.use(['/api/artist-imports', '/api/show-imports'], requireAuth, importBody);
@@ -82,6 +83,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(setupsRouter);
   app.use(importRouter);
   app.use(showImportRouter);
+  app.use(showsRouter);
 
   app.use('/api', notFoundApi);
   app.use(errorHandler);
