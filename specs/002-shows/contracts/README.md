@@ -46,7 +46,18 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
   - `corrections: Correction[]`
 - Terminologi: UI-teksten for `resolution = done` er altid "Rettet i SystemOne". Trinnet `ready` betyder godkendt af koordinator, ikke sendt.
 - **Correction**: `id`, `showId`, `field`, `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `applied` (bool: showet har allerede værdien, dvs. en agentrettelse), `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
-- **ShowImportPreview**: `token`, `summary { new, changed, missing, returned, possible, newSetups }`, `changes { new: Row[], changed: [{ row, showId, fields: [{ field, from, to }] }], missing: ShowRef[], returned: ShowRef[], newSetups: string[] }`, `possible: [{ row, candidates: ShowRef[] }]`, `warnings: string[]` (FR-005, partial export), `errors: [{ row, message }]`.
+- **Row** (en række i filen): `{ row, systemoneName, startDate, endDate, timeText, venue, city, fee }`. `row` er rækkenummeret, hvor overskriften er række 1.
+- **ShowRef** (et eksisterende show): `{ id, systemoneName, startDate, endDate, timeText, venue, city, fee }`.
+- **ShowImportPreview**:
+  - `token`
+  - `summary { new, changed, missing, returned, possible, newSetups }`
+  - `changes`:
+    - `new: Row[]`
+    - `changed: [{ row, showId, show: ShowRef, fields: [{ field, label, from, to }] }]`. `label` er den danske label fra `fields.js`, og `from`/`to` er visningstekst.
+    - `missing: ShowRef[]`, `returned: [{ row, show: ShowRef }]`, `newSetups: string[]`
+  - `possible: [Row & { candidates: ShowRef[] }]`
+  - `warnings: string[]` (FR-005, delvist udtræk)
+  - `errors: [{ row, message }]`
 - **ShowImportSummary**: `summary` som ovenfor og `upToDate: bool` (FR-032).
 - **Task**:
   - `type`: `monday` \| `review` \| `corrections` \| `checkup`
