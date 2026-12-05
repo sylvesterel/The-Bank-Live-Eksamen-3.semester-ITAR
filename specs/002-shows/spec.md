@@ -30,6 +30,7 @@
   - Trinene stod i rækkefølgen "godkend → ret".
 - Q: Hvordan skal mandagsopgaven fungere? → A: Som en pipeline, "Ugens runde". Hvert trin skal godkendes, og administratorerne kan følge processen.
 - Q: Skal agentens rettelser sende en meddelelse til koordinatoren? → A: Ja, en intern mail, som BPMN "Send meddelelse med rettelser" siger. Opgaven findes også i runden. (Valgt ud fra BPMN, fordi spørgsmålet ikke blev besvaret.)
+- Q: Må oprydningen ændre udtrykket? → A: Nej. Den skal give læsbarhed og bedre UX uden at fjerne designsjælen, som er The Bank Live-identiteten.
 - Q: Hvad gør UI'et rodet? → A: Alle data vises på én gang, og alt er lige vigtigt.
   - 184 shows og 368 knapper står på én side.
   - "Ret felter" folder hele rækken ud.
@@ -338,6 +339,8 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
   - filtre og valgt artist i URL'en, så de overlever navigation
   - bekræftelse kun ved destruktive handlinger (slet, afvis, spring over)
   - tomme og indlæsende tilstande på alle lister
+
+- **FR-046**: Oprydningen MUST bevare The Bank Live-identiteten: den sorte sidebar med logo, mint som signaturfarve, Inter Tight-overskrifter, DM Mono-labels, de varme papirflader, de skarpe kanter og pileknapperne. Læsbarhed og UX forbedres gennem hierarki, tæthed og retning, ikke gennem et nyt visuelt sprog. Reglerne står i `ui-guidelines.md`.
 
 **Adgang og sikkerhed**
 
