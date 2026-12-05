@@ -34,7 +34,7 @@ export default function AddShowFreelancer({ show, run, onAdded }) {
   if (!open) {
     return (
       <Button variant="ghost" size="sm" className="self-start" onClick={() => setOpen(true)}>
-        Tilføj freelancer <span aria-hidden="true">→</span>
+        Tilføj freelancer <span aria-hidden="true">+</span>
       </Button>
     );
   }
@@ -50,7 +50,7 @@ export default function AddShowFreelancer({ show, run, onAdded }) {
       <Field label="Relation" name="relation" required maxLength={100} pattern=".*\S.*" placeholder="Fx Afløser" />
       <div className="flex gap-2">
         <Button type="submit" size="sm">
-          Tilføj <span aria-hidden="true">→</span>
+          Tilføj <span aria-hidden="true">+</span>
         </Button>
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
           Annullér

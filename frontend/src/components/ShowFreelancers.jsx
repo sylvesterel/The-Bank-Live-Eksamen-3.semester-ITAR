@@ -18,7 +18,7 @@ function Origin({ show }) {
     show.freelancersLockedAt && `Låst ${dueText(show.freelancersLockedAt)} af ${who(show.freelancersLockedBy)}`,
   ].filter(Boolean);
   if (parts.length === 0) return null;
-  return <p className="text-label text-muted">{parts.join(' · ')}</p>;
+  return <p className="text-muted normal-case">{parts.join(' · ')}</p>;
 }
 
 // Showets egen liste. En ny freelancerliste ændrer kun setuppet, så forskellen vises roligt (den kræver ikke handling nu).

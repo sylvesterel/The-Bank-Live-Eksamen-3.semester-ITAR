@@ -9,7 +9,7 @@ import Section from '../components/Section.jsx';
 import ShowFreelancers from '../components/ShowFreelancers.jsx';
 import ShowHistory from '../components/ShowHistory.jsx';
 import { Badges } from '../components/ShowTable.jsx';
-import { dateText, dueText, feeText, place, weekday } from '../format.js';
+import { dateText, dueText, feeText, weekday } from '../format.js';
 import useList from '../useList.js';
 
 function longDate(show) {
@@ -122,7 +122,7 @@ export default function ShowPage() {
     <>
       <PageHead
         crumbs={[['/shows', 'Shows']]}
-        title={show?.venue ?? 'Show'}
+        title={show?.venue || 'Show'}
         action={
           show && (
             <Button variant="ghost" onClick={() => setCorrecting(true)}>
@@ -133,7 +133,12 @@ export default function ShowPage() {
         meta={
           show && (
             <>
-              <span>{[longDate(show), show.timeText, place(show)].filter(Boolean).join(' · ')}</span>
+              {/* Venuet er titlen; toplinjen siger hvem, hvornår og hvilken by. */}
+              <Link to={`/artister/${show.artistId}`} className={textLink}>
+                {show.systemoneName ?? show.artistName}
+              </Link>
+              <span className="text-muted">·</span>
+              <span>{[longDate(show), show.timeText, show.city].filter(Boolean).join(' · ')}</span>
               <Badges show={show} />
             </>
           )
