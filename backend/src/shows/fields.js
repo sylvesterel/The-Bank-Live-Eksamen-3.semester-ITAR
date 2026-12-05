@@ -88,9 +88,10 @@ const setupType = (label) => ({
   display: (value) => value ?? '',
 });
 
-// The show stores the setup's id; the setup field's value is its SystemOne name, as in the file
+// The show stores the setup's id; the setup field's value is its SystemOne name, as in the file. The labels
+// are the ones frontend/src/showFields.js shows, so a field has one name everywhere.
 const DEFINITIONS = [
-  ['setup', 'setup_id', 'Artist', 'Artist', setupType],
+  ['setup', 'setup_id', 'Artist', 'Artist og setup', setupType],
   ['venue', 'venue', 'Venue', 'Venue', textType(300)],
   ['city', 'city', 'By', 'By', textType(200)],
   ['start_date', 'start_date', 'Start Dato', 'Startdato', dateType({ required: true })],
@@ -98,7 +99,7 @@ const DEFINITIONS = [
   ['end_date', 'end_date', 'Slut Dato', 'Slutdato', dateType({ required: false })],
   ['time_text', 'time_text', 'Tidspunkt', 'Tidspunkt', textType(200)],
   ['set_length', 'set_length', 'Setlængde', 'Setlængde', textType(200)],
-  ['setup_text', 'setup_text', 'Setup', 'Setup', textType(200)],
+  ['setup_text', 'setup_text', 'Setup', 'Setup-tekst', textType(200)],
   ['notes', 'notes', 'Noter', 'Noter', textType(2000)],
   ['stage', 'stage', 'Scene', 'Scene', textType(2000)],
   ['systemone_status', 'systemone_status', 'Status', 'Status', textType(100)],
