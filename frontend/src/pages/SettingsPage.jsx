@@ -1,27 +1,35 @@
+import { useState } from 'react';
 import { api } from '../api.js';
 import EmployeeSelect from '../components/EmployeeSelect.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import Notice from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import useList from '../useList.js';
 
 export default function SettingsPage() {
   const { list: settings, error, run } = useList('/api/settings');
+  const [notice, setNotice] = useState('');
 
-  const save = (responsibleCoordinatorUserId) =>
-    run(() => api('/api/settings', { method: 'PUT', body: { responsibleCoordinatorUserId } }));
+  async function save(responsibleCoordinatorUserId) {
+    setNotice('');
+    if (await run(() => api('/api/settings', { method: 'PUT', body: { responsibleCoordinatorUserId } }))) {
+      setNotice('Koordinatoren er gemt.');
+    }
+  }
 
   return (
     <>
       <PageHead title="Indstillinger" />
+      <Notice>{notice}</Notice>
       <ErrorText>{error}</ErrorText>
       {!settings && !error && <p className="text-muted normal-case">Henter indstillinger …</p>}
 
       {settings && (
-        <Section title="Ansvarlig koordinator">
-          <p className="text-muted normal-case">
-            Koordinatoren får mandagsopgaven, "Godkend ændringer", "Ret i SystemOne" og tjek-ups for artister uden agent.
-            Uden en koordinator går opgaverne til administratorerne, og der kan ikke sendes til agenter.
+        <Section title="Opgavefordeling">
+          <p className="max-w-prose leading-relaxed text-muted normal-case">
+            Koordinatoren får ugens runde, "Ret i SystemOne" og tjek-ups for artister uden agent. Uden en koordinator går
+            opgaverne til administratorerne, og der kan ikke sendes til agenter.
           </p>
           <EmployeeSelect
             label="Ansvarlig koordinator"
