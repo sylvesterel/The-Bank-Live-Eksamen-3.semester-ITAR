@@ -1,0 +1,69 @@
+# Kontrakt: Shows
+
+Kontrakten tilføjes `backend/openapi.yaml` ved implementering. Den fil er eneste kilde til både
+validering og Swagger UI (001, research 2). Her står kun, hvad der skal ind.
+
+Følgende gælder alle endpoints:
+- Alle er under `/api`, kræver session og svarer `'4xx': $ref Error`.
+- Alle request bodies har `additionalProperties: false`.
+- Nye stier tilføjes `requireAuth`-listen i `app.js`, før validatoren.
+
+## Endpoints
+
+| Metode og sti | Adgang | Request | Svar | Krav |
+|---------------|--------|---------|------|------|
+| `POST /show-imports/preview` | Interne | Rå fil (csv/xlsx, ≤ 2 MB) | `ShowImportPreview` | FR-001–FR-012 |
+| `POST /show-imports/apply?token=&matches=` | Interne | Rå fil. `token`: `^[0-9a-f]{64}$`. `matches`: `^(\d+:(\d+\|new))(,\d+:(\d+\|new))*$` (valgfri) | `ShowImportSummary`. 409 ved ændret data | FR-006, FR-009 |
+| `GET /shows?artistId=` | Interne | `artistId` valgfri | `ShowListItem[]` i dato- og tidsorden | US2, FR-034 |
+| `GET /shows/{id}` | Interne | | `ShowDetail` | US2 |
+| `GET /freelancers/{id}/shows` | Interne | | `ShowListItem[]` | US2-4 |
+| `POST /show-changes/approve` | Interne | `{ stage: 'coordinator'\|'agent', showIds?: int[], artistId?: int }`. Uden `showIds` og `artistId` godkendes alt i trinnet | `{ approved: int }` | FR-015, FR-016 |
+| `POST /shows/{id}/corrections` | Interne | `{ field: ShowFieldKey, value: string }` | `Correction` (201). 400, hvis værdien ikke kan parses | FR-018, FR-019 |
+| `GET /corrections` | Interne | | Åbne `Correction[]` med show og artist | FR-020 |
+| `POST /corrections/done` | Interne | `{ ids: int[] }` (min 1) | `{ done: int }` | FR-020, FR-021 |
+| `POST /corrections/{id}/reject` | Interne | `{ reason: string 1–500 }` | 204 | FR-019 |
+| `POST /agent-checkups/send` | Interne | (tom) | `{ artists: [{ artistId, assigneeUserId, missingAgent: bool }] }`. 409 uden ansvarlig koordinator | FR-024, FR-025 |
+| `GET /tasks` | Interne | | `Task[]` (alle åbne, `mine: bool` per opgave) | FR-028–FR-032 |
+| `POST /tasks/monday/skip` | Interne | | 204. 404 uden åben mandagsopgave | FR-033 |
+| `PUT /artists/{id}/agent` | Interne | `{ userId: int \| null }` | 204. 400 hvis ikke aktiv medarbejder | FR-023 |
+| `GET /settings` | Interne | | `{ responsibleCoordinator: {id,name} \| null }` | FR-030 |
+| `PUT /settings` | Administrator | `{ responsibleCoordinatorUserId: int \| null }` | 204 | FR-030 |
+
+`GET /artists/{id}` udvides med `agent: {id, name, active} | null`.
+
+Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på alt. `permissions.test.js` udvides tabeldrevet med de nye rækker (SC-007).
+
+## Skemaer (komponenter)
+
+- **ShowFieldKey**: enum med værdierne fra `show_field` (data-model.md).
+- **ShowListItem**: `id`, `artistId`, `artistName`, `setupName`, `systemoneName`, `startDate`, `endDate`, `timeText`, `venue`, `city`, `setupText`, `setLength`, `systemoneStatus`, `fee` (string), `presence`, `state` (`pending` \| `approved` \| `cancelled`), `badges` (`new` \| `changed` \| `missing` \| `returned`)[].
+- **ShowDetail**: `ShowListItem` plus:
+  - `notes`, `stage`, `breakeven` (string \| null), `currency`, `visibility`
+  - `agent: {id,name} | null`
+  - `members: [{ freelancerId, name, email, phone, relation }]`
+  - `changes: [{ id, kind, field, oldValue, newValue, step: 'coordinator'|'agent'|'sent'|'approved', coordinatorApprovedBy?, agentApprovedBy? }]`
+  - `corrections: Correction[]`
+- **Correction**: `id`, `showId`, `field`, `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
+- **ShowImportPreview**: `token`, `summary { new, changed, missing, returned, possible, newSetups }`, `changes { new: Row[], changed: [{ row, showId, fields: [{ field, from, to }] }], missing: ShowRef[], returned: ShowRef[], newSetups: string[] }`, `possible: [{ row, candidates: ShowRef[] }]`, `warnings: string[]` (FR-005, partial export), `errors: [{ row, message }]`.
+- **ShowImportSummary**: `summary` som ovenfor og `upToDate: bool` (FR-032).
+- **Task**:
+  - `type`: `monday` \| `review` \| `corrections` \| `checkup`
+  - `assignee: {id,name} | null`, `dueAt`, `overdue`, `mine`
+  - `artist?: {id,name}` og `missingAgent?: bool` for checkup
+  - `steps?: {upload,review,corrections,send: bool}` for monday
+  - `counts: { changes?, corrections? }`
+
+## Frontend-routes (UI-kontrakt)
+
+| Route | Adgang | Indhold |
+|-------|--------|---------|
+| `/shows` | Interne | Lang liste, kun artistfilter (US2) |
+| `/shows/import` | Interne | Upload → forhåndsvisning med mulige match → OK (US1) |
+| `/shows/:id` | Interne | Detalje: data, setup, agent, freelancere, ændringer, rettelser |
+| `/freelancere/:id` | Interne | Freelancer med setups og shows (US2) |
+| `/opgaver` | Interne | Mine opgaver og alle åbne opgaver |
+| `/opgaver/godkend` | Interne | Koordinatorens tourplanoverblik per artist, godkend show/artist/alle, ret felter, "Send til agenter" |
+| `/opgaver/ret` | Interne | "Ret i SystemOne": liste, markér én eller alle, OK, afvis |
+| `/opgaver/tjek-up/:artistId` | Interne | Agentens tourplanoverblik, godkend show/alle, ret felter |
+| `/indstillinger` | Administrator | Vælg ansvarlig koordinator |
+| `/artister/:id` | Interne | Udvidet med valg af agent |

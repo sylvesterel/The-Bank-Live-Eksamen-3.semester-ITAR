@@ -238,7 +238,7 @@ Har koordinatoren ikke tid, kan opgaven springes over. Ændringerne venter så o
 **Agenter og tjek-up**
 
 - **FR-023**: Hver artist MUST kunne have højst én ansvarlig agent, som er en aktiv medarbejder. Interne MUST kunne vælge og skifte agent på artistsiden.
-- **FR-024**: En artist MUST være klar til agenten, når ingen af artistens ændringer afventer koordinatoren, og ingen af koordinatorens rettelser for artisten er åbne. "Send til agenter" MUST sende for alle klare artister. Artister, der ikke er klar, venter uden at blokere de andre (ClickUp F14). "Send til agenter" MUST afvises, når der ikke er valgt en ansvarlig koordinator.
+- **FR-024**: En artist MUST være klar til agenten, når ingen af artistens ændringer afventer koordinatoren, og ingen rettelser på artistens shows er åbne. "Send til agenter" MUST sende for alle klare artister. Artister, der ikke er klar, venter uden at blokere de andre (ClickUp F14). "Send til agenter" MUST afvises, når der ikke er valgt en ansvarlig koordinator.
 - **FR-025**: "Send til agenter" MUST give hver klar artist én åben tjek-up-opgave hos artistens agent og sende agenten én mail med link. Har artisten allerede en åben tjek-up, tilføjes de nye ændringer til den, og den beholder sin frist. Artister uden agent MUST få opgaven tildelt den ansvarlige koordinator med en tydelig markering.
 - **FR-026**: En tjek-up MUST være afsluttet, når alle dens ændringer er godkendt af agenten. Agentens rettelser tilføjes "Ret i SystemOne"-opgaven (FR-020).
 - **FR-027**: Et show MUST være "Godkendt" (klar til næste led), når alle dets ændringer er godkendt af agenten, og ingen rettelser på showet er åbne. En godkendt "Mangler i SystemOne" MUST give status "Aflyst", aldrig "Godkendt".
@@ -246,7 +246,7 @@ Har koordinatoren ikke tid, kan opgaven springes over. Ændringerne venter så o
 **Opgaver, frister og indstillinger**
 
 - **FR-028**: Interne MUST have en fane "Opgaver" med deres egne åbne opgaver og, for alle interne, alle åbne opgaver, så en kollega kan overtage (ClickUp F12, F14).
-- **FR-029**: Hver opgave MUST have en ansvarlig og en frist (constitution I). Frister: mandagsopgaven tirsdag kl. 16, tjek-up 2 arbejdsdage efter afsendelse, "Ret i SystemOne" 1 arbejdsdag efter den ældste åbne rettelse. Overskredne opgaver MUST markeres med alert-farven.
+- **FR-029**: Hver opgave MUST have en ansvarlig og en frist (constitution I). Frister: mandagsopgaven tirsdag kl. 16, "Godkend ændringer" (når der ikke er en åben mandagsopgave) 1 arbejdsdag efter importen, tjek-up 2 arbejdsdage efter afsendelse, "Ret i SystemOne" 1 arbejdsdag efter den ældste åbne rettelse. Overskredne opgaver MUST markeres med alert-farven.
 - **FR-030**: Administratorer MUST kunne vælge den ansvarlige koordinator under "Indstillinger". Det MUST være en aktiv medarbejder.
 - **FR-031**: Hver mandag kl. 07 (dansk tid) MUST systemet oprette en mandagsopgave til den ansvarlige koordinator, medmindre der allerede er en åben. Så fortsætter den åbne opgave med sin oprindelige frist og vises som overskredet.
 - **FR-032**: Mandagsopgaven MUST vise sine trin: upload, godkend ændringer, ret i SystemOne, send til agenter. Den MUST vise overskredne tjek-ups. Den MUST lukkes, når alle klare artister er sendt til agenterne, eller som "Ajourført", når en import giver 0 ændringer, og der ikke er afventende ændringer eller åbne rettelser.
