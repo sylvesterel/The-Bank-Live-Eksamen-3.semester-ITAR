@@ -1,3 +1,5 @@
+import { SELECT_MEMBER } from './setups.js';
+
 // Aliased to the field keys of shows/fields.js, so a show and a parsed row compare key by key.
 // Dates and amounts come back as text: no time zone shifts and no floats.
 const SELECT_SHOW = `
@@ -53,4 +55,62 @@ export async function setPresence(client, id, presence) {
 export async function insertImport(client, importedBy) {
   const { rows } = await client.query('INSERT INTO show_import (imported_by) VALUES ($1) RETURNING id', [importedBy]);
   return rows[0].id;
+}
+
+// Steps are derived from the timestamps (data-model.md), never stored. Only changes the agent has
+// not approved: approved ones are history.
+const PENDING_CHANGES = `
+  COALESCE((
+    SELECT json_agg(x ORDER BY x.id) FROM (
+      SELECT c.id, c.kind, c.field_key AS field, c.old_value AS "oldValue", c.new_value AS "newValue",
+             CASE WHEN c.coordinator_approved_at IS NULL THEN 'coordinator'
+                  WHEN c.sent_to_agent_at IS NULL THEN 'ready'
+                  ELSE 'sent' END AS step
+      FROM show_change c WHERE c.show_id = s.id AND c.agent_approved_at IS NULL
+    ) x
+  ), '[]')`;
+
+const SELECT_LIST = `
+  SELECT s.id, a.id AS "artistId", a.name AS "artistName", st.name AS "setupName",
+         st.systemone_name AS "systemoneName", s.start_date::text AS "startDate", s.end_date::text AS "endDate",
+         s.time_text AS "timeText", s.venue, s.city, s.setup_text AS "setupText", s.set_length AS "setLength",
+         s.systemone_status AS "systemoneStatus", s.fee::text AS fee, s.presence, s.notes, s.stage,
+         ${PENDING_CHANGES} AS changes
+  FROM show s
+  JOIN setup st ON st.id = s.setup_id
+  JOIN artist a ON a.id = st.artist_id`;
+
+const ORDER = 'ORDER BY s.start_date, s.time_text, s.id';
+
+export async function list(client, { artistId = null } = {}) {
+  const { rows } = await client.query(`${SELECT_LIST} WHERE $1::bigint IS NULL OR a.id = $1 ${ORDER}`, [artistId]);
+  return rows;
+}
+
+export async function listForFreelancer(client, freelancerId) {
+  const { rows } = await client.query(
+    `${SELECT_LIST}
+     WHERE s.setup_id IN (SELECT setup_id FROM setup_member WHERE freelancer_user_id = $1)
+     ${ORDER}`,
+    [freelancerId],
+  );
+  return rows;
+}
+
+// A deactivated agent counts as no agent (FR-023)
+export async function detail(client, id) {
+  const { rows } = await client.query(
+    `SELECT l.*, s.breakeven::text AS breakeven, s.currency, s.visibility,
+            (SELECT json_build_object('id', u.id, 'name', u.name)
+             FROM app_user u WHERE u.id = a.agent_user_id AND u.is_active) AS agent,
+            COALESCE((
+              SELECT json_agg(mm ORDER BY mm.name, mm."freelancerId")
+              FROM (${SELECT_MEMBER} WHERE m.setup_id = s.setup_id) mm
+            ), '[]') AS members
+     FROM (${SELECT_LIST} WHERE s.id = $1) l
+     JOIN show s ON s.id = l.id
+     JOIN artist a ON a.id = l."artistId"`,
+    [id],
+  );
+  return rows[0] ?? null;
 }
