@@ -6,6 +6,7 @@ import Logo from './Logo.jsx';
 
 const menu = [
   { to: '/', label: 'Overblik' },
+  { to: '/runde', label: 'Ugens runde' },
   { to: '/artister', label: 'Artister' },
   { to: '/freelancere', label: 'Freelancere' },
   { to: '/shows', label: 'Shows' },

@@ -1,7 +1,6 @@
 import { Link } from 'react-router';
-import { dueText } from '../../format.js';
 import Table from '../Table.jsx';
-import ArtistState from './ArtistState.jsx';
+import ArtistState, { CheckupDue } from './ArtistState.jsx';
 
 // Trin 5: status per artist med agent og frist. Selve tjek-up'en laves af agenten på sin egen side.
 export default function CheckupsStep({ round }) {
@@ -25,13 +24,7 @@ export default function CheckupsStep({ round }) {
               <ArtistState state={a.state} />
             </td>
             <td>
-              {a.checkupDueAt &&
-                // Kun en overskredet frist kræver handling og får derfor alert-farven.
-                (a.checkupOverdue && a.state !== 'checked' ? (
-                  <span className="bg-alert px-1.5 py-0.5 text-ink">Overskredet · {dueText(a.checkupDueAt)}</span>
-                ) : (
-                  dueText(a.checkupDueAt)
-                ))}
+              <CheckupDue artist={a} />
             </td>
           </tr>
         ))}

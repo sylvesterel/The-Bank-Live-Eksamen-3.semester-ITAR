@@ -1,3 +1,5 @@
+import { dueText } from '../../format.js';
+
 // Form og tekst, ikke kun farve: fyldt mint = godt, ink-kant = kræver gennemsyn, stiplet = venter.
 // Ingen status er alert, fordi en ventende artist ikke er en fejl.
 const states = {
@@ -33,3 +35,13 @@ export const countsText = (counts) =>
     .filter(([key]) => counts[key] > 0)
     .map(([key, one, many]) => `${counts[key]} ${counts[key] === 1 ? one : many}`)
     .join(' · ');
+
+// Kun en overskredet frist kræver handling og får derfor alert-farven; en tjekket artist venter ikke på noget.
+export function CheckupDue({ artist: a }) {
+  if (!a.checkupDueAt) return null;
+  return a.checkupOverdue && a.state !== 'checked' ? (
+    <span className="bg-alert px-1.5 py-0.5 text-ink">Overskredet · {dueText(a.checkupDueAt)}</span>
+  ) : (
+    dueText(a.checkupDueAt)
+  );
+}
