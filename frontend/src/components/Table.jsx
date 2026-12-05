@@ -47,9 +47,9 @@ export function LinkRow({ to, className = '', children }) {
 // farve, så status kan læses uden farvesyn. Deaktiveret kræver ingen handling og er derfor ikke rød.
 export function Status({ active }) {
   return active ? (
-    <span className="text-label whitespace-nowrap text-muted">Aktiv</span>
+    <span className="text-label whitespace-nowrap text-muted normal-case">Aktiv</span>
   ) : (
-    <span className="border border-dashed border-muted px-1.5 py-0.5 text-label whitespace-nowrap text-muted">
+    <span className="border border-dashed border-muted px-1.5 py-0.5 text-label whitespace-nowrap text-muted normal-case">
       <span aria-hidden="true">○ </span>Deaktiveret
     </span>
   );
