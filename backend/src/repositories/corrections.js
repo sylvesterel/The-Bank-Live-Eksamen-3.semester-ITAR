@@ -87,23 +87,12 @@ export async function updateSystemoneValue(client, id, value) {
   await client.query('UPDATE correction SET systemone_value = $2, applied_at = NULL, round_id = NULL WHERE id = $1', [id, value]);
 }
 
-// FR-024: only coordinator corrections (not yet on the show) hold an artist back; agent ones run in
-// parallel with SystemOne (BPMN)
-export async function openCoordinatorArtistIds(client) {
-  const { rows } = await client.query(
-    `SELECT DISTINCT st.artist_id AS id
-     FROM correction c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
-     WHERE ${OPEN} AND c.applied_at IS NULL ORDER BY st.artist_id`,
-  );
-  return rows.map((r) => r.id);
-}
-
-// Leaves out what a round shows: the coordinator's (not applied) when the active round is at steps
-// 2-3, and agent ones in roundIds (analyse C3)
+// Leaves out what a round shows: the coordinator's (no round) when the active round is at steps 2-3,
+// and agent ones in roundIds (analyse C3)
 export async function openSummary(client, { coordinator, roundIds }) {
   const { rows } = await client.query(
     `SELECT count(*)::int AS corrections, min(c.created_at) AS "oldestCreatedAt" FROM correction c
-     WHERE ${OPEN} AND NOT (c.applied_at IS NULL AND $1) AND NOT COALESCE(c.round_id = ANY($2), false)`,
+     WHERE ${OPEN} AND NOT (c.round_id IS NULL AND $1) AND NOT COALESCE(c.round_id = ANY($2), false)`,
     [coordinator, roundIds],
   );
   return rows[0];

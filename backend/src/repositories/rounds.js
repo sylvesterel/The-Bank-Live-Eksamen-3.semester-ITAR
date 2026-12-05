@@ -121,7 +121,7 @@ export async function artists(client, roundId, sent) {
        FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
        WHERE c.round_id = $1 OR (NOT $2 AND c.sent_to_agent_at IS NULL)
      ), co AS (
-       SELECT st.artist_id, count(*) FILTER (WHERE c.applied_at IS NULL)::int AS coordinator,
+       SELECT st.artist_id, count(*) FILTER (WHERE c.round_id IS NULL)::int AS coordinator,
               count(*) FILTER (WHERE c.round_id = $1)::int AS agent
        FROM correction c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
        WHERE c.resolution IS NULL GROUP BY st.artist_id
@@ -164,7 +164,7 @@ export async function openAgentCorrections(client, roundId) {
 export async function quiet(client) {
   const { rows } = await client.query(
     `SELECT NOT EXISTS (SELECT 1 FROM show_change WHERE sent_to_agent_at IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM correction WHERE resolution IS NULL AND applied_at IS NULL) AS quiet`,
+        AND NOT EXISTS (SELECT 1 FROM correction WHERE resolution IS NULL AND round_id IS NULL) AS quiet`,
   );
   return rows[0].quiet;
 }

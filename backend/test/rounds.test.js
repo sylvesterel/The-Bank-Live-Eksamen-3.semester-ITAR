@@ -202,5 +202,6 @@ test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som 
     ['round', { id: active.id, activeStep: 'checkups', followUp: true }],
     ['corrections', undefined],
     ['checkup', undefined],
+    ['checkup', undefined],
   ]);
 });

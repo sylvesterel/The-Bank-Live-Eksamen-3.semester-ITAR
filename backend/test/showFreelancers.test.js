@@ -84,13 +84,11 @@ test('et nyt setup giver showet det nye setups freelancere, og "Send til agenter
   await setupWith('Testartist - Duo', 'Cille');
   await importFile(csv);
 
-  // From the import, and from a setup correction done in SystemOne
+  // From the import, and from a setup correction, which stands on the show at once
   await importFile(csv.replace('Kornhuset;Vejle;14.03.2030;;21.30;75 min;Testartist - Band', 'Kornhuset;Vejle;14.03.2030;;21.30;75 min;Testartist - Duo'));
   assert.deepEqual(names((await show('Kornhuset')).members), ['Cille']);
   const engsalen = await showId('Engsalen');
-  const { body: correction } = await post(`/api/shows/${engsalen}/corrections`, { field: 'setup', value: 'Testartist - Duo', checkup: false });
-  assert.deepEqual(names((await show('Engsalen')).members), ['Anna']);
-  await post('/api/corrections/done', { ids: [correction.id] });
+  await post(`/api/shows/${engsalen}/corrections`, { field: 'setup', value: 'Testartist - Duo', checkup: false });
   assert.deepEqual(names((await show('Engsalen')).members), ['Cille']);
 
   await approveAllArtists(asEmployee);

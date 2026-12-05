@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
-import { getPool, query } from '../src/db/pool.js';
-import { openCoordinatorArtistIds } from '../src/repositories/corrections.js';
+import { query } from '../src/db/pool.js';
 import { api, createEmployee, createFreelancer, resetDb, sessionFor, startTestApp } from './helpers.js';
 
 let app;
@@ -54,7 +53,7 @@ const events = (key, actor = employee) =>
 // The show is in an open check-up: its changes are sent and not approved by the agent
 const sendToAgent = (id) => query('UPDATE show_change SET agent_approved_at = NULL WHERE show_id = $1', [id]);
 
-test('en koordinatorrettelse lader showet være uændret og giver opgaven "Ret i SystemOne"', async () => {
+test('en koordinatorrettelse står på showet med det samme og giver opgaven "Ret i SystemOne"', async () => {
   const kornhuset = await showId('Kornhuset');
   const res = await correct(kornhuset, 'time_text', '22.00');
   assert.equal(res.status, 201, JSON.stringify(res.body));
@@ -69,11 +68,11 @@ test('en koordinatorrettelse lader showet være uændret og giver opgaven "Ret i
     createdBy: { id: employee.id, name: employee.name },
     kind: 'coordinator',
     roundId: null,
-    applied: false,
+    applied: true,
     resolution: null,
     rejectReason: null,
   });
-  assert.equal(await timeOf(kornhuset), '21.30');
+  assert.equal(await timeOf(kornhuset), '22.00');
   assert.deepEqual(await events('correction_created'), [{ n: 1 }]);
 
   // Values are display text that the field's parser takes again
@@ -137,7 +136,7 @@ test('en ny rettelse af samme felt erstatter den åbne og bevarer værdien fra S
   assert.equal(await timeOf(kornhuset), '23.00');
 });
 
-test('"Rettet i SystemOne" sætter feltet uden ændring, og en senere import fanger en anden værdi', async () => {
+test('"Rettet i SystemOne" lukker rettelsen uden ændring, og en senere import fanger en anden værdi', async () => {
   const kornhuset = await showId('Kornhuset');
   const changesBefore = await rows('SELECT * FROM show_change ORDER BY id');
   const { body } = await correct(kornhuset, 'time_text', '22.00');
@@ -189,14 +188,18 @@ test('afvis kræver en begrundelse, og en afvist agentrettelse sætter showet ti
   assert.deepEqual(await events('correction_resolved', admin), [{ n: 1 }]);
 });
 
-test('kun en åben koordinatorrettelse blokerer artisten', async () => {
+test('en koordinatorrettelse overlever en import med SystemOnes gamle værdi, og afvist sættes showet tilbage uden tjek-up', async () => {
   const kornhuset = await showId('Kornhuset');
-  const strandhallen = await showId('Strandhallen');
-  await sendToAgent(kornhuset);
-  await correct(kornhuset, 'venue', 'Kornhuset Vejle', true);
-  await correct(strandhallen, 'city', 'Nørresundby');
-  const { id: anden } = (await rows("SELECT id FROM artist WHERE name = 'Anden Artist'"))[0];
-  assert.deepEqual(await openCoordinatorArtistIds(getPool()), [anden]);
+  const changesBefore = await rows('SELECT * FROM show_change ORDER BY id');
+  const { body } = await correct(kornhuset, 'time_text', '22.00');
+  assert.equal((await importFile(csv)).changed, 0);
+  assert.equal(await timeOf(kornhuset), '22.00');
+  assert.equal((await correctionRows(kornhuset))[0].resolution, null);
+
+  assert.equal((await asAdmin(`/api/corrections/${body.id}/reject`, { method: 'POST', body: { reason: 'Forkert' } })).status, 204);
+  assert.equal(await timeOf(kornhuset), '21.30');
+  // Only an agent's correction goes back to the agent's check-up
+  assert.deepEqual(await rows('SELECT * FROM show_change ORDER BY id'), changesBefore);
 });
 
 test('en agentrettelse kræver en åben tjek-up og overlever en import med SystemOnes gamle værdi', async () => {

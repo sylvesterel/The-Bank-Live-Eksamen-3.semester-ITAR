@@ -45,7 +45,7 @@ const states = async () => (await round()).artists.map((a) => [a.name, a.state])
 async function sendAll() {
   await approveAllArtists(call);
   await as.approveStep(roundId, 'review');
-  await as.approveStep(roundId, 'corrections');
+  await as.approveStep(roundId, 'corrections', { confirm: true });
   return (await as.send()).body.artists;
 }
 
@@ -74,15 +74,16 @@ test('et trin kræver sin betingelse og det forrige trin, ellers 409 med blocker
   assert.equal(await events('round_step_approved', employee.id), 1);
 });
 
-test('trin 3 kan godkendes med bekræftelse; artisten med rettelser udskydes, og de andre sendes (H2, H1)', async () => {
+test('trin 3 kræver bekræftelse, når rettelser fortsætter i "Ret i SystemOne", og alle godkendte artister sendes (H1)', async () => {
   await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
   const testartist = await artistId('Testartist');
+  const anden = await artistId('Anden Artist');
   await approveArtist(call, testartist);
   // Review comes first: an artist with changes to review blocks step 2, also with an open correction
   assert.deepEqual(await states(), [['Anden Artist', 'pending'], ['Testartist', 'approved']]);
   assert.deepEqual((await as.approveStep(roundId, 'review')).body.error.blockers, ['1 artist mangler gennemgang: Anden Artist']);
-  await approveArtist(call, await artistId('Anden Artist'));
-  assert.deepEqual(await states(), [['Anden Artist', 'hasCorrections'], ['Testartist', 'approved']]);
+  await approveArtist(call, anden);
+  assert.deepEqual(await states(), [['Anden Artist', 'approved'], ['Testartist', 'approved']]);
 
   const early = await as.send();
   assert.equal(early.status, 409);
@@ -91,26 +92,27 @@ test('trin 3 kan godkendes med bekræftelse; artisten med rettelser udskydes, og
   assert.equal((await as.approveStep(roundId, 'review')).status, 204);
   const unconfirmed = await as.approveStep(roundId, 'corrections');
   assert.equal(unconfirmed.status, 409);
-  assert.deepEqual(unconfirmed.body.error.blockers, ['1 artist har åbne rettelser: Anden Artist']);
+  assert.deepEqual(unconfirmed.body.error.blockers, ['1 artist har rettelser, der ikke er rettet i SystemOne: Anden Artist']);
   assert.equal((await as.approveStep(roundId, 'corrections', { confirm: true })).status, 204);
 
-  assert.deepEqual((await as.send()).body.artists.map((a) => a.artistId), [testartist]);
+  assert.deepEqual((await as.send()).body.artists.map((a) => a.artistId), [anden, testartist]);
   const sent = await round();
   assert.equal(step(sent, 'send').status, 'done');
-  assert.deepEqual(await states(), [['Testartist', 'sent']]);
-  assert.equal((await rows('SELECT count(*)::int AS n FROM show_change WHERE round_id = $1', [roundId]))[0].n, 8);
+  assert.deepEqual(await states(), [['Anden Artist', 'sent'], ['Testartist', 'sent']]);
+  assert.equal((await rows('SELECT count(*)::int AS n FROM show_change WHERE round_id = $1', [roundId]))[0].n, 11);
+  // The correction is still open, for "Ret i SystemOne"
+  assert.deepEqual(await rows('SELECT resolution FROM correction'), [{ resolution: null }]);
 
-  // A round on step 5 does not keep Monday's round from opening; the deferred artist is in it
+  // A round on step 5 does not keep Monday's round from opening
   const next = await roundsAt(NEXT_MONDAY);
   assert.equal(next.active.weekStart, '2020-01-13');
   assert.deepEqual(next.followUp.map((r) => r.id), [roundId]);
-  assert.deepEqual(next.active.artists.map((a) => [a.name, a.state]), [['Anden Artist', 'hasCorrections']]);
 });
 
 test('afsendelse uden klare artister godkender trin 4, og trin 5-6 kan godkendes med det samme (L2)', async () => {
+  // Every change went out in an earlier round, so the round holds only a coordinator correction
+  await rows('UPDATE show_change SET coordinator_approved_at = now(), sent_to_agent_at = now()');
   await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
-  await as.correct(await showId('Kornhuset'), 'venue', 'Kornhuset Vejle');
-  await approveAllArtists(call);
   await as.approveStep(roundId, 'review');
   await as.approveStep(roundId, 'corrections', { confirm: true });
   const res = await as.send();
@@ -197,9 +199,8 @@ test("en artists tal følger dens tilstand: kun det, der venter på trinet, ikke
   assert.deepEqual(await counts(), { 'Anden Artist': ['pending', 3, 1], Testartist: ['pending', 2, 0] });
 
   await approveAllArtists(call);
-  assert.deepEqual(await counts(), { 'Anden Artist': ['hasCorrections', 3, 1], Testartist: ['approved', 8, 0] });
+  assert.deepEqual(await counts(), { 'Anden Artist': ['approved', 3, 1], Testartist: ['approved', 8, 0] });
 
-  await rows('UPDATE correction SET applied_at = now()');
   await sendAll();
   await as.approveAgent(await artistId('Anden Artist'));
   await as.correct(await showId('Engsalen'), 'city', 'Ikast', true);

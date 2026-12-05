@@ -10,9 +10,9 @@ import * as shows from '../repositories/shows.js';
 import { correctionsNotice, sendNotice } from './correctionsNotice.js';
 import { FIELDS } from './fields.js';
 
-// Constitution I (v2.3.0): Back Office changes its copy of a show only for an agent correction or a
-// correction done in SystemOne. Every write runs under the import lock, so an import never plans
-// on corrections that change under it.
+// Constitution I (v3.0.0): Back Office changes its copy of a show only by an import or a correction, which
+// stands on the show from the moment it is made. Every write runs under the import lock, so an import
+// never plans on corrections that change under it.
 
 const badRequest = (message) => new HttpError(400, 'bad_request', message);
 const display = (field, value) => (value === null ? null : FIELDS[field].display(value));
@@ -68,12 +68,10 @@ export async function create(showId, { field, value, checkup }, actorUserId) {
       throw badRequest(`${FIELDS[field].label} har allerede den værdi i SystemOne`);
     }
     const id = await corrections.upsertOpen(client, {
-      showId, field, systemoneValue, correctedValue, createdBy: actorUserId, applied: checkup, roundId: checkupOf?.roundId,
+      showId, field, systemoneValue, correctedValue, createdBy: actorUserId, applied: true, roundId: checkupOf?.roundId,
     });
-    // FR-022: the agent's value stands at once; a coordinator's waits for SystemOne, also when it
-    // replaces an agent's
-    if (checkup) await setShowField(client, showId, field, correctedValue);
-    else if (open?.applied) await setShowField(client, showId, field, systemoneValue);
+    // FR-022: every correction stands on the show at once; SystemOne is fixed in parallel
+    await setShowField(client, showId, field, correctedValue);
     await securityEvents.record(client, 'correction_created', { actorUserId });
     return {
       correction: toCorrection(await corrections.findById(client, id)),
@@ -100,16 +98,16 @@ export function done(ids, actorUserId) {
   });
 }
 
-// FR-019: a rejected agent correction gives the show SystemOne's value back and the field back to the
-// agent's check-up, so production never gets a value the agent has not seen (analyse H3)
+// FR-019: a rejected correction gives the show SystemOne's value back. An agent's also sends the field
+// back to the agent's check-up, so production never gets a value the agent has not seen (analyse H3).
 export function reject(id, reason, actorUserId) {
   return withTransaction(async (client) => {
     if (!reason.trim()) throw badRequest('Skriv en begrundelse');
     await imports.lock(client);
     const [c] = await corrections.resolve(client, [id], 'rejected', actorUserId, reason.trim());
     if (!c) throw new HttpError(404, 'not_found', 'Rettelsen findes ikke eller er allerede lukket');
-    if (c.applied) {
-      await setShowField(client, c.showId, c.field, c.systemoneValue);
+    if (c.applied) await setShowField(client, c.showId, c.field, c.systemoneValue);
+    if (c.applied && c.roundId) {
       await showChanges.resend(client, {
         showId: c.showId,
         field: c.field,

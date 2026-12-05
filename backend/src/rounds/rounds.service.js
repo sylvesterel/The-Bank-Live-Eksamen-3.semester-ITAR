@@ -97,12 +97,12 @@ export function approveStep(roundId, key, { confirm = false }, actorUserId, now 
     const step = steps.find((s) => s.key === key);
     if (step.status === 'done') throw conflict('Trinnet er allerede godkendt', []);
     if (!step.canApprove) throw conflict('Trinnet kan ikke godkendes endnu', step.blockers);
-    // Analyse H2: artists still waiting for SystemOne go to the next round, which the coordinator confirms
-    const deferred = artists.filter((a) => a.state === 'hasCorrections');
-    if (key === 'corrections' && deferred.length && !confirm) {
+    // Corrections not yet fixed in SystemOne go on in the task "Ret i SystemOne", which the coordinator confirms
+    const open = artists.filter((a) => a.counts.corrections > 0);
+    if (key === 'corrections' && open.length && !confirm) {
       throw conflict(
-        'Bekræft, at artister med åbne rettelser venter til næste runde',
-        artistsBlocker(deferred, 'har åbne rettelser'),
+        'Bekræft, at rettelser, der ikke er rettet i SystemOne, fortsætter i opgaven "Ret i SystemOne"',
+        artistsBlocker(open, 'har rettelser, der ikke er rettet i SystemOne'),
       );
     }
     // Step 5 sends on every checked artist the coordinator has not already sent on one by one

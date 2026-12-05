@@ -17,18 +17,17 @@ const CLOSED = {
   skipped: 'Runden blev sprunget over',
 };
 
-// The round's own sends decide before anything else. Review comes before SystemOne: the coordinator
-// approves an artist with open corrections, which then only wait for SystemOne (step 3).
+// The round's own sends decide before anything else. Open corrections hold no artist back: they stand
+// on the show from the start, and SystemOne is fixed in parallel (constitution I, v3.0.0).
 function stateOf(a) {
   if (a.sent && !a.unchecked) return a.releasedAt ? 'released' : 'checked';
   if (a.unchecked) return 'sent';
   if (a.pending) return 'pending';
-  if (a.coordinatorCorrections) return 'hasCorrections';
   return 'approved';
 }
 
 // Which of rounds.artists' kind counts an artist's state shows: the work that state stands for
-const STAGE = { pending: 'pending', hasCorrections: 'approved', approved: 'approved', sent: 'sent', checked: 'sent', released: 'sent' };
+const STAGE = { pending: 'pending', approved: 'approved', sent: 'sent', checked: 'sent', released: 'sent' };
 
 const iso = (date) => date?.toISOString() ?? null;
 const earliest = (dates) => dates.filter(Boolean).sort((a, b) => a - b)[0] ?? null;

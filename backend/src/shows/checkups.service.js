@@ -3,7 +3,6 @@ import { withTransaction } from '../db/pool.js';
 import { agentCheckupMail } from '../mail/agentCheckupMail.js';
 import { sendMail } from '../mail/sendMail.js';
 import * as artists from '../repositories/artists.js';
-import * as corrections from '../repositories/corrections.js';
 import * as imports from '../repositories/imports.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as showChanges from '../repositories/showChanges.js';
@@ -30,7 +29,7 @@ export async function send(actorUserId, now = new Date()) {
   const recipients = await withTransaction(async (client) => {
     await imports.lock(client);
     const { roundId } = await approveSend(client, actorUserId, now);
-    const artistIds = await showChanges.sendReady(client, await corrections.openCoordinatorArtistIds(client), roundId);
+    const artistIds = await showChanges.sendReady(client, roundId);
     // The freelancers the agent sees are the ones the shows keep (contract 14)
     await showFreelancers.lockForRound(client, roundId, actorUserId);
     if (!artistIds.length) return [];

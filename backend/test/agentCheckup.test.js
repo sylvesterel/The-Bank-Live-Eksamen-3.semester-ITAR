@@ -53,7 +53,7 @@ const rows = async (sql, params) => (await query(sql, params)).rows;
 const showId = async (venue) => (await rows('SELECT id FROM show WHERE venue = $1', [venue]))[0].id;
 const approveAll = () => approveAllArtists(asEmployee);
 const send = () => asEmployee('/api/agent-checkups/send', { method: 'POST' });
-// Sending is step 4 of the active round; artists with open corrections wait for the next one (H2)
+// Sending is step 4 of the active round; open corrections go on in "Ret i SystemOne"
 async function sendRound() {
   const { active } = (await asEmployee('/api/rounds/current')).body;
   await asEmployee(`/api/rounds/${active.id}/steps/review/approve`, { method: 'POST', body: {} });
@@ -108,36 +108,34 @@ test('"Send til agenter" giver 409 uden ansvarlig koordinator og ændrer intet',
   assert.equal(await latestMail(), null);
 });
 
-test('"Send til agenter" sender kun klare artister og mailer kun en aktiv agent', async () => {
+test('"Send til agenter" sender også en artist med en åben koordinatorrettelse og mailer kun en aktiv agent', async () => {
   await setCoordinator(coordinator.id);
   await setAgent(testartist, agent.id);
   await approveAll();
-  // An open coordinator correction holds Anden Artist back
-  const { body: correction } = await asEmployee(`/api/shows/${await showId('Strandhallen')}/corrections`, {
+  // An open coordinator correction stands on the show and holds nobody back
+  await asEmployee(`/api/shows/${await showId('Strandhallen')}/corrections`, {
     method: 'POST',
     body: { field: 'city', value: 'Nørresundby', checkup: false },
   });
   await clearMail();
 
-  assert.deepEqual((await sendRound()).body, { artists: [{ artistId: testartist, assigneeUserId: agent.id, missingAgent: false }] });
-  assert.deepEqual(await sentPerArtist(), [{ id: anden, sent: 0 }, { id: testartist, sent: 8 }]);
+  // Without an agent the changes are sent all the same, but nobody is mailed
+  assert.deepEqual((await sendRound()).body, {
+    artists: [
+      { artistId: anden, assigneeUserId: null, missingAgent: true },
+      { artistId: testartist, assigneeUserId: agent.id, missingAgent: false },
+    ],
+  });
+  assert.deepEqual(await sentPerArtist(), [{ id: anden, sent: 3 }, { id: testartist, sent: 8 }]);
   assert.equal(await events('agents_notified'), 1);
   const mail = await latestMail();
   assert.equal(mail.To[0].Address, agent.email);
   assert.ok(mail.Text.includes(link(testartist)), mail.Text);
+  assert.ok(!mail.Text.includes(link(anden)), mail.Text);
 
   // The round is sent, so there is nothing to send until the next one
   assert.equal((await send()).status, 409);
   assert.equal(await events('agents_notified'), 1);
-
-  // SystemOne now has the corrected city, and the import opens the next round
-  await asEmployee('/api/corrections/done', { method: 'POST', body: { ids: [correction.id] } });
-  await importFile(csv.replace(';Aalborg;', ';Nørresundby;'));
-  await clearMail();
-  // Without an agent the changes are sent all the same, but nobody is mailed
-  assert.deepEqual((await sendRound()).body, { artists: [{ artistId: anden, assigneeUserId: null, missingAgent: true }] });
-  assert.deepEqual(await sentPerArtist(), [{ id: anden, sent: 3 }, { id: testartist, sent: 8 }]);
-  assert.equal(await latestMail(), null);
 
   // The coordinator answers for choosing an agent
   assert.deepEqual(
@@ -158,7 +156,7 @@ test('"Send til agenter" sender kun klare artister og mailer kun en aktiv agent'
   assert.equal(await latestMail(), null);
 });
 
-test('en ny afsendelse tilføjer til den åbne tjek-up og beholder fristen; en agentrettelse blokerer ikke', async () => {
+test('en ny afsendelse tilføjer til den åbne tjek-up og beholder fristen; ingen rettelse blokerer', async () => {
   await setCoordinator(coordinator.id);
   await setAgent(testartist, agent.id);
   await approveAll();
@@ -173,16 +171,16 @@ test('en ny afsendelse tilføjer til den åbne tjek-up og beholder fristen; en a
   });
   assert.equal(agentCorrection.status, 201);
 
-  // New changes for both artists; Anden Artist waits for a correction, so only Testartist is sent
+  // New changes for both artists; Anden Artist's open coordinator correction holds nothing back
   await importFile(csv.replace(';Herning;', ';Ikast;').replace(';Aalborg;', ';Nørresundby;'));
   await approveAll();
   await asEmployee(`/api/shows/${await showId('Bryghusscenen')}/corrections`, {
     method: 'POST',
     body: { field: 'city', value: 'Kolding C', checkup: false },
   });
-  assert.deepEqual((await sendRound()).body.artists.map((a) => a.artistId), [testartist]);
+  assert.deepEqual((await sendRound()).body.artists.map((a) => a.artistId), [anden, testartist]);
 
-  const [task] = await checkups();
+  const task = (await checkups()).find((t) => t.artist.id === testartist);
   assert.deepEqual(task, {
     type: 'checkup',
     artist: { id: testartist, name: 'Testartist' },

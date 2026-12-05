@@ -64,9 +64,8 @@ test('koordinatoren godkender de viste shows for én artist og registrerer hvem 
   assert.deepEqual(show.changes.map((c) => [c.kind, c.step]), [['new', 'ready']]);
 });
 
-// One approval: the open correction waits for SystemOne in step 3, and "Send til agenter" holds the
-// artist back until then (FR-024)
-test('en artist med en åben koordinatorrettelse kan godkendes, men sendes ikke, før den er rettet i SystemOne', async () => {
+// One approval: the open correction stands on the show and is fixed in SystemOne in parallel (FR-024)
+test('en artist med en åben koordinatorrettelse godkendes som de andre', async () => {
   const anden = await artistNamed('Anden Artist');
   await asEmployee(`/api/shows/${await showId('Strandhallen')}/corrections`, {
     method: 'POST',
@@ -76,7 +75,7 @@ test('en artist med en åben koordinatorrettelse kan godkendes, men sendes ikke,
   assert.equal(await awaiting(), 8);
 
   const { body: rounds } = await asEmployee('/api/rounds/current');
-  assert.deepEqual(rounds.active.artists.map((a) => [a.name, a.state]), [['Anden Artist', 'hasCorrections'], ['Testartist', 'pending']]);
+  assert.deepEqual(rounds.active.artists.map((a) => [a.name, a.state]), [['Anden Artist', 'approved'], ['Testartist', 'pending']]);
 });
 
 test('at godkende noget, der ikke afventer koordinatoren, ændrer intet', async () => {
@@ -131,12 +130,15 @@ test('agentgodkendelse giver "Godkendt", også med en åben agentrettelse', asyn
   assert.equal(change.agent_approved_by, employee.id);
 });
 
-test('en koordinatorrettelse på et show i tjek-up ændrer ikke showet (C1)', async () => {
+// Without a round it is no part of the agent's check-up: it waits in "Ret i SystemOne"
+test('en koordinatorrettelse på et show i tjek-up står på showet med det samme og venter i "Ret i SystemOne" (C1)', async () => {
   await sendAll();
   const kornhuset = await showId('Kornhuset');
   const body = { field: 'venue', value: 'Kornhuset Vejle', checkup: false };
   assert.equal((await asEmployee(`/api/shows/${kornhuset}/corrections`, { method: 'POST', body })).status, 201);
-  assert.equal((await asEmployee(`/api/shows/${kornhuset}`)).body.venue, 'Kornhuset');
+  const { body: show } = await asEmployee(`/api/shows/${kornhuset}`);
+  const [c] = show.corrections;
+  assert.deepEqual([show.venue, c.kind, c.roundId, c.applied], ['Kornhuset Vejle', 'coordinator', null, true]);
 });
 
 test('en godkendt "Mangler i SystemOne" giver "Aflyst" og aldrig "Godkendt"', async () => {
