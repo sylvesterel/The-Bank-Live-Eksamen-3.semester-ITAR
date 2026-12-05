@@ -9,7 +9,8 @@ import Section from '../components/Section.jsx';
 import ShowFreelancers from '../components/ShowFreelancers.jsx';
 import ShowHistory from '../components/ShowHistory.jsx';
 import { Badges } from '../components/ShowTable.jsx';
-import { dateText, dueText, feeText, weekday } from '../format.js';
+import { dateText, dueText, weekday } from '../format.js';
+import { fieldGroups } from '../showFields.js';
 import useList from '../useList.js';
 
 function longDate(show) {
@@ -18,50 +19,25 @@ function longDate(show) {
   return day === 'Flere dage' ? date : `${day} ${date}`;
 }
 
+// Felterne, grupperne og deres navne kommer fra showFields.js, så et felt hedder det samme her, i panelet og i
+// rettelserne. "Artist og setup" fører til artisten, og agenten, som ikke er et SystemOne-felt, står under Optræden.
 function groups(show) {
-  return [
-    {
-      title: 'Hvornår og hvor',
-      facts: [
-        ['Dato', longDate(show)],
-        ['Tid', show.timeText],
-        ['Venue', show.venue],
-        ['By', show.city],
-        ['Scene', show.stage],
-      ],
-    },
-    {
-      title: 'Optræden',
-      facts: [
-        [
-          'Artist',
-          <Link key="artist" to={`/artister/${show.artistId}`} className={textLink}>
-            {show.artistName}
-          </Link>,
-        ],
-        ['Setup', show.systemoneName],
-        ['Setlængde', show.setLength],
-        ['Setup-tekst', show.setupText],
-        ['Agent', show.agent?.name ?? 'Ingen agent valgt'],
-      ],
-    },
-    {
-      title: 'Økonomi',
-      facts: [
-        ['Honorar', feeText(show.fee)],
-        ['Breakeven', feeText(show.breakeven)],
-        ['Valuta', show.currency],
-      ],
-    },
-    {
-      title: 'SystemOne',
-      facts: [
-        ['Status', show.systemoneStatus],
-        ['Synlighed', show.visibility],
-        ['Noter', show.notes],
-      ],
-    },
-  ];
+  return fieldGroups.map((group) => ({
+    title: group.title,
+    facts: [
+      ...group.fields.map(({ key, label, value }) => [
+        label,
+        key === 'setup' ? (
+          <Link key={key} to={`/artister/${show.artistId}`} className={textLink}>
+            {value(show)}
+          </Link>
+        ) : (
+          value(show)
+        ),
+      ]),
+      ...(group.fields.some((f) => f.key === 'setup') ? [['Agent', show.agent?.name ?? 'Ingen agent valgt']] : []),
+    ],
+  }));
 }
 
 function Facts({ show }) {
