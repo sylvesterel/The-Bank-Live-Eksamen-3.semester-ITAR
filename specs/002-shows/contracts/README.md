@@ -25,6 +25,7 @@ Følgende gælder alle endpoints:
 | `POST /agent-checkups/send` | Interne | (tom) | `{ artists: [{ artistId, assigneeUserId, missingAgent: bool }] }`. 409 uden ansvarlig koordinator | FR-024, FR-025 |
 | `GET /tasks` | Interne | | `Task[]` (alle åbne, `mine: bool` per opgave) | FR-028–FR-032 |
 | `POST /tasks/monday/skip` | Interne | | 204. 404 uden åben mandagsopgave | FR-033 |
+| `GET /employee-options` | Interne | | `[{ id, name }]`: aktive medarbejdere til valg af agent og koordinator (`GET /employees` er kun for administratorer) | FR-023, FR-030 |
 | `PUT /artists/{id}/agent` | Interne | `{ userId: int \| null }` | 204. 400 hvis ikke aktiv medarbejder | FR-023 |
 | `GET /settings` | Interne | | `{ responsibleCoordinator: {id,name} \| null }` | FR-030 |
 | `PUT /settings` | Administrator | `{ responsibleCoordinatorUserId: int \| null }` | 204 | FR-030 |
