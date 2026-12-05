@@ -1,8 +1,8 @@
 import useList from '../useList.js';
+import { isChecked } from './round/ArtistState.jsx';
 
-// Sendt = mangler agentens godkendelse; tjekket eller sendt videre = færdig. Andre tilstande er ikke et tjek-up endnu.
-const DONE = ['checked', 'released'];
-const COUNTED = ['sent', ...DONE];
+// Sendt = mangler agentens godkendelse; tjekket = færdig. Andre tilstande er ikke et tjek-up endnu.
+const inCheckup = (artist) => artist.state === 'sent' || isChecked(artist);
 
 // Hvor langt agenten er med sine tjek-ups i de åbne runder. Samme formsprog som MiniPipeline: fyldt mint = færdig,
 // sort = den viste, stiplet = mangler, og teksten ved siden af, så den kan læses uden farvesyn.
@@ -13,15 +13,15 @@ export default function CheckupProgress({ artistId }) {
     .filter(Boolean)
     .flatMap((round) => round.artists.map((artist) => ({ ...artist, roundId: round.id })));
   const agentId = entries.find((a) => String(a.artistId) === String(artistId))?.agent?.id;
-  const mine = entries.filter((a) => agentId && a.agent?.id === agentId && COUNTED.includes(a.state));
+  const mine = entries.filter((a) => agentId && a.agent?.id === agentId && inCheckup(a));
   if (mine.length === 0) return null;
-  const done = mine.filter((a) => DONE.includes(a.state)).length;
+  const done = mine.filter(isChecked).length;
 
   return (
     <p className="flex flex-wrap items-center gap-3">
       <span aria-hidden="true" className="flex gap-1">
         {mine.map((a) => {
-          const look = DONE.includes(a.state)
+          const look = isChecked(a)
             ? 'border-ink bg-mint'
             : String(a.artistId) === String(artistId)
               ? 'border-ink bg-ink'
