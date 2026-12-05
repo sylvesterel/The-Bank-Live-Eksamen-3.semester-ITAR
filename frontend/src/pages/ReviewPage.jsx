@@ -6,7 +6,7 @@ import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import TourplanTable from '../components/TourplanTable.jsx';
-import useList from '../useList.js';
+import useTourplan from '../useTourplan.js';
 
 // Kun ændringer, der venter på koordinatoren; dem, der venter på agenten, er allerede godkendt her.
 function pendingByArtist(shows) {
@@ -20,8 +20,9 @@ function pendingByArtist(shows) {
 const ids = (shows) => shows.map((show) => show.id);
 
 export default function ReviewPage() {
-  const { list: shows, error, run } = useList('/api/shows');
-  const artists = shows ? pendingByArtist(shows) : [];
+  const { shows, corrections, error, run, correct } = useTourplan('/api/shows', false);
+  const loaded = shows && corrections;
+  const artists = loaded ? pendingByArtist(shows) : [];
 
   const approve = (selection) =>
     run(() => api('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator', ...selection } }));
@@ -33,8 +34,8 @@ export default function ReviewPage() {
       </Link>
       <PageHead title="Godkend ændringer" num="/05" />
       <ErrorText>{error}</ErrorText>
-      {shows === null && !error && <p className="text-muted">Henter ændringer …</p>}
-      {shows && artists.length === 0 && <EmptyState>Ingen ændringer venter på godkendelse.</EmptyState>}
+      {!loaded && !error && <p className="text-muted">Henter ændringer …</p>}
+      {loaded && artists.length === 0 && <EmptyState>Ingen ændringer venter på godkendelse.</EmptyState>}
 
       {artists.length > 0 && (
         <Button className="self-start" onClick={() => approve({ showIds: ids(artists.flat()) })}>
@@ -49,7 +50,9 @@ export default function ReviewPage() {
             <TourplanTable
               label={`Ændringer for ${artistName}`}
               shows={artistShows}
+              corrections={corrections}
               onApprove={(showIds) => approve({ showIds })}
+              onCorrect={correct}
             />
             <Button variant="ghost" className="self-start" onClick={() => approve({ artistId, showIds: ids(artistShows) })}>
               Godkend artist <span aria-hidden="true">→</span>
