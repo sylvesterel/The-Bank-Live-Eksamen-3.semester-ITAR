@@ -13,7 +13,7 @@ const headers = ['Felt', 'SystemOne → ret til', 'Rettet af', ''];
 
 // Spejler requireCoordinator på serveren, som afgør det (constitution III): kun den ansvarlige koordinator og
 // administratorerne retter i SystemOne. Andre ser listen uden handlinger, så de ikke møder en afvisning.
-function useCanResolve() {
+export function useCanResolve() {
   const me = useOutletContext();
   const { list: settings } = useList('/api/settings');
   const coordinator = settings?.responsibleCoordinator ?? null;

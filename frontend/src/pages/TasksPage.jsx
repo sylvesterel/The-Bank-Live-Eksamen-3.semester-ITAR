@@ -17,6 +17,7 @@ const taskTypes = {
     to: (t) => `/runde?runde=${t.round.id}`,
   },
   corrections: { title: () => 'Ret i SystemOne', to: () => '/opgaver/ret' },
+  missingShows: { title: () => 'Opret manglende shows i SystemOne', to: () => '/opgaver/ret' },
   // Uden agent er koordinatorens opgave at vælge en; tjek-up'en sendes først til agenten derefter.
   checkup: {
     title: (t) => (t.missingAgent ? `Vælg agent: ${t.artist.name}` : `Tjek-up: ${t.artist.name}`),
@@ -44,6 +45,7 @@ function Details({ task }) {
   const text = [
     task.counts.changes != null && plural(task.counts.changes, 'ændring', 'ændringer'),
     task.counts.corrections != null && plural(task.counts.corrections, 'rettelse', 'rettelser'),
+    task.counts.missingShows != null && plural(task.counts.missingShows, 'manglende show', 'manglende shows'),
   ]
     .filter(Boolean)
     .join(' · ');

@@ -1,6 +1,7 @@
 import CorrectionList from '../components/CorrectionList.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import MissingShows from '../components/MissingShows.jsx';
 import PageHead from '../components/PageHead.jsx';
 import useList from '../useList.js';
 
@@ -31,6 +32,7 @@ export default function CorrectionsPage() {
           <CorrectionList corrections={corrections} onChanged={() => Promise.all([load(), loadRounds()])} />
         </section>
       )}
+      <MissingShows />
     </>
   );
 }

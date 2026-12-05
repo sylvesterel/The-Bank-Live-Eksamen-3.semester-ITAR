@@ -77,7 +77,8 @@ export default function ShowImportPage() {
     try {
       const result = await uploadFile(`/api/show-imports/apply?${params}`, file);
       const notice = result.upToDate ? 'Ajourført: udtrækket giver ingen ændringer.' : 'Importen er gennemført.';
-      navigate('/runde', { state: { notice: mode === 'restart' ? `Ugens runde er startet forfra. ${notice}` : notice } });
+      const roundNotice = { restart: 'Ugens runde er startet forfra. ', update: 'Ugens runde er opdateret. ' }[mode] ?? '';
+      navigate('/runde', { state: { notice: roundNotice + notice } });
     } catch (err) {
       // Serverens besked siger, om data er ændret, eller om runden er blevet låst i mellemtiden
       setError(err.message);
@@ -118,7 +119,7 @@ export default function ShowImportPage() {
         </Button>
       </form>
 
-      {preview?.round.locked && <ImportRoundChoice mode={mode} onMode={setMode} />}
+      {preview?.round.locked && <ImportRoundChoice round={preview.round} mode={mode} onMode={setMode} />}
 
       {preview && (
         <Section title="Forhåndsvisning">
