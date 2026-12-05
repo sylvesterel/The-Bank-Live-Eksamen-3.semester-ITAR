@@ -1,9 +1,8 @@
 import { Router } from 'express';
-import { getPool } from '../db/pool.js';
-import * as users from '../repositories/users.js';
+import { me } from './me.service.js';
 
 export const meRouter = Router();
 
 meRouter.get('/api/me', async (req, res) => {
-  res.json(await users.findMe(getPool(), req.user.id));
+  res.json(await me(req.user.id));
 });

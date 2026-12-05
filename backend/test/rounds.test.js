@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
-import { getPool, query } from '../src/db/pool.js';
+import { query } from '../src/db/pool.js';
 import { listTasks } from '../src/tasks/tasks.service.js';
 import { api, approveAllArtists, createEmployee, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
 import {
@@ -180,12 +180,12 @@ test('uden koordinator åbner runden med administratorerne som ansvarlige, og tr
 
 test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som ingen runde viser (C3)', async () => {
   const user = { id: coordinator.id, role: 'employee' };
-  const tasksAt = async (now) => (await listTasks(getPool(), user, now)).map(({ type, round }) => [type, round]);
+  const tasksAt = async (now) => (await listTasks(user, now)).map(({ type, round }) => [type, round]);
   await importAt(csv, employee.id, MONDAY);
   const { active } = await roundsAt(MONDAY);
   await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
 
-  const [task] = await listTasks(getPool(), user, MONDAY);
+  const [task] = await listTasks(user, MONDAY);
   assert.deepEqual(task, {
     type: 'round',
     round: { id: active.id, activeStep: 'review', followUp: false },

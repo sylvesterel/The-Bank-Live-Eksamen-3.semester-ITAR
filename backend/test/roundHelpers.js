@@ -1,4 +1,4 @@
-import { getPool, query } from '../src/db/pool.js';
+import { query } from '../src/db/pool.js';
 import { current } from '../src/rounds/rounds.service.js';
 import { applyShowImport } from '../src/shows/import/applyShowImport.js';
 import { previewShowImport } from '../src/shows/import/planShowImport.js';
@@ -17,7 +17,7 @@ export async function importAt(file, actorUserId, now, options = {}) {
   return applyShowImport(buffer, { token, ...options }, actorUserId, now);
 }
 
-export const roundsAt = (now) => current(getPool(), now);
+export const roundsAt = (now) => current(now);
 export const step = (round, key) => round.steps.find((s) => s.key === key);
 export const rows = async (sql, params) => (await query(sql, params)).rows;
 export const artistId = async (name) => (await rows('SELECT id FROM artist WHERE name = $1', [name]))[0].id;

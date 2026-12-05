@@ -1,20 +1,19 @@
 import { Router } from 'express';
-import { getPool } from '../db/pool.js';
 import { requireInternal } from '../http/authorize.js';
 import * as rounds from './rounds.service.js';
 
 export const roundsRouter = Router();
 
 roundsRouter.get('/api/rounds/current', requireInternal, async (req, res) => {
-  res.json(await rounds.current(getPool(), new Date()));
+  res.json(await rounds.current(new Date()));
 });
 
 roundsRouter.get('/api/rounds', requireInternal, async (req, res) => {
-  res.json(await rounds.list(getPool()));
+  res.json(await rounds.list());
 });
 
 roundsRouter.get('/api/rounds/:id', requireInternal, async (req, res) => {
-  res.json(await rounds.byId(getPool(), Number(req.params.id), new Date()));
+  res.json(await rounds.byId(Number(req.params.id), new Date()));
 });
 
 roundsRouter.post('/api/rounds/:id/artists/:artistId/release', requireInternal, async (req, res) => {

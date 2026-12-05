@@ -1,3 +1,4 @@
+import { getPool } from '../db/pool.js';
 import { assigneeOf, current } from '../rounds/rounds.service.js';
 import * as derived from './derived.js';
 
@@ -7,8 +8,8 @@ const isMine = (assignee, user) => (assignee.kind === 'user' ? assignee.id === u
 const SHOWS_COORDINATOR_CORRECTIONS = ['review', 'corrections'];
 
 // now is a parameter, so tests can place the clock where they need it
-export async function listTasks(client, user, now) {
-  const { active, followUp } = await current(client, now);
+export async function listTasks(user, now, client = getPool()) {
+  const { active, followUp } = await current(now, client);
   const coordinator = await assigneeOf(client);
   const rounds = [active, ...followUp].filter(Boolean).map(derived.round);
   const activeStep = active?.steps.find((s) => s.status === 'active').key;

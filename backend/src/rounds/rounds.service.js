@@ -1,5 +1,5 @@
 import { ROUND_OPEN_HOUR, TIME_ZONE } from '../config/tasks.js';
-import { withTransaction } from '../db/pool.js';
+import { getPool, withTransaction } from '../db/pool.js';
 import { HttpError } from '../http/errors.js';
 import * as imports from '../repositories/imports.js';
 import * as missingShows from '../repositories/missingShows.js';
@@ -36,7 +36,8 @@ export async function view(client, round, now, assignee) {
   });
 }
 
-export async function current(client, now) {
+// client is a parameter, so the tasks can read the rounds in the same connection
+export async function current(now, client = getPool()) {
   await openWeekly(client, now);
   const assignee = await assigneeOf(client);
   const show = (round) => view(client, round, now, assignee);
@@ -46,7 +47,7 @@ export async function current(client, now) {
 }
 
 // The history's row per round; the full view is one round at a time (byId)
-export async function list(client) {
+export async function list(client = getPool()) {
   return (await rounds.list(client)).map((r) => ({
     id: r.id,
     weekStart: r.weekStart,
@@ -58,7 +59,7 @@ export async function list(client) {
   }));
 }
 
-export async function byId(client, id, now) {
+export async function byId(id, now, client = getPool()) {
   const round = await rounds.findById(client, id);
   if (!round) throw new HttpError(404, 'not_found', 'Runden findes ikke');
   return view(client, round, now, await assigneeOf(client));
