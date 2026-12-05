@@ -90,6 +90,7 @@ export async function readShowPlan(client, buffer, today = localToday()) {
 }
 
 export async function previewShowImport(buffer) {
-  const { work, ...preview } = await readShowPlan(getPool(), buffer);
-  return preview;
+  const plan = await readShowPlan(getPool(), buffer);
+  delete plan.work;
+  return plan;
 }
