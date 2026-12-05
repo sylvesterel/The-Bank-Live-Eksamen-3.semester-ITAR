@@ -5,6 +5,7 @@ import * as artists from '../../repositories/artists.js';
 import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
 import * as shows from '../../repositories/shows.js';
+import { importState } from '../../rounds/rounds.service.js';
 import { correctPairs, openCorrections } from './applyCorrections.js';
 import { matchShows } from './matchShows.js';
 import { readShowRows } from './readShowRows.js';
@@ -95,8 +96,9 @@ export async function readShowPlan(client, buffer, today = localToday()) {
   return { token, ...plan, work: { match, pendingByShow, openByShow, setupIds, newSetups, today } };
 }
 
+// round is not in the token: apply checks the lock again under the import lock
 export async function previewShowImport(buffer) {
   const plan = await readShowPlan(getPool(), buffer);
   delete plan.work;
-  return plan;
+  return { ...plan, round: await importState(getPool()) };
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { query } from '../src/db/pool.js';
-import { api, createFreelancer, createEmployee, createShow, resetDb, sessionFor, startTestApp } from './helpers.js';
+import { api, closeActiveRound, createEmployee, createFreelancer, createShow, resetDb, sessionFor, startTestApp } from './helpers.js';
 
 const CSV = 'text/csv';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -25,12 +25,14 @@ beforeEach(async () => {
 });
 
 const preview = (body, type = CSV) => asEmployee('/api/show-imports/preview', { method: 'POST', body, type });
-const apply = (body, token, matches) =>
-  asEmployee(`/api/show-imports/apply?token=${token}${matches ? `&matches=${encodeURIComponent(matches)}` : ''}`, {
+const apply = async (body, token, matches) => {
+  await closeActiveRound();
+  return asEmployee(`/api/show-imports/apply?token=${token}${matches ? `&matches=${encodeURIComponent(matches)}` : ''}`, {
     method: 'POST',
     body,
     type: CSV,
   });
+};
 
 async function importFile(body, matches) {
   const { body: plan } = await preview(body);

@@ -40,6 +40,14 @@ export async function deletePending(client, showId, kind, field = null) {
   );
 }
 
+// A restarted round reviews everything again; what was sent belongs to its round's check-up
+export async function clearUnsentApprovals(client) {
+  await client.query(
+    `UPDATE show_change SET coordinator_approved_at = NULL, coordinator_approved_by = NULL
+     WHERE sent_to_agent_at IS NULL AND coordinator_approved_at IS NOT NULL`,
+  );
+}
+
 // Fixed SQL per stage, never built from input. The agent stage only reaches sent changes, so an
 // agent never approves what the coordinator has not seen (FR-015).
 const STAGES = {

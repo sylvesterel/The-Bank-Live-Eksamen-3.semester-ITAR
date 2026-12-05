@@ -6,6 +6,7 @@ import { upsertOpen } from '../src/repositories/corrections.js';
 import { previewShowImport } from '../src/shows/import/planShowImport.js';
 import {
   api,
+  closeActiveRound,
   createEmployee,
   createFreelancer,
   createMember,
@@ -47,6 +48,7 @@ const SHOW_HEADER = 'Venue;By;Start Dato;Slut Dato;Tidspunkt;Setlængde;Artist;S
 const showFile = () =>
   Buffer.from(`${SHOW_HEADER}\nVenue ${++n};By ${n};01.06.2031;;20.00;;Perm ${n} - Band;Band;;;Bekræftet;1000;;DKK;IE-`);
 const plannedShowImport = async () => {
+  await closeActiveRound();
   const file = showFile();
   return { file, token: (await previewShowImport(file)).token };
 };
@@ -57,7 +59,7 @@ const openCorrection = async () => {
 };
 // Rounds in the state each operation needs. At most one round is active, so it is closed first.
 const insertRound = async (columns) => {
-  await query("UPDATE review_round SET outcome = 'skipped', closed_at = now() WHERE outcome IS NULL AND sent_at IS NULL");
+  await closeActiveRound();
   const set = columns.map((c) => `${c}_at`);
   const { rows } = await query(
     `INSERT INTO review_round (week_start${set.map((c) => `, ${c}`).join('')}) VALUES ('2000-01-03'${set.map(() => ', now()').join('')}) RETURNING id`,

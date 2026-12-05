@@ -8,7 +8,7 @@ import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
 import * as showFreelancers from '../../repositories/showFreelancers.js';
 import * as shows from '../../repositories/shows.js';
-import { afterImport } from '../../rounds/rounds.service.js';
+import { afterImport, beforeImport } from '../../rounds/rounds.service.js';
 import { applyCorrections, correctPairs } from './applyCorrections.js';
 import { missingOf, readShowPlan } from './planShowImport.js';
 import { describe, diffPair, summarize } from './showDiff.js';
@@ -96,8 +96,9 @@ async function execute(client, resolved, work, actorUserId) {
 }
 
 // The plan is recomputed under the lock; the token proves it is the one the coordinator saw (FR-006).
-// now is a parameter, so tests can open the round at a simulated time.
-export function applyShowImport(buffer, token, matches, actorUserId, now = new Date()) {
+// options are the validated query (openapi.yaml). now is a parameter, so tests can open the round at a
+// simulated time.
+export function applyShowImport(buffer, { token, matches, mode }, actorUserId, now = new Date()) {
   return withTransaction(async (client) => {
     await imports.lock(client);
     const { token: current, errors, possible, work } = await readShowPlan(client, buffer);
@@ -105,6 +106,7 @@ export function applyShowImport(buffer, token, matches, actorUserId, now = new D
     if (current !== token) throw new HttpError(409, 'conflict', CHANGED);
     const chosen = resolveChoices(work.match, matches, work.today);
     const resolved = { ...chosen, pairs: correctPairs(chosen.pairs, work.openByShow) };
+    await beforeImport(client, mode, actorUserId);
     // A manual change committed after the plan was read can still collide with it
     await execute(client, resolved, work, actorUserId).catch(rethrowConflict(CHANGED));
     await securityEvents.record(client, 'shows_imported', { actorUserId });

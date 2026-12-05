@@ -90,6 +90,12 @@ export async function setStep(client, id, key, actorUserId) {
   await client.query(`UPDATE review_round SET ${col}_at = now(), ${col}_by = $2 WHERE id = $1 AND ${col}_at IS NULL`, [id, actorUserId]);
 }
 
+// The columns come from COLUMNS, never from input. Later steps go with earlier ones, so the CHECKs hold.
+export async function clearSteps(client, id, keys) {
+  const set = keys.map((key) => `${COLUMNS[key]}_at = NULL, ${COLUMNS[key]}_by = NULL`).join(', ');
+  await client.query(`UPDATE review_round SET ${set} WHERE id = $1`, [id]);
+}
+
 export async function close(client, id, outcome, actorUserId) {
   await client.query(
     'UPDATE review_round SET outcome = $2, closed_at = now(), closed_by = $3 WHERE id = $1 AND outcome IS NULL',

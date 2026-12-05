@@ -10,11 +10,11 @@ export const FRIDAY = new Date('2020-01-10T09:00:00Z');
 export const NEXT_MONDAY = new Date('2020-01-13T06:00:00Z');
 export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
 
-// Called directly, so the round opens at a simulated time
-export async function importAt(file, actorUserId, now) {
+// Called directly, so the round opens at a simulated time. options are apply's query besides the token.
+export async function importAt(file, actorUserId, now, options = {}) {
   const buffer = Buffer.from(file);
   const { token } = await previewShowImport(buffer);
-  return applyShowImport(buffer, token, undefined, actorUserId, now);
+  return applyShowImport(buffer, { token, ...options }, actorUserId, now);
 }
 
 export const roundsAt = (now) => current(getPool(), now);

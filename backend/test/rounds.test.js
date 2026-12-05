@@ -118,21 +118,17 @@ test('0 ændringer lukker runden som ajourført, også med åbne tjek-ups og age
   assert.equal(step(latest, 'upload').status, 'done');
 });
 
-test('0 ændringer lukker ikke med godkendte, ikke sendte ændringer, en åben koordinatorrettelse eller efter trin 2 (C1)', async () => {
+test('0 ændringer lukker ikke med godkendte, ikke sendte ændringer eller en åben koordinatorrettelse (C1)', async () => {
   await importAt(csv, employee.id, MONDAY);
   await approveAllArtists(call);
+  await as.skip((await roundsAt(MONDAY)).active.id);
   await importAt(csv, employee.id, MONDAY);
   const { active } = await roundsAt(MONDAY);
   assert.ok(active);
 
-  const { body: correction } = await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
+  await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
   await query('UPDATE show_change SET sent_to_agent_at = now(), agent_approved_at = now()');
-  await importAt(csv, employee.id, MONDAY);
-  assert.equal((await roundsAt(MONDAY)).active.id, active.id);
-
-  await call(`/api/corrections/${correction.id}/reject`, { method: 'POST', body: { reason: 'Forkert' } });
-  assert.equal((await as.approveStep(active.id, 'review')).status, 204);
-  await importAt(csv, employee.id, MONDAY);
+  await importAt(csv, employee.id, MONDAY, { mode: 'restart' });
   assert.equal((await roundsAt(MONDAY)).active.id, active.id);
 });
 

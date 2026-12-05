@@ -448,7 +448,7 @@ paths:
 
   /show-imports/apply:
     post:
-      summary: 'Gennemfør showimporten af samme fil, hvis planen stadig har samme token som forhåndsvisningen (interne).'
+      summary: 'Gennemfør showimporten af samme fil, hvis planen stadig har samme token som forhåndsvisningen (interne). Har den aktive runde allerede sit udtræk, er den låst: 409 uden mode.'
       parameters:
         - name: token
           in: query
@@ -459,6 +459,11 @@ paths:
           required: false
           description: 'Valg for hvert muligt match: række:showId eller række:new, kommasepareret'
           schema: { type: string, maxLength: 4000, pattern: '^(\d+:(\d+|new))(,\d+:(\d+|new))*$' }
+        - name: mode
+          in: query
+          required: false
+          description: 'restart: start ugens runde forfra, hvis den har sit udtræk (godkendelser før afsendelse nulstilles). Uden mode giver en låst runde 409.'
+          schema: { type: string, enum: [restart] }
       requestBody:
         required: true
         content:
@@ -1265,8 +1270,14 @@ components:
         upToDate: { type: boolean, description: 'Importen ændrede intet' }
     ShowImportPreview:
       type: object
-      required: [token, summary, changes, possible, warnings, errors]
+      required: [token, summary, changes, possible, warnings, errors, round]
       properties:
+        round:
+          type: object
+          description: 'Ugens runde lige nu; indgår ikke i token, apply tjekker igen'
+          required: [locked]
+          properties:
+            locked: { type: boolean, description: 'Den aktive runde har sit udtræk; apply kræver mode' }
         token: { type: string, description: 'SHA-256 af planen; sendes med til apply' }
         summary: { $ref: '#/components/schemas/ShowImportCounts' }
         changes:

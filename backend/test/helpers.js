@@ -114,6 +114,12 @@ export async function setCoordinator(userId) {
   await query('UPDATE app_setting SET responsible_coordinator_user_id = $1', [userId]);
 }
 
+// For tests of the import itself: each import gets a round of its own, so the lock on a round that has
+// its extract (importLock.test.js) is not in the way. Also for tests that need a state no import gives.
+export async function closeActiveRound() {
+  await query("UPDATE review_round SET outcome = 'skipped', closed_at = now() WHERE outcome IS NULL AND sent_at IS NULL");
+}
+
 export async function sessionFor(userId) {
   return `${SESSION_COOKIE}=${await createSession(userId)}`;
 }
