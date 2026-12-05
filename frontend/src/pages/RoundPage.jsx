@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import ArtistReview from '../components/ArtistReview.jsx';
 import Button from '../components/Button.jsx';
@@ -66,6 +66,8 @@ function SkipRound({ round, onDone }) {
 export default function RoundPage() {
   const { list: data, error, load } = useList('/api/rounds/current');
   const [params, setParams] = useSearchParams();
+  // Kvittering fra importen, som fører hertil efter "OK".
+  const notice = useLocation().state?.notice;
   const rounds = data ? [data.active, ...data.followUp].filter(Boolean) : [];
   const round = rounds.find((r) => String(r.id) === params.get('runde')) ?? rounds[0];
   const activeKey = round?.steps.find((s) => s.status === 'active')?.key;
@@ -110,6 +112,11 @@ export default function RoundPage() {
           )
         }
       />
+      {notice && (
+        <p role="status" className="self-start bg-mint px-2 py-1 normal-case">
+          {notice}
+        </p>
+      )}
       <ErrorText>{error}</ErrorText>
       {data === null && !error && <p className="text-muted">Henter runden …</p>}
 
