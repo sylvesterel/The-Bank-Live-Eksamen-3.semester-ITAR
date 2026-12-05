@@ -3,8 +3,8 @@ info:
   title: The Back Office API
   version: 0.1.0
   description: >
-    Fundament: login, sessioner, brugerhåndtering. Denne fil er eneste kilde til
-    request-validering og Swagger UI. Ved implementering flyttes den til backend/openapi.yaml.
+    Login, sessioner, brugere, artister (001) og shows, rettelser, opgaver og indstillinger (002).
+    Denne fil er eneste kilde til request-validering og Swagger UI.
     Rettigheder: se spec.md "Rettigheder". Alle fejl har formen Error.
     Swagger UI er kun dokumentation; "Try it out" virker ikke på tværs af origin (CORS kun for frontend).
 servers:
