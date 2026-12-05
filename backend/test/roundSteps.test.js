@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { after, before, beforeEach, test } from 'node:test';
+import { api, approveAllArtists, approveArtist, createEmployee, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
+import { artistId, events, importAt, MONDAY, NEXT_MONDAY, roundApi, roundsAt, rows, showId, step, TUESDAY } from './roundHelpers.js';
+
+// The six steps of the week's round (FR-032, data-model.md "Trinenes betingelser")
+let app;
+let csv;
+let employee;
+let as;
+let call;
+let roundId;
+
+before(async () => {
+  app = await startTestApp();
+  csv = await readFile(new URL('./fixtures/shows.csv', import.meta.url), 'utf8');
+});
+after(() => app.close());
+beforeEach(async () => {
+  await resetDb();
+  employee = await createEmployee();
+  call = api(app.baseUrl, await sessionFor(employee.id));
+  as = roundApi(call);
+  await setCoordinator((await createEmployee()).id);
+  await importAt(csv, employee.id, MONDAY);
+  roundId = (await roundsAt(MONDAY)).active.id;
+});
+
+const round = async () => {
+  const { active, followUp, latest } = await roundsAt(MONDAY);
+  return [active, ...followUp, latest].find((r) => r?.id === roundId);
+};
+const blockers = (res) => res.body.error.blockers.join(' | ');
+const states = async () => (await round()).artists.map((a) => [a.name, a.state]);
+
+async function sendAll() {
+  await approveAllArtists(call);
+  await as.approveStep(roundId, 'review');
+  await as.approveStep(roundId, 'corrections');
+  return (await as.send()).body.artists;
+}
+
+test('et trin kræver sin betingelse og det forrige trin, ellers 409 med blockers', async () => {
+  let res = await as.approveStep(roundId, 'corrections');
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error.code, 'conflict');
+  assert.match(blockers(res), /Gennemgå ændringer/);
+
+  res = await as.approveStep(roundId, 'review');
+  assert.equal(res.status, 409);
+  assert.match(blockers(res), /Anden Artist.*Testartist/);
+  assert.deepEqual(step(await round(), 'review').canApprove, false);
+
+  await approveAllArtists(call);
+  assert.deepEqual(await states(), [['Anden Artist', 'approved'], ['Testartist', 'approved']]);
+  assert.equal(step(await round(), 'review').canApprove, true);
+  assert.equal((await as.approveStep(roundId, 'review')).status, 204);
+  assert.equal((await as.approveStep(roundId, 'review')).status, 409);
+  assert.equal((await as.approveStep(roundId, 'checkups')).status, 409);
+  assert.equal((await as.approveStep(999999, 'review')).status, 404);
+  assert.equal((await as.approveStep(roundId, 'send')).status, 400);
+
+  const review = step(await round(), 'review');
+  assert.deepEqual([review.status, review.approvedBy.id], ['done', employee.id]);
+  assert.equal(await events('round_step_approved', employee.id), 1);
+});
+
+test('trin 3 kan godkendes med bekræftelse; artisten med rettelser udskydes, og de andre sendes (H2, H1)', async () => {
+  await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
+  const testartist = await artistId('Testartist');
+  await approveArtist(call, testartist);
+  assert.deepEqual(await states(), [['Anden Artist', 'hasCorrections'], ['Testartist', 'approved']]);
+
+  const early = await as.send();
+  assert.equal(early.status, 409);
+  assert.match(blockers(early), /Ret i SystemOne og godkend/);
+
+  assert.equal((await as.approveStep(roundId, 'review')).status, 204);
+  const unconfirmed = await as.approveStep(roundId, 'corrections');
+  assert.equal(unconfirmed.status, 409);
+  assert.match(blockers(unconfirmed), /Anden Artist/);
+  assert.equal((await as.approveStep(roundId, 'corrections', { confirm: true })).status, 204);
+
+  assert.deepEqual((await as.send()).body.artists.map((a) => a.artistId), [testartist]);
+  const sent = await round();
+  assert.equal(step(sent, 'send').status, 'done');
+  assert.deepEqual(await states(), [['Testartist', 'sent']]);
+  assert.equal((await rows('SELECT count(*)::int AS n FROM show_change WHERE round_id = $1', [roundId]))[0].n, 8);
+
+  // A round on step 5 does not keep Monday's round from opening; the deferred artist is in it
+  const next = await roundsAt(NEXT_MONDAY);
+  assert.equal(next.active.weekStart, '2020-01-13');
+  assert.deepEqual(next.followUp.map((r) => r.id), [roundId]);
+  assert.deepEqual(next.active.artists.map((a) => [a.name, a.state]), [['Anden Artist', 'hasCorrections']]);
+});
+
+test('afsendelse uden klare artister godkender trin 4, og trin 5-6 kan godkendes med det samme (L2)', async () => {
+  await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
+  await as.correct(await showId('Kornhuset'), 'venue', 'Kornhuset Vejle');
+  await as.approveStep(roundId, 'review');
+  await as.approveStep(roundId, 'corrections', { confirm: true });
+  const res = await as.send();
+  assert.deepEqual([res.status, res.body.artists], [200, []]);
+
+  const sent = await round();
+  assert.deepEqual([step(sent, 'send').status, step(sent, 'checkups').canApprove], ['done', true]);
+  assert.equal((await as.approveStep(roundId, 'checkups')).status, 204);
+  assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 204);
+  assert.equal((await round()).outcome, 'done');
+});
+
+test('runden lukker ikke, før agenterne har godkendt og trin 6 er godkendt', async () => {
+  assert.equal((await sendAll()).length, 2);
+  let res = await as.approveStep(roundId, 'checkups');
+  assert.equal(res.status, 409);
+  assert.match(blockers(res), /Anden Artist.*Testartist/);
+
+  await as.approveAgent(await artistId('Testartist'));
+  assert.deepEqual(await states(), [['Anden Artist', 'sent'], ['Testartist', 'checked']]);
+  assert.equal((await as.approveStep(roundId, 'checkups')).status, 409);
+  await as.approveAgent(await artistId('Anden Artist'));
+  assert.equal((await as.approveStep(roundId, 'checkups')).status, 204);
+  assert.equal((await round()).outcome, null);
+  assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 204);
+  const done = await round();
+  assert.deepEqual([done.outcome, step(done, 'agentCorrections').status], ['done', 'done']);
+  assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 404);
+});
+
+test('en import efter trin 4 indgår i en ny runde, og en ændret sendt ændring blokerer ikke trin 5 (C2)', async () => {
+  await sendAll();
+  const kornhuset = await showId('Kornhuset');
+  await importAt(csv.replace(';21.30;', ';22.00;'), employee.id, TUESDAY);
+  assert.deepEqual(await rows('SELECT round_id, sent_to_agent_at FROM show_change WHERE show_id = $1', [kornhuset]), [
+    { round_id: null, sent_to_agent_at: null },
+  ]);
+
+  const { active } = await roundsAt(TUESDAY);
+  assert.notEqual(active.id, roundId);
+  assert.deepEqual(active.artists.map((a) => [a.name, a.state, a.counts.new]), [['Testartist', 'pending', 1]]);
+
+  await as.approveAgent(await artistId('Testartist'));
+  await as.approveAgent(await artistId('Anden Artist'));
+  assert.equal(step(await round(), 'checkups').canApprove, true);
+});

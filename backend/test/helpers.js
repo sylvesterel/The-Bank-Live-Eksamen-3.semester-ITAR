@@ -142,3 +142,21 @@ export function api(baseUrl, cookie) {
     return { status: res.status, body: isJson ? await res.json() : null, headers: res.headers };
   };
 }
+
+// One artist at a time with the shows on screen, as the review does (FR-015)
+export async function approveArtist(call, artistId) {
+  const { rows } = await query(
+    `SELECT DISTINCT c.show_id AS id FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+     WHERE st.artist_id = $1 AND c.coordinator_approved_at IS NULL ORDER BY 1`,
+    [artistId],
+  );
+  return call('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator', artistId, showIds: rows.map((r) => r.id) } });
+}
+
+export async function approveAllArtists(call) {
+  const { rows } = await query(
+    `SELECT DISTINCT st.artist_id AS id FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+     WHERE c.coordinator_approved_at IS NULL ORDER BY 1`,
+  );
+  for (const { id } of rows) await approveArtist(call, id);
+}
