@@ -194,6 +194,8 @@ operations.push(
   { method: 'GET', path: '/api/shows', expect: internal(200) },
   { method: 'GET', path: '/api/shows/:id', target: createShow, expect: internal(200) },
   { method: 'GET', path: '/api/freelancers/:id/shows', target: createFreelancer, expect: internal(200) },
+  { method: 'POST', path: '/api/shows/:id/freelancers/sync', target: createShow, expect: internal(200) },
+  { method: 'POST', path: '/api/artists/:artistId/freelancers/sync', target: createSetup, expect: internal(200) },
   {
     method: 'POST',
     path: '/api/show-changes/approve',

@@ -243,6 +243,26 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /artists/{id}/freelancers/sync:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Giv artistens kommende shows (startdato fra i dag) deres setups nuværende freelancere, hvor de afviger (interne)
+      responses:
+        '200':
+          description: Antal shows, der blev opdateret
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [shows]
+                properties:
+                  shows: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /artists/{id}/agent:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -497,11 +517,32 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /shows/{id}/freelancers/sync:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Sæt showets freelancere til setuppets nuværende; et show, der allerede er ens, beholder sin lås (interne)
+      responses:
+        '200':
+          description: Antal freelancere, der kom til og gik fra
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [added, removed]
+                properties:
+                  added: { type: integer }
+                  removed: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /freelancers/{id}/shows:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
-      summary: Shows for de setups, freelanceren er med i, i dato- og tidsorden (interne)
+      summary: Shows, freelanceren er på (showets egne freelancere), i dato- og tidsorden (interne)
       responses:
         '200':
           description: OK
@@ -953,10 +994,11 @@ components:
               memberCount: { type: integer }
     ArtistDetail:
       type: object
-      required: [id, name, setups, agent]
+      required: [id, name, setups, agent, showsOutOfSync]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
+        showsOutOfSync: { type: integer, description: 'Kommende shows, hvis freelancere afviger fra setuppets' }
         agent:
           type: object
           nullable: true
