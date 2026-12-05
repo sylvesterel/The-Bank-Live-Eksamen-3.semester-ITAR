@@ -16,6 +16,7 @@ import ArtistImportPage from './pages/ArtistImportPage.jsx';
 import ArtistPage from './pages/ArtistPage.jsx';
 import ArtistsPage from './pages/ArtistsPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
+import FreelancerPage from './pages/FreelancerPage.jsx';
 import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MyShowsPage from './pages/MyShowsPage.jsx';
@@ -38,6 +39,7 @@ const router = createBrowserRouter([
           { path: 'artister/import', element: <ArtistImportPage /> },
           { path: 'artister/:id', element: <ArtistPage /> },
           { path: 'freelancere', element: <FreelancersPage /> },
+          { path: 'freelancere/:id', element: <FreelancerPage /> },
           { path: 'shows', element: <ShowsPage /> },
           { path: 'shows/import', element: <ShowImportPage /> },
           { path: 'shows/:id', element: <ShowPage /> },
