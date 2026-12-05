@@ -1,5 +1,6 @@
 import { FIELDS } from '../shows/fields.js';
-import { SELECT_MEMBER } from './setups.js';
+import { SHOW_FREELANCERS } from './showFreelancers.js';
+import { correctableAfterCheck } from './showChanges.js';
 
 // Aliased to the field keys of shows/fields.js, so a show and a parsed row compare key by key.
 // Dates and amounts come back as text: no time zone shifts and no floats.
@@ -68,16 +69,20 @@ export async function insertImport(client, importedBy) {
   return rows[0].id;
 }
 
-// Steps are derived from the timestamps (data-model.md), never stored. Only changes the agent has
-// not approved: approved ones are history.
+// Steps are derived from the timestamps (data-model.md), never stored. Changes the agent has
+// approved are history, except while the agent may still correct them (checked).
 const PENDING_CHANGES = `
   COALESCE((
     SELECT json_agg(x ORDER BY x.id) FROM (
       SELECT c.id, c.kind, c.field_key AS field, c.old_value AS "oldValue", c.new_value AS "newValue",
-             CASE WHEN c.coordinator_approved_at IS NULL THEN 'coordinator'
+             CASE WHEN c.agent_approved_at IS NOT NULL THEN 'checked'
+                  WHEN c.coordinator_approved_at IS NULL THEN 'coordinator'
                   WHEN c.sent_to_agent_at IS NULL THEN 'ready'
-                  ELSE 'sent' END AS step
-      FROM show_change c WHERE c.show_id = s.id AND c.agent_approved_at IS NULL
+                  ELSE 'sent' END AS step,
+             c.agent_approved_at AS "agentApprovedAt",
+             CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.name) END AS "agentApprovedBy"
+      FROM show_change c LEFT JOIN app_user u ON u.id = c.agent_approved_by
+      WHERE c.show_id = s.id AND (c.agent_approved_at IS NULL OR ${correctableAfterCheck('c', 'a.id')})
     ) x
   ), '[]')`;
 
@@ -86,6 +91,7 @@ const SELECT_LIST = `
          st.systemone_name AS "systemoneName", s.start_date::text AS "startDate", s.end_date::text AS "endDate",
          s.time_text AS "timeText", s.venue, s.city, s.setup_text AS "setupText", s.set_length AS "setLength",
          s.systemone_status AS "systemoneStatus", s.fee::text AS fee, s.presence, s.notes, s.stage,
+         s.freelancers_edited_at IS NOT NULL AS "freelancersEdited",
          ${PENDING_CHANGES} AS changes
   FROM show s
   JOIN setup st ON st.id = s.setup_id
@@ -93,15 +99,18 @@ const SELECT_LIST = `
 
 const ORDER = 'ORDER BY s.start_date, s.time_text, s.id';
 
-export async function list(client, { artistId = null } = {}) {
-  const { rows } = await client.query(`${SELECT_LIST} WHERE $1::bigint IS NULL OR a.id = $1 ${ORDER}`, [artistId]);
+export async function list(client, { artistId = null, freelancersEdited = false } = {}) {
+  const { rows } = await client.query(
+    `${SELECT_LIST} WHERE ($1::bigint IS NULL OR a.id = $1) AND (NOT $2 OR s.freelancers_edited_at IS NOT NULL) ${ORDER}`,
+    [artistId, freelancersEdited],
+  );
   return rows;
 }
 
 export async function listForFreelancer(client, freelancerId) {
   const { rows } = await client.query(
     `${SELECT_LIST}
-     WHERE s.setup_id IN (SELECT setup_id FROM setup_member WHERE freelancer_user_id = $1)
+     WHERE s.id IN (SELECT show_id FROM show_freelancer WHERE freelancer_user_id = $1)
      ${ORDER}`,
     [freelancerId],
   );
@@ -114,10 +123,7 @@ export async function detail(client, id) {
     `SELECT l.*, s.breakeven::text AS breakeven, s.currency, s.visibility,
             (SELECT json_build_object('id', u.id, 'name', u.name)
              FROM app_user u WHERE u.id = a.agent_user_id AND u.is_active) AS agent,
-            COALESCE((
-              SELECT json_agg(mm ORDER BY mm.name, mm."freelancerId")
-              FROM (${SELECT_MEMBER} WHERE m.setup_id = s.setup_id) mm
-            ), '[]') AS members
+            ${SHOW_FREELANCERS}
      FROM (${SELECT_LIST} WHERE s.id = $1) l
      JOIN show s ON s.id = l.id
      JOIN artist a ON a.id = l."artistId"`,

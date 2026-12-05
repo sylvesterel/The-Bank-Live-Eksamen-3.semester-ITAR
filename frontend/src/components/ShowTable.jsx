@@ -1,5 +1,6 @@
-import { Link } from 'react-router';
-import { dateText, weekday } from '../format.js';
+import { Fragment } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { monthText, shortDate } from '../format.js';
 import Table from './Table.jsx';
 
 // Form og tekst, ikke kun farve. Ingen badge er rød, fordi en ændring venter på godkendelse og ikke er en fejl.
@@ -14,36 +15,79 @@ const badgeStyles = {
 export function Badges({ show }) {
   const keys = show.state === 'cancelled' ? [...show.badges, 'cancelled'] : show.badges;
   return keys.map((key) => (
-    <span key={key} className={`px-1.5 py-0.5 whitespace-nowrap ${badgeStyles[key].className}`}>
+    <span key={key} className={`px-1.5 py-0.5 text-label leading-none whitespace-nowrap uppercase ${badgeStyles[key].className}`}>
       {badgeStyles[key].label}
     </span>
   ));
 }
 
-export default function ShowTable({ label, shows }) {
+// max-width virker ikke på selve td i en automatisk tabel, så teksten afkortes i en indre blok.
+function Cell({ className, children }) {
   return (
-    <Table label={label} headers={['Dag', 'Dato', 'Tid', 'Venue', 'By', 'Artist', 'Setup', 'Status']}>
-      {shows.map((s) => (
-        <tr key={s.id}>
-          <td className="whitespace-nowrap">{weekday(s.startDate, s.endDate)}</td>
-          <td className="whitespace-nowrap">{dateText(s.startDate, s.endDate)}</td>
-          <td className="whitespace-nowrap">{s.timeText}</td>
-          <td className="font-display text-lg font-semibold normal-case">
-            <Link to={`/shows/${s.id}`} className="underline underline-offset-4 hover:bg-mint">
-              {s.venue}
-            </Link>
-          </td>
-          <td className="normal-case">{s.city}</td>
-          <td className="normal-case">{s.artistName}</td>
-          <td className="normal-case">{s.setupName}</td>
-          <td>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {s.systemoneStatus && <span className="normal-case">{s.systemoneStatus}</span>}
-              <Badges show={s} />
-            </div>
-          </td>
-        </tr>
-      ))}
-    </Table>
+    <td>
+      <div className={`truncate ${className}`} title={children}>
+        {children}
+      </div>
+    </td>
+  );
+}
+
+const headers = ['Dato', 'Tid', 'Artist · setup', 'Venue', 'By', 'Status'];
+
+// Hierarki: dato og venue identificerer showet og står stærkest, artisten er sekundær, og tid, by, setup og
+// SystemOnes status er dæmpede opslagsværdier. Månedens streg står over gruppen, så måneden hører til sine shows.
+export default function ShowTable({ label, shows }) {
+  const navigate = useNavigate();
+  const months = Map.groupBy(shows, (s) => s.startDate.slice(0, 7));
+
+  return (
+    <div className="border border-ink bg-paper px-3">
+      <Table label={label} headers={headers}>
+        {[...months].map(([month, rows], i) => (
+          <Fragment key={month}>
+            <tr>
+              <th
+                colSpan={headers.length}
+                scope="colgroup"
+                className={`pt-5 pb-1 text-left text-label leading-none font-normal ${i === 0 ? '' : 'border-t border-ink'}`}
+              >
+                <span className="font-medium">{monthText(rows[0].startDate)}</span>{' '}
+                <span className="text-muted">· {rows.length} {rows.length === 1 ? 'show' : 'shows'}</span>
+              </th>
+            </tr>
+            {rows.map((s) => (
+              <tr key={s.id} onClick={() => navigate(`/shows/${s.id}`)} className="cursor-pointer normal-case hover:bg-soft">
+                <td>
+                  {/* Linket er til tastatur og skærmlæser; stopPropagation, så klikket ikke navigerer to gange. */}
+                  <Link to={`/shows/${s.id}`} onClick={(event) => event.stopPropagation()} aria-label={`${shortDate(s.startDate, s.endDate)}, ${s.venue}`}>
+                    {shortDate(s.startDate, s.endDate)}
+                  </Link>
+                </td>
+                <Cell className="max-w-24 text-muted">{s.timeText || '–'}</Cell>
+                <td>
+                  <div className="max-w-64 truncate" title={[s.artistName, s.setupName].filter(Boolean).join(' · ')}>
+                    {s.artistName}
+                    {s.setupName && <span className="text-muted"> · {s.setupName}</span>}
+                  </div>
+                </td>
+                <Cell className="max-w-72 font-medium">{s.venue}</Cell>
+                <Cell className="max-w-40 text-muted">{s.city}</Cell>
+                <td>
+                  <div className="flex items-center gap-1.5">
+                    {s.systemoneStatus && <span className="text-muted">{s.systemoneStatus}</span>}
+                    <Badges show={s} />
+                    {s.freelancersEdited && (
+                      <span title="Freelancerne er ændret manuelt på showet" className="border border-dashed border-muted px-1.5 py-0.5 text-label leading-none whitespace-nowrap text-muted uppercase">
+                        Manuel bemanding
+                      </span>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </Fragment>
+        ))}
+      </Table>
+    </div>
   );
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { uploadFile } from '../api.js';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
-import Field from '../components/Field.jsx';
+import FileField from '../components/FileField.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 
@@ -30,7 +30,7 @@ function Summary({ summary }) {
     <dl className="grid grid-cols-2 gap-px border border-soft bg-soft md:grid-cols-4 xl:grid-cols-7">
       {kinds.map(({ key, label }) => (
         <div key={key} className="flex flex-col gap-1 bg-paper p-4">
-          <dt className="text-[11px] text-muted">{label}</dt>
+          <dt className="text-label text-muted">{label}</dt>
           <dd className="font-display text-3xl font-semibold">{summary[key]}</dd>
         </div>
       ))}
@@ -69,23 +69,33 @@ export default function ArtistImportPage() {
   }
 
   const total = preview ? kinds.reduce((sum, { key }) => sum + preview.summary[key], 0) : 0;
+  const blocked = preview?.errors.length > 0 ? 'Ret fejlene i filen, og upload igen.' : total === 0 && 'Filen giver ingen ændringer.';
 
   return (
     <>
-      <Link to="/artister" className="self-start text-muted hover:text-ink">
-        <span aria-hidden="true">← </span>Artister
-      </Link>
-      <PageHead title="Importér udtræk" num="/02" />
+      <PageHead
+        title="Importér udtræk"
+        compact
+        crumbs={[['/artister', 'Artister']]}
+        action={
+          preview && (
+            <>
+              {blocked && <span className="text-muted normal-case">{blocked}</span>}
+              <Button disabled={Boolean(blocked)} onClick={approve}>
+                Godkend import <span aria-hidden="true">→</span>
+              </Button>
+            </>
+          )
+        }
+      />
       <ErrorText>{error}</ErrorText>
 
-      <Section title="Upload fil">
-        <form onSubmit={upload} className="grid items-end gap-5 md:grid-cols-[1fr_auto]">
-          <Field label="Artistudtræk (.xlsx eller .csv, maks 2 MB)" name="file" type="file" accept=".xlsx,.csv" required />
-          <Button type="submit">
-            Forhåndsvis <span aria-hidden="true">→</span>
-          </Button>
-        </form>
-      </Section>
+      <form onSubmit={upload} className="flex flex-wrap items-end gap-5">
+        <FileField label="Artistudtræk (.xlsx eller .csv, maks 2 MB)" name="file" accept=".xlsx,.csv" required className="min-w-72 flex-1" />
+        <Button type="submit" variant={preview ? 'ghost' : 'primary'}>
+          Forhåndsvis <span aria-hidden="true">→</span>
+        </Button>
+      </form>
 
       {preview && (
         <Section title="Forhåndsvisning">
@@ -95,12 +105,11 @@ export default function ArtistImportPage() {
               Række {e.row}: {e.message}
             </ErrorText>
           ))}
-          {total === 0 && preview.errors.length === 0 && <p className="text-muted">Filen giver ingen ændringer.</p>}
           {kinds
             .filter(({ key }) => preview.changes[key].length > 0)
             .map(({ key, label, line, removed }) => (
               <div key={key} className="flex flex-col gap-2">
-                <h3 className="text-[11px] text-muted">{label}</h3>
+                <h3 className="text-label text-muted">{label}</h3>
                 <ul className="flex flex-col gap-1 normal-case">
                   {preview.changes[key].map((item, i) => (
                     <li key={i} className={removed ? 'self-start border border-dashed border-ink px-2 py-0.5' : undefined}>
@@ -111,9 +120,6 @@ export default function ArtistImportPage() {
                 </ul>
               </div>
             ))}
-          <Button className="self-start" disabled={preview.errors.length > 0 || total === 0} onClick={approve}>
-            Godkend import <span aria-hidden="true">→</span>
-          </Button>
         </Section>
       )}
 

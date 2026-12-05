@@ -55,18 +55,25 @@ const openCorrection = async () => {
   const correction = { showId, field: 'city', systemoneValue: 'Testby', correctedValue: 'Andenby', createdBy: null, applied: false };
   return { id: await upsertOpen(getPool(), correction) };
 };
-// At most one Monday task is open, so the one before is closed first
-let week = 0;
-const openMondayTask = async () => {
-  await query("UPDATE monday_task SET outcome = 'skipped', closed_at = now() WHERE outcome IS NULL");
-  await query("INSERT INTO monday_task (week_start) VALUES (DATE '2000-01-03' + 7 * $1::int)", [++week]);
-  return {};
+// Rounds in the state each operation needs. At most one round is active, so it is closed first.
+const insertRound = async (columns) => {
+  await query("UPDATE review_round SET outcome = 'skipped', closed_at = now() WHERE outcome IS NULL AND sent_at IS NULL");
+  const set = columns.map((c) => `${c}_at`);
+  const { rows } = await query(
+    `INSERT INTO review_round (week_start${set.map((c) => `, ${c}`).join('')}) VALUES ('2000-01-03'${set.map(() => ', now()').join('')}) RETURNING id`,
+  );
+  return { id: rows[0].id };
 };
+const activeRound = () => insertRound([]);
+const readyToSend = () => insertRound(['upload_done', 'review_done', 'corrections_done']);
+// Sent without changes, so step 5 can be approved at once (analyse L2)
+const sentRound = () => insertRound(['upload_done', 'review_done', 'corrections_done', 'sent']);
 
 const actors = {
   anonym: async () => undefined,
   freelancer: async () => sessionFor((await createFreelancer()).id),
   medarbejder: async () => sessionFor((await createEmployee()).id),
+  koordinator: async () => sessionFor(coordinator.id),
   administrator: async () => sessionFor((await createEmployee({ role: 'admin' })).id),
 };
 
@@ -173,6 +180,8 @@ const operations = [
 
 // 002: internal employees may do everything but choose the coordinator (contracts/README.md)
 const internal = (status) => ({ anonym: 401, freelancer: 403, medarbejder: status, administrator: status });
+// FR-020: SystemOne is the coordinator's; any other employee is refused
+const coordinatorOnly = (status) => ({ anonym: 401, freelancer: 403, medarbejder: 403, koordinator: status, administrator: status });
 const reject = { reason: 'Forkert' };
 const correction = { field: 'city', value: 'Andenby', checkup: false };
 operations.push(
@@ -188,14 +197,26 @@ operations.push(
   { method: 'GET', path: '/api/shows', expect: internal(200) },
   { method: 'GET', path: '/api/shows/:id', target: createShow, expect: internal(200) },
   { method: 'GET', path: '/api/freelancers/:id/shows', target: createFreelancer, expect: internal(200) },
-  { method: 'POST', path: '/api/show-changes/approve', body: () => ({ stage: 'coordinator', showIds: [] }), expect: internal(200) },
+  { method: 'POST', path: '/api/shows/:id/freelancers/sync', target: createShow, expect: internal(200) },
+  { method: 'POST', path: '/api/shows/:id/freelancers', target: createShow, body: () => ({ freelancerId: 999999, relation: 'Afløser' }), expect: internal(400) },
+  { method: 'DELETE', path: '/api/shows/:id/freelancers/999999', target: createShow, expect: internal(404) },
+  { method: 'POST', path: '/api/artists/:artistId/freelancers/sync', target: createSetup, expect: internal(200) },
+  {
+    method: 'POST',
+    path: '/api/show-changes/approve',
+    target: createSetup,
+    body: (target) => ({ stage: 'coordinator', artistId: target.artistId, showIds: [] }),
+    expect: internal(200),
+  },
   { method: 'POST', path: '/api/shows/:id/corrections', target: createShow, body: () => correction, expect: internal(201) },
   { method: 'GET', path: '/api/corrections', expect: internal(200) },
-  { method: 'POST', path: '/api/corrections/done', body: () => ({ ids: [999999] }), expect: internal(200) },
-  { method: 'POST', path: '/api/corrections/:id/reject', target: openCorrection, body: () => reject, expect: internal(204) },
-  { method: 'POST', path: '/api/agent-checkups/send', expect: internal(200) },
+  { method: 'POST', path: '/api/corrections/done', body: () => ({ ids: [999999] }), expect: coordinatorOnly(200) },
+  { method: 'POST', path: '/api/corrections/:id/reject', target: openCorrection, body: () => reject, expect: coordinatorOnly(204) },
+  { method: 'POST', path: '/api/agent-checkups/send', target: readyToSend, expect: internal(200) },
   { method: 'GET', path: '/api/tasks', expect: internal(200) },
-  { method: 'POST', path: '/api/tasks/monday/skip', target: openMondayTask, expect: internal(204) },
+  { method: 'GET', path: '/api/rounds/current', expect: internal(200) },
+  { method: 'POST', path: '/api/rounds/:id/steps/checkups/approve', target: sentRound, body: () => ({}), expect: internal(204) },
+  { method: 'POST', path: '/api/rounds/:id/skip', target: activeRound, expect: internal(204) },
   { method: 'GET', path: '/api/employee-options', expect: internal(200) },
   { method: 'PUT', path: '/api/artists/:artistId/agent', target: createSetup, body: () => ({ userId: null }), expect: internal(204) },
   { method: 'GET', path: '/api/settings', expect: internal(200) },

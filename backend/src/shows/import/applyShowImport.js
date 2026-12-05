@@ -6,8 +6,9 @@ import * as imports from '../../repositories/imports.js';
 import * as securityEvents from '../../repositories/securityEvents.js';
 import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
+import * as showFreelancers from '../../repositories/showFreelancers.js';
 import * as shows from '../../repositories/shows.js';
-import { closeUpToDate, ensureMondayTask } from '../../tasks/mondayTask.js';
+import { afterImport } from '../../rounds/rounds.service.js';
 import { applyCorrections, correctPairs } from './applyCorrections.js';
 import { missingOf, readShowPlan } from './planShowImport.js';
 import { describe, diffPair, summarize } from './showDiff.js';
@@ -73,14 +74,20 @@ async function execute(client, resolved, work, actorUserId) {
     setupIds.set(systemoneName, await setups.insert(client, { artistId, name: setupName, systemoneName }));
   }
   const values = (row) => ({ ...row, setupId: setupIds.get(row.setup) });
+  // Only these shows get the setup's freelancers; every other show keeps its own (contract 10)
+  const copyFreelancers = [];
 
   for (const row of resolved.newRows) {
     const showId = await shows.insert(client, values(row));
     await showChanges.upsertKind(client, { showId, importId, kind: 'new' });
+    copyFreelancers.push(showId);
   }
   for (const pair of resolved.pairs) {
-    await applyPair(client, pair, work.pendingByShow.get(pair.show.id), values(pair.row), importId);
+    const showValues = values(pair.row);
+    await applyPair(client, pair, work.pendingByShow.get(pair.show.id), showValues, importId);
+    if (showValues.setupId !== pair.show.setupId) copyFreelancers.push(pair.show.id);
   }
+  await showFreelancers.copyFromSetup(client, copyFreelancers);
   await applyCorrections(client, resolved.pairs, actorUserId);
   for (const { id } of resolved.missing) {
     await showChanges.upsertKind(client, { showId: id, importId, kind: 'missing' });
@@ -88,11 +95,11 @@ async function execute(client, resolved, work, actorUserId) {
   }
 }
 
-// The plan is recomputed under the lock; the token proves it is the one the coordinator saw (FR-006)
-export function applyShowImport(buffer, token, matches, actorUserId) {
+// The plan is recomputed under the lock; the token proves it is the one the coordinator saw (FR-006).
+// now is a parameter, so tests can open the round at a simulated time.
+export function applyShowImport(buffer, token, matches, actorUserId, now = new Date()) {
   return withTransaction(async (client) => {
     await imports.lock(client);
-    await ensureMondayTask(client, new Date());
     const { token: current, errors, possible, work } = await readShowPlan(client, buffer);
     if (errors.length) throw new HttpError(400, 'bad_request', 'Filen har ugyldige rækker. Ret dem, og upload igen.');
     if (current !== token) throw new HttpError(409, 'conflict', CHANGED);
@@ -104,7 +111,7 @@ export function applyShowImport(buffer, token, matches, actorUserId) {
 
     const summary = summarize(describe(resolved, work.pendingByShow, work.newSetups), possible.length);
     const upToDate = ['new', 'changed', 'missing', 'returned', 'newSetups'].every((key) => summary[key] === 0);
-    if (upToDate) await closeUpToDate(client, actorUserId);
+    await afterImport(client, { upToDate, actorUserId, now });
     return { summary, upToDate };
   });
 }

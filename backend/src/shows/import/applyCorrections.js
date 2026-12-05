@@ -29,7 +29,7 @@ function correctPair(pair, open = []) {
       closes.push(c.id);
       quiet.push(c.field);
     } else if (same(c.field, value, c.systemoneValue)) {
-      // SystemOne is not fixed yet; the agent's value stands meanwhile (BPMN, parallel)
+      // SystemOne is not fixed yet; the corrected value stands meanwhile (BPMN, parallel)
       if (c.applied) pinned.push(c);
     } else {
       // A third value is SystemOne moving on: a normal change, and the correction waits for it again

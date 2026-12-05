@@ -243,11 +243,31 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /artists/{id}/freelancers/sync:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Giv artistens kommende shows (startdato fra i dag) deres setups nuværende freelancere, hvor de afviger (interne)
+      responses:
+        '200':
+          description: Antal shows, der blev opdateret
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [shows]
+                properties:
+                  shows: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /artists/{id}/agent:
     parameters:
       - $ref: '#/components/parameters/Id'
     put:
-      summary: Vælg artistens agent, en aktiv medarbejder, eller null for ingen (interne)
+      summary: 'Vælg artistens agent, en aktiv medarbejder, eller null for ingen. Har artisten en åben tjek-up, får en ny agent tjek-up-mailen (interne)'
       requestBody:
         required: true
         content:
@@ -463,12 +483,17 @@ paths:
 
   /shows:
     get:
-      summary: Alle shows i dato- og tidsorden, kun med artistfilter (interne)
+      summary: Alle shows i dato- og tidsorden, med filter på artist og på manuelt ændrede freelancere (interne)
       parameters:
         - name: artistId
           in: query
           required: false
           schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+        - name: freelancersEdited
+          in: query
+          required: false
+          description: 'Kun shows, hvis freelancere er ændret manuelt'
+          schema: { type: string, enum: ['true'] }
       responses:
         '200':
           description: OK
@@ -497,11 +522,75 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /shows/{id}/freelancers/sync:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Sæt showets freelancere til setuppets nuværende; et show, der allerede er ens, beholder sin lås (interne)
+      responses:
+        '200':
+          description: Antal freelancere, der kom til og gik fra
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [added, removed]
+                properties:
+                  added: { type: integer }
+                  removed: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /shows/{id}/freelancers:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Tilføj en aktiv freelancer til showet; showet markeres som manuelt ændret og udelades af artistens masseopdatering (interne)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [freelancerId, relation]
+              properties:
+                freelancerId: { type: integer, format: int64, minimum: 1 }
+                relation: { $ref: '#/components/schemas/Relation' }
+      responses:
+        '201':
+          description: Tilføjet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /shows/{id}/freelancers/{freelancerId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: freelancerId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    delete:
+      summary: Fjern en freelancer fra showet; showet markeres som manuelt ændret (interne)
+      responses:
+        '204': { description: Fjernet }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /freelancers/{id}/shows:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
-      summary: Shows for de setups, freelanceren er med i, i dato- og tidsorden (interne)
+      summary: Shows, freelanceren er på (showets egne freelancere), i dato- og tidsorden (interne)
       responses:
         '200':
           description: OK
@@ -517,7 +606,7 @@ paths:
 
   /show-changes/approve:
     post:
-      summary: 'Godkend afventende ændringer. Koordinatoren: valgte shows, én artist eller alt. Agenten: sendte ændringer i én artists tjek-up (interne).'
+      summary: 'Godkend afventende ændringer for én artist. Koordinatoren: de viste shows, også med åbne koordinatorrettelser (de rettes i SystemOne i trin 3, og artisten sendes først derefter). Agenten: sendte ændringer i artistens tjek-up (interne).'
       requestBody:
         required: true
         content:
@@ -585,7 +674,7 @@ paths:
 
   /corrections/done:
     post:
-      summary: 'Markér rettelser som rettet i SystemOne. Showet får den rettede værdi uden en ny ændring (interne).'
+      summary: 'Markér rettelser som rettet i SystemOne. Showet får den rettede værdi uden en ny ændring (den ansvarlige koordinator og administratorer).'
       requestBody:
         required: true
         content:
@@ -618,7 +707,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: 'Afvis en åben rettelse med en begrundelse. En agentrettelse sætter showet tilbage til værdien fra SystemOne (interne).'
+      summary: 'Afvis en åben rettelse med en begrundelse. En agentrettelse sætter showet tilbage til værdien fra SystemOne (den ansvarlige koordinator og administratorer).'
       requestBody:
         required: true
         content:
@@ -638,10 +727,10 @@ paths:
 
   /agent-checkups/send:
     post:
-      summary: 'Send til agenter: alle klare artister får en tjek-up og en mail til agenten, ellers koordinatoren (interne). 409 uden ansvarlig koordinator.'
+      summary: 'Send til agenter: godkender trin 4 i den aktive runde, også uden klare artister. Alle klare artister får en tjek-up; kun en aktiv agent får mail. En artist uden agent sendes uden mail, og koordinatoren skal vælge en agent, som så får mailen (interne). 409, før trin 3 er godkendt, eller uden ansvarlig koordinator.'
       responses:
         '200':
-          description: 'De sendte artister; en artist uden aktiv agent er hos koordinatoren med missingAgent'
+          description: 'De sendte artister; en artist uden aktiv agent står uden agent (assigneeUserId null, missingAgent)'
           content:
             application/json:
               schema:
@@ -655,11 +744,11 @@ paths:
                       required: [artistId, assigneeUserId, missingAgent]
                       properties:
                         artistId: { type: integer, format: int64 }
-                        assigneeUserId: { type: integer, format: int64 }
+                        assigneeUserId: { type: integer, format: int64, nullable: true }
                         missingAgent: { type: boolean }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
 
   /tasks:
     get:
@@ -675,14 +764,129 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
-  /tasks/monday/skip:
-    post:
-      summary: 'Spring den åbne mandagsopgave over. Afventende ændringer bliver til næste runde (interne).'
+  /rounds:
+    get:
+      summary: 'Alle runder, nyeste først, til historikken (interne)'
       responses:
-        '204': { description: Sprunget over }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, weekStart, openedAt, outcome, closedAt, activeStep, sentAt]
+                  properties:
+                    id: { type: integer, format: int64 }
+                    weekStart: { type: string, format: date }
+                    openedAt: { type: string, format: date-time }
+                    outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
+                    closedAt: { type: string, format: date-time, nullable: true }
+                    activeStep:
+                      allOf: [{ $ref: '#/components/schemas/RoundStepKey' }]
+                      nullable: true
+                      description: Kun for åbne runder
+                    sentAt: { type: string, format: date-time, nullable: true }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /rounds/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: 'Én runde, også en lukket. For en lukket runde er artists dem, der fik ændringer sendt i den (interne).'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Round' }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+
+  /rounds/{id}/artists/{artistId}/release:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: artistId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    post:
+      summary: 'Send en tjekket artist videre i en åben, sendt runde uden at vente på de andre agenter. Godkendelse af trin 5 sender alle tjekkede artister videre (interne).'
+      responses:
+        '204': { description: Sendt videre }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+
+  /rounds/current:
+    get:
+      summary: 'Ugens runde: active er den åbne runde før trin 4, followUp de åbne runder på trin 5-6, latest den senest lukkede. Mandagens runde åbner ved første opslag efter kl. 07 (interne).'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [active, followUp, latest]
+                properties:
+                  active:
+                    allOf: [{ $ref: '#/components/schemas/Round' }]
+                    nullable: true
+                  followUp:
+                    type: array
+                    items: { $ref: '#/components/schemas/Round' }
+                  latest:
+                    allOf: [{ $ref: '#/components/schemas/Round' }]
+                    nullable: true
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /rounds/{id}/steps/{step}/approve:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: step
+        in: path
+        required: true
+        description: 'Trin 1 godkendes af importen og trin 4 af "Send til agenter"'
+        schema: { type: string, enum: [review, corrections, checkups, agentCorrections] }
+    post:
+      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. checkups sender alle tjekkede artister videre; agentCorrections lukker runden (interne).'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirm: { type: boolean, description: 'Påkrævet for corrections, når artister med åbne rettelser venter til næste runde' }
+      responses:
+        '204': { description: Godkendt }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+
+  /rounds/{id}/skip:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: 'Spring en runde over før trin 4. Afventende ændringer kommer med i næste runde (interne).'
+      responses:
+        '204': { description: Sprunget over }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /settings:
     get:
@@ -751,6 +955,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    ErrorWithBlockers:
+      description: Konflikt med det, der mangler
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorWithBlockers' }
 
   schemas:
     Email:
@@ -780,6 +989,18 @@ components:
               type: string
               enum: [bad_request, unauthorized, forbidden, not_found, conflict, too_many_requests, internal]
             message: { type: string, description: 'Dansk, brugervenlig. Ingen interne detaljer.' }
+
+    ErrorWithBlockers:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, blockers]
+          properties:
+            code: { type: string, enum: [conflict] }
+            message: { type: string }
+            blockers: { type: array, items: { type: string }, description: 'Det, der mangler, på dansk' }
 
     Me:
       type: object
@@ -880,10 +1101,12 @@ components:
               memberCount: { type: integer }
     ArtistDetail:
       type: object
-      required: [id, name, setups, agent]
+      required: [id, name, setups, agent, showsOutOfSync, showsFreelancersEdited]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
+        showsOutOfSync: { type: integer, description: 'Kommende shows, som masseopdateringen ville ændre (ikke manuelt ændrede)' }
+        showsFreelancersEdited: { type: integer, description: 'Kommende shows med manuelt ændrede freelancere; masseopdateringen springer dem over' }
         agent:
           type: object
           nullable: true
@@ -1101,7 +1324,7 @@ components:
     ShowChange:
       description: 'En afventende ændring. Værdier er visningstekst fra fields.js display().'
       type: object
-      required: [id, kind, field, label, oldValue, newValue, step]
+      required: [id, kind, field, label, oldValue, newValue, step, agentApprovedAt, agentApprovedBy]
       properties:
         id: { type: integer, format: int64 }
         kind: { type: string, enum: [new, changed, missing, returned] }
@@ -1111,13 +1334,16 @@ components:
         newValue: { type: string, nullable: true, description: Værdien fra seneste import }
         step:
           type: string
-          enum: [coordinator, ready, sent, approved]
-          description: 'ready = godkendt af koordinator, ikke sendt til agent'
+          enum: [coordinator, ready, sent, checked]
+          description: 'ready = godkendt af koordinator, ikke sendt til agent. checked = godkendt af agenten i en åben runde, hvor artisten ikke er sendt videre; agenten kan stadig rette, og showets state og badges tæller den ikke med.'
+        agentApprovedAt: { type: string, format: date-time, nullable: true, description: Kun for checked }
+        agentApprovedBy: { $ref: '#/components/schemas/UserRef' }
     ShowListItem:
       type: object
-      required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, badges, notes, stage, changes]
+      required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, badges, notes, stage, changes, freelancersEdited]
       properties:
         id: { type: integer, format: int64 }
+        freelancersEdited: { type: boolean, description: 'Freelancerne er ændret manuelt på showet' }
         artistId: { type: integer, format: int64 }
         artistName: { type: string }
         setupName: { type: string }
@@ -1145,7 +1371,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/ShowListItem'
         - type: object
-          required: [breakeven, currency, visibility, agent, members, corrections]
+          required: [breakeven, currency, visibility, agent, members, freelancersLockedAt, freelancersLockedBy, freelancersEditedAt, freelancersEditedBy, freelancersDiff, corrections]
           properties:
             breakeven: { type: string, nullable: true, description: 'Beløb som tekst' }
             currency: { type: string, nullable: true }
@@ -1160,14 +1386,30 @@ components:
                 name: { type: string }
             members:
               type: array
+              description: 'Showets egne freelancere, kopieret fra setuppet; en artistimport ændrer dem ikke'
               items: { $ref: '#/components/schemas/Member' }
+            freelancersLockedAt: { type: string, format: date-time, nullable: true, description: 'Låst ved "Send til agenter"' }
+            freelancersLockedBy: { $ref: '#/components/schemas/UserRef' }
+            freelancersEditedAt: { type: string, format: date-time, nullable: true, description: 'Sidst ændret manuelt; nulstilles, når setuppet kopieres igen' }
+            freelancersEditedBy: { $ref: '#/components/schemas/UserRef' }
+            freelancersDiff:
+              type: object
+              description: 'Setuppets nuværende freelancere mod showets; begge tomme = ens'
+              required: [added, removed]
+              properties:
+                added:
+                  type: array
+                  items: { $ref: '#/components/schemas/Member' }
+                removed:
+                  type: array
+                  items: { $ref: '#/components/schemas/Member' }
             corrections:
               type: array
               items: { $ref: '#/components/schemas/Correction' }
     Correction:
       description: 'Værdier er visningstekst fra fields.js display().'
       type: object
-      required: [id, showId, field, label, systemoneValue, correctedValue, createdBy, createdAt, applied, resolution, rejectReason]
+      required: [id, showId, field, label, systemoneValue, correctedValue, createdBy, createdAt, kind, roundId, applied, resolution, rejectReason]
       properties:
         id: { type: integer, format: int64 }
         showId: { type: integer, format: int64 }
@@ -1184,6 +1426,8 @@ components:
             id: { type: integer, format: int64 }
             name: { type: string }
         createdAt: { type: string, format: date-time }
+        kind: { type: string, enum: [agent, coordinator], description: 'agent: lavet i en tjek-up' }
+        roundId: { type: integer, format: int64, nullable: true, description: 'Runden for showets sendte ændringer; kun for agentrettelser' }
         applied: { type: boolean, description: 'Showet har allerede værdien (agentrettelse)' }
         resolution: { type: string, nullable: true, enum: [done, import, rejected, null] }
         rejectReason: { type: string, nullable: true }
@@ -1215,8 +1459,8 @@ components:
     CoordinatorApproval:
       type: object
       additionalProperties: false
-      required: [stage]
-      description: Uden showIds og artistId godkendes alt, der afventer koordinatoren
+      required: [stage, artistId, showIds]
+      description: 'Én artist ad gangen, kun de viste shows (FR-015)'
       properties:
         stage: { type: string, enum: [coordinator] }
         showIds: { $ref: '#/components/schemas/ShowIds' }
@@ -1234,22 +1478,16 @@ components:
       type: object
       required: [type, assignee, dueAt, overdue, mine, counts]
       properties:
-        type: { type: string, enum: [monday, review, corrections, checkup] }
-        assignee:
-          description: 'Aldrig null (constitution I). Uden ansvarlig koordinator er det rollen Administratorer.'
-          oneOf:
-            - type: object
-              required: [kind, id, name]
-              properties:
-                kind: { type: string, enum: [user] }
-                id: { type: integer, format: int64 }
-                name: { type: string }
-            - type: object
-              required: [kind, role, name]
-              properties:
-                kind: { type: string, enum: [role] }
-                role: { type: string, enum: [admin] }
-                name: { type: string, enum: [Administratorer] }
+        type: { type: string, enum: [round, corrections, checkup] }
+        round:
+          type: object
+          description: Kun for round. Linker til /runde
+          required: [id, activeStep, followUp]
+          properties:
+            id: { type: integer, format: int64 }
+            activeStep: { $ref: '#/components/schemas/RoundStepKey' }
+            followUp: { type: boolean, description: 'Runden er sendt og følger op på trin 5-6' }
+        assignee: { $ref: '#/components/schemas/Assignee' }
         dueAt: { type: string, format: date-time }
         overdue: { type: boolean }
         mine: { type: boolean, description: 'Brugeren er ansvarlig, eller er administrator ved rolle-ansvar' }
@@ -1260,19 +1498,10 @@ components:
           properties:
             id: { type: integer, format: int64 }
             name: { type: string }
-        missingAgent: { type: boolean, description: Kun for checkup }
-        steps:
-          type: object
-          description: Kun for monday
-          required: [upload, review, corrections, send]
-          properties:
-            upload: { type: boolean }
-            review: { type: boolean }
-            corrections: { type: boolean }
-            send: { type: boolean }
+        missingAgent: { type: boolean, description: 'Kun for checkup. Uden agent er opgaven koordinatorens: vælg en agent' }
         overdueCheckups:
           type: array
-          description: Kun for monday
+          description: Kun for round
           items:
             type: object
             required: [artistId, artistName, dueAt]
@@ -1285,3 +1514,83 @@ components:
           properties:
             changes: { type: integer }
             corrections: { type: integer }
+    Assignee:
+      description: 'Aldrig null (constitution I). Uden ansvarlig koordinator er det rollen Administratorer.'
+      oneOf:
+        - type: object
+          required: [kind, id, name]
+          properties:
+            kind: { type: string, enum: [user] }
+            id: { type: integer, format: int64 }
+            name: { type: string }
+        - type: object
+          required: [kind, role, name]
+          properties:
+            kind: { type: string, enum: [role] }
+            role: { type: string, enum: [admin] }
+            name: { type: string, enum: [Administratorer] }
+    UserRef:
+      type: object
+      nullable: true
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    RoundStepKey:
+      type: string
+      enum: [upload, review, corrections, send, checkups, agentCorrections]
+    Round:
+      description: 'Ugens runde (data-model.md "Udvidelse: Ugens runde"). Trinenes betingelser beregnes, kun godkendelser gemmes.'
+      type: object
+      required: [id, weekStart, openedAt, outcome, closedAt, closedBy, assignee, next, steps, artists]
+      properties:
+        id: { type: integer, format: int64 }
+        weekStart: { type: string, format: date, description: 'Mandag i den uge, runden åbnede' }
+        openedAt: { type: string, format: date-time }
+        outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
+        closedAt: { type: string, format: date-time, nullable: true }
+        closedBy: { $ref: '#/components/schemas/UserRef' }
+        assignee: { $ref: '#/components/schemas/Assignee' }
+        next: { type: string, description: Kort tekst om næste skridt }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [key, label, status, approvedBy, approvedAt, canApprove, blockers, dueAt, overdue]
+            properties:
+              key: { $ref: '#/components/schemas/RoundStepKey' }
+              label: { type: string }
+              status: { type: string, enum: [done, active, locked] }
+              approvedBy: { $ref: '#/components/schemas/UserRef' }
+              approvedAt: { type: string, format: date-time, nullable: true }
+              canApprove: { type: boolean }
+              blockers: { type: array, items: { type: string }, description: 'Det, der mangler, på dansk' }
+              dueAt: { type: string, format: date-time, nullable: true, description: 'Trin 5-6: den tidligste frist blandt artister og rettelser' }
+              overdue: { type: boolean }
+        artists:
+          type: array
+          description: 'Før afsendelse: artister med ændringer, der ikke er sendt. Efter: artister med ændringer sendt i runden.'
+          items:
+            type: object
+            required: [artistId, name, state, counts, agent, releasedAt, releasedBy, checkupDueAt, checkupOverdue]
+            properties:
+              artistId: { type: integer, format: int64 }
+              name: { type: string }
+              state:
+                type: string
+                enum: [pending, hasCorrections, approved, sent, checked, released]
+                description: 'pending vinder over hasCorrections (godkendt, venter på SystemOne). checked = agenten har godkendt; released = koordinatoren har sendt artisten videre.'
+              counts:
+                type: object
+                required: [new, changed, missing, returned, corrections]
+                properties:
+                  new: { type: integer }
+                  changed: { type: integer }
+                  missing: { type: integer }
+                  returned: { type: integer }
+                  corrections: { type: integer, description: 'Før afsendelse koordinatorens åbne rettelser, efter agentens' }
+              agent: { $ref: '#/components/schemas/UserRef' }
+              releasedAt: { type: string, format: date-time, nullable: true }
+              releasedBy: { $ref: '#/components/schemas/UserRef' }
+              checkupDueAt: { type: string, format: date-time, nullable: true }
+              checkupOverdue: { type: boolean }

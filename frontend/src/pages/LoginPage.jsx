@@ -43,7 +43,7 @@ function EmployeeLogin({ onLoggedIn }) {
         {devLoginAvailable ? (
           <span aria-hidden="true" className="transition-transform group-hover:translate-x-1.5">→</span>
         ) : (
-          <span className="text-[11px]">Kommer snart</span>
+          <span className="text-label">Kommer snart</span>
         )}
       </Button>
       {devLoginAvailable && <DevLoginDialog ref={dialogRef} onLoggedIn={onLoggedIn} />}
@@ -76,13 +76,13 @@ export default function LoginPage() {
         />
         <div className="relative flex justify-between gap-4">
           <span>The Bank™ — Intern adgang</span>
-          <span className="text-[11px] opacity-80">[•] [•] [•]</span>
+          <span className="text-label opacity-80">[•] [•] [•]</span>
         </div>
         <div className="relative">
-          <p className="mb-5 text-[11px] opacity-80">Iiiinternal since forever</p>
+          <p className="mb-5 text-label opacity-80">Iiiinternal since forever</p>
           <Logo className="-ml-10 w-[calc(100%+2.5rem)] lg:w-[min(54vw,calc(100%+2.5rem))]" />
         </div>
-        <footer className="relative flex items-center justify-between gap-4 text-[11px] opacity-80">
+        <footer className="relative flex items-center justify-between gap-4 text-label opacity-80">
           <span>/00 — Medarbejdere &amp; freelancere</span>
           <span>[ {today} ]</span>
         </footer>
@@ -90,7 +90,7 @@ export default function LoginPage() {
 
       <main className="flex w-full max-w-[460px] flex-col justify-center gap-8 justify-self-center p-10">
         <div>
-          <p className="text-[11px] text-muted">/01 Log ind</p>
+          <p className="text-label text-muted">/01 Log ind</p>
           <h1 className="mt-3 font-display text-5xl leading-[.9] font-semibold tracking-[-.03em] normal-case">
             Godmorgen.
           </h1>

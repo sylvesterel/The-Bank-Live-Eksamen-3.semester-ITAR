@@ -65,17 +65,17 @@ export async function setAgent(client, id, userId) {
   return rowCount === 1;
 }
 
-// The artist's active agent, else the coordinator: a deactivated agent counts as none (FR-023, FR-025)
-export async function checkupRecipients(client, ids, coordinatorId) {
+// Only an active agent gets the check-up (FR-023, FR-025): without one, nobody is mailed, and the
+// coordinator's task is to choose an agent, who is then mailed (agent.service)
+export async function checkupRecipients(client, ids) {
   const { rows } = await client.query(
-    `SELECT a.id AS "artistId", a.name AS "artistName", COALESCE(ag.id, co.id) AS "assigneeUserId",
-            COALESCE(ag.email, co.email) AS email, ag.id IS NULL AS "missingAgent"
+    `SELECT a.id AS "artistId", a.name AS "artistName", ag.id AS "assigneeUserId", ag.email,
+            ag.id IS NULL AS "missingAgent"
      FROM artist a
      LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active
-     JOIN app_user co ON co.id = $2
      WHERE a.id = ANY($1)
      ORDER BY a.name, a.id`,
-    [ids, coordinatorId],
+    [ids],
   );
   return rows;
 }

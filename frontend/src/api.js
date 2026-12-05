@@ -1,8 +1,10 @@
+// blockers (409 ErrorWithBlockers) står også i beskeden, så enhver fejlvisning siger, hvad der mangler.
 export class ApiError extends Error {
-  constructor(status, code, message) {
-    super(message);
+  constructor(status, code, message, blockers = []) {
+    super(blockers.length ? `${message} ${blockers.join('. ')}.` : message);
     this.status = status;
     this.code = code;
+    this.blockers = blockers;
   }
 }
 
@@ -33,6 +35,7 @@ export async function api(path, { method = 'GET', body, contentType } = {}) {
     res.status,
     data?.error?.code ?? 'unknown',
     data?.error?.message ?? 'Noget gik galt. Prøv igen.',
+    data?.error?.blockers,
   );
 }
 

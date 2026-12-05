@@ -3,7 +3,7 @@
 Udvider skemaet fra [001](../001-back-office-foundation/data-model.md) med migrationen
 `backend/migrations/003_shows.sql`. Skemaet er stadig i 3NF:
 - Godkendelsestrin, opgaver, frister og showstatus ("Godkendt") gemmes ikke. De beregnes ud fra tidsstempler (se "Afledte værdier").
-- Kun mandagsopgaven har egen tilstand, fordi "sprunget over" ikke kan udledes af andet.
+- Kun runden (`review_round`) har egen tilstand, fordi godkendelse af trin og "sprunget over" er beslutninger, der ikke kan udledes af andet.
 
 ## ER-oversigt
 
@@ -15,7 +15,7 @@ artist 1──* setup 1──* show 1──* show_change *──1 show_import
 employee ◀── app_setting.responsible_coordinator (0..1)
 
 show_field (opslag) 1──* show_change.field_key, correction.field_key
-monday_task (én række per uge, højst én åben)
+review_round (ugens runde, se "Udvidelse: Ugens runde")
 ```
 
 ## Tabeller
@@ -128,18 +128,6 @@ En deaktiveret agent tæller som "ingen agent". Det beregnes ved læsning ud fra
 
 Rækken indsættes af migrationen.
 
-### `monday_task`
-
-| Kolonne | Type | Regler |
-|---------|------|--------|
-| `week_start` | `date` PK | Mandagen, opgaven blev oprettet |
-| `outcome` | `text` | NULL = åben. `CHECK (outcome IN ('sent','skipped','up_to_date'))` |
-| `closed_by` / `closed_at` | `bigint` FK `app_user` SET NULL / `timestamptz` | NULL, sat sammen med `outcome` |
-
-Højst én åben opgave: `CREATE UNIQUE INDEX ON monday_task ((true)) WHERE outcome IS NULL`.
-
-Den ansvarlige er altid den aktuelle `app_setting.responsible_coordinator_user_id`. Fristen beregnes: `week_start` + 1 dag kl. 16 (Europe/Copenhagen).
-
 ### `security_event_type` (udvidet)
 
 Nye nøgler: `shows_imported`, `show_changes_approved`, `correction_created`, `correction_resolved`, `agents_notified`, `artist_agent_changed` og `settings_changed` (FR-037).
@@ -153,7 +141,6 @@ Nye nøgler: `shows_imported`, `show_changes_approved`, `correction_created`, `c
 | Artist klar til agent | Ingen ændringer, der afventer koordinator, og ingen åbne koordinatorrettelser (`applied_at IS NULL`) på artistens shows. Åbne agentrettelser blokerer ikke (FR-024) |
 | Agentrettelse | En rettelse oprettet fra en tjek-up (`checkup: true`). Serveren afviser den med 409, hvis showet ikke har sendte, ikke agentgodkendte ændringer. Alle andre er koordinatorrettelser |
 | Ansvarlig | Agent eller koordinator fra `app_setting`. Er ingen koordinator valgt, er ansvarlig "Administratorer" (rollen), så intet står uden ansvarlig (constitution I) |
-| Opgave "Godkend ændringer" | Findes, når der er ændringer, der afventer koordinator, og ingen åben mandagsopgave. Frist: ældste `import.imported_at` + 1 arbejdsdag |
 | Opgave "Ret i SystemOne" | Findes, når der er åbne rettelser. Frist: ældste `created_at` + 1 arbejdsdag |
 | Opgave "Tjek-up" per artist | Findes, når der er sendte, ikke agentgodkendte ændringer. Ansvarlig er artistens aktive agent, ellers den ansvarlige koordinator. Frist: ældste ikke-agentgodkendte `sent_to_agent_at` + 2 arbejdsdage (nye afsendelser forlænger den ikke) |
 | Arbejdsdag | Mandag til fredag. Helligdage tælles ikke med (se research.md) |
@@ -179,10 +166,6 @@ correction (agent):        åben + applied_at (show sat straks) ──OK──�
 begge:  ──import indeholder corrected_value──▶ import
         ──afvis med begrundelse──▶ rejected (agentrettelse: show tilbage til systemone_value)
 
-monday_task:
-  (mandag kl. 07, ingen åben) oprettet ──send til agenter──▶ sent
-                                       ──spring over──────▶ skipped
-                                       ──import uden ændringer, intet afventer──▶ up_to_date
 ```
 
 ## Invarianter i service-laget (én transaktion)
@@ -195,4 +178,110 @@ monday_task:
   - Er importens værdi lig med `corrected_value`, lukkes rettelsen med `import`.
   - Er den lig med `systemone_value`, og rettelsen er anvendt (`applied_at`), er det ingen ændring. Agentens værdi står (FR-021, BPMN parallelt).
   - Ellers (en tredje værdi) bliver det en almindelig ændring. Showet får importens værdi, `systemone_value` opdateres, og `applied_at` nulstilles. Rettelsen forbliver åben som en koordinatorrettelse, der ikke er anvendt, så "Rettet i SystemOne" sætter feltet igen.
-- **Send til agenter (FR-024, FR-025)**: Rækkerne for klare artister låses med `FOR UPDATE`, `sent_to_agent_at` sættes, og ugens mandagsopgave sikres (`ensureMondayTask`) og lukkes med `sent`. Mails sendes efter commit, så en mailfejl ikke ruller godkendelser tilbage. Fejl logges.
+- **Send til agenter (FR-024, FR-025)**: Rækkerne for klare artister låses med `FOR UPDATE`, `sent_to_agent_at` sættes, og rundens trin 4 sættes (se "Udvidelse: Ugens runde"). Mails sendes efter commit, så en mailfejl ikke ruller godkendelser tilbage. Fejl logges.
+
+## Udvidelse: Ugens runde (migration `004_rounds.sql`)
+
+Erstatter `monday_task`, som slettes. Der findes ingen produktionsdata endnu.
+
+### `review_round`
+
+| Kolonne | Type | Regler |
+|---------|------|--------|
+| `id` | `bigint` PK identity | |
+| `week_start` | `date` | NOT NULL. Mandag i den uge, runden åbnede |
+| `opened_at` | `timestamptz` | NOT NULL DEFAULT `now()` |
+| `opened_by` | `bigint` | NULL FK → `app_user(id)` SET NULL. NULL = åbnet af mandagstimeren |
+| `upload_done_at` / `_by` | `timestamptz` / `bigint` FK SET NULL | Trin 1, sat af importens "OK" |
+| `review_done_at` / `_by` | | Trin 2 |
+| `corrections_done_at` / `_by` | | Trin 3 |
+| `sent_at` / `_by` | | Trin 4, sat af "Send til agenter" |
+| `checkups_done_at` / `_by` | | Trin 5 |
+| `closed_at` / `_by` | | Trin 6 eller anden lukning |
+| `outcome` | `text` | NULL = åben. `CHECK (outcome IN ('done','up_to_date','skipped'))`, sat sammen med `closed_at` |
+
+`CHECK`-regler håndhæver rækkefølgen og udfaldene:
+- Hvert trins tidspunkt kræver det forriges.
+- `'done'` kræver `checkups_done_at`.
+- `'skipped'` kræver `sent_at IS NULL`.
+- `'up_to_date'` kræver `review_done_at IS NULL` (analyse C1).
+
+**Åbne runder**: Højst én runde før afsendelse er åben: `CREATE UNIQUE INDEX ON review_round ((true)) WHERE outcome IS NULL AND sent_at IS NULL`. Runder på trin 5–6 kan køre side om side med næste uges runde, så én agent, der ikke svarer, ikke blokerer de andre (analyse H1, ClickUp F14). Den aktive runde er den åbne runde uden `sent_at`. Opfølgende runder er åbne runder med `sent_at`.
+
+Hvert trin er en kolonne og ikke en række i en trintabel, fordi trinene er faste (BPMN). Databasen kan så håndhæve rækkefølgen direkte. En generisk trintabel ville være en spekulativ abstraktion (constitution II).
+
+### Nye kolonner
+
+| Tabel | Kolonne | Regler |
+|-------|---------|--------|
+| `show_change` | `round_id` | NULL FK → `review_round(id)`. Sættes sammen med `sent_to_agent_at` (den runde, ændringen blev sendt i). FR-014-nulstillingen sætter den til NULL sammen med `sent_to_agent_at` (analyse C2) |
+| `correction` | `round_id` | NULL FK → `review_round(id)`. Kun for agentrettelser: runden for de sendte ændringer på showet. Koordinatorrettelser har NULL (analyse C3) |
+| `correction` | `notified_at` | NULL. Hvornår agentrettelsen var med i en mail til koordinatoren (FR-026, analyse M2) |
+
+`security_event_type` får `round_step_approved` og `round_skipped`.
+
+### Trinenes betingelser (beregnes i `rounds/conditions.js`, gemmes ikke)
+
+**Rundens artister**: de artister, der har ændringer, som afventer koordinatoren, eller ændringer sendt i runden. Status vurderes i denne rækkefølge:
+- `released`: tjekket og sendt videre af koordinatoren (`round_artist`).
+- `checked`: alle rundens sendte ændringer er agentgodkendt.
+- `sent`: har sendte, ikke godkendte ændringer.
+- `pending`: har ændringer, der afventer koordinatoren.
+- `approved`: koordinatorgodkendt, ikke sendt.
+
+| Trin | Kan godkendes, når |
+|------|--------------------|
+| 2 Gennemgå | Trin 1 er godkendt, og ingen artist er `pending`. En artist kan godkendes, selvom den har åbne rettelser |
+| 3 Ret i SystemOne | Trin 2 er godkendt, og ingen artist er `pending`. Der er ingen ny godkendelse af artisterne. Åbne koordinatorrettelser står allerede på showene og fortsætter i opgaven "Ret i SystemOne". Godkendelsen kræver en bekræftelse, når der er nogen |
+| 4 Send | Trin 3 er godkendt. Godkendes af "Send til agenter", som sætter `round_id` på de koordinatorgodkendte, ikke sendte ændringer. Er ingen artister klar, sættes trin 4 alligevel, og trin 5–6 er opfyldt med det samme (analyse L2) |
+| 5 Tjek-up | Trin 4 er godkendt, og ingen ændring med `round_id` = runden mangler agentgodkendelse. Koordinatoren kan sende en tjekket artist videre før det (`round_artist`). Godkendelsen sender resten af de tjekkede artister videre |
+| 6 Agentrettelser | Trin 5 er godkendt, trin 5's betingelse holder stadig, og ingen åben agentrettelse har `round_id` = runden. Godkendelse lukker runden med `done`. Listen i trin 6 kan bruges, så snart der er agentrettelser (BPMN parallelt, analyse M1) |
+
+**Ajourført (C1)**: En import med 0 ændringer lukker den aktive runde med `up_to_date`, men kun når trin 2 ikke er godkendt, ingen ændringer afventer koordinatoren, ingen koordinatorrettelser er åbne, og ingen ændringer er koordinatorgodkendt uden at være sendt. Ellers sætter importen kun trin 1, hvis det mangler. Opfølgende runder og agenttrin fra tidligere runder tæller ikke med.
+
+**Import efter trin 4**: Ændringerne afventer koordinatoren og indgår i næste aktive runde, som importen åbner, hvis ingen er åben.
+
+**Uden ansvarlig koordinator (M8)**: Runden åbner alligevel med administratorerne som ansvarlige. Trin 4 får blockeren "Vælg ansvarlig koordinator".
+
+### Afledte værdier
+
+| Værdi | Beregning |
+|-------|-----------|
+| Frist for trin 1–4 | Senest af tirsdag kl. 16:00 i `week_start`-ugen og 1 arbejdsdag efter `opened_at` kl. 16:00 (`DEADLINE_HOUR`) |
+| Frist for trin 5 | Per artist: ældste ikke-agentgodkendte `sent_to_agent_at` + 2 arbejdsdage kl. 16:00. På rundeniveau den tidligste (analyse L7) |
+| Frist for trin 6 | Ældste åbne agentrettelse i runden + 1 arbejdsdag kl. 16:00 |
+| Opgaver | Én opgave per åben runde (aktiv og opfølgende), tjek-up per artist og "Ret i SystemOne" for åbne rettelser, som ingen rundes aktive trin viser. Det gælder fx koordinatorrettelser lavet efter trin 3 eller uden runde (analyse C3) |
+
+### Afvist agentrettelse (FR-019, analyse H3)
+
+Showets felt sættes tilbage til `systemone_value`. Derefter:
+- **Der findes en ikke-agentgodkendt ændring for showet** (feltets `changed`, eller `new`/`returned`, der absorberer feltet): den sættes til sendt med rettelsens `round_id`.
+- **Ellers**: der indsættes en `changed`-række med showets seneste `import_id`, `old_value` = den rettede værdi og `new_value` = SystemOne-værdien. Den er koordinatorgodkendt og sendt med rettelsens `round_id`.
+
+Feltet står derfor igen i agentens tjek-up, og trin 6 kan først godkendes, når den er godkendt igen.
+
+### Mail til koordinatoren (FR-026, analyse M2)
+
+Når agentens godkendelse gør artisten `checked` i runden, sendes efter commit én mail med de åbne agentrettelser for artisten i runden, der har `notified_at IS NULL`. `notified_at` sættes i samme transaktion. Er der ingen nye rettelser, sendes ingen mail.
+
+## Udvidelse: Freelancere per show og artister sendt videre (migrationer `005_round_artists.sql`, `006_show_freelancers.sql`)
+
+### `round_artist`
+
+En tjekket artist, som koordinatoren har sendt videre i runden. Kun afsendelsen gemmes; "tjekket" afledes stadig af `show_change`. PK (`round_id`, `artist_id`), `released_at`, `released_by`.
+
+Agenten kan rette sine shows (agentrettelse) i en åben tjek-up og efter sin godkendelse, så længe artisten ikke har en `round_artist` i runden. En rettelse efter godkendelsen mailes straks til koordinatoren.
+
+### `show_freelancer`
+
+Showets egen kopi af setuppets freelancere. Samme form, CHECK og kaskade som `setup_member`, så sletning af en freelancer (GDPR) fjerner alt.
+
+| Hændelse | Showets freelancere |
+|----------|---------------------|
+| Import opretter showet | Kopieres fra setuppet |
+| Showet skifter setup (import, agentrettelse eller rettelse udført i SystemOne) | Kopieres fra det nye setup, og låsen og den manuelle markering nulstilles |
+| Artist-/freelancerimport | Uændret. Afvigelsen fra setuppet vises på showet og som `showsOutOfSync` på artisten |
+| Manuel tilføjelse eller fjernelse på showet | Ændres, og showet markeres (`show.freelancers_edited_at/_by`, migration `007_show_freelancers_edited.sql`) |
+| "Opdatér freelancere" per artist (kommende shows) | Kopieres fra setuppet, og låsen nulstilles. Manuelt ændrede shows og shows, der allerede er som setuppet, røres ikke |
+| "Opdatér freelancere" per show | Kopieres fra setuppet, og låsen og den manuelle markering nulstilles (bekræftes, når showet er manuelt ændret) |
+| "Send til agenter" | Showene med ændringer sendt i runden låses (`show.freelancers_locked_at/_by`). Listen ændres ikke |

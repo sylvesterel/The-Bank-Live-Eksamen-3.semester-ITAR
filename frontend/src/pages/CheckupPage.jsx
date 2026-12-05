@@ -1,59 +1,131 @@
-import { Link, useParams } from 'react-router';
+import { useEffect } from 'react';
+import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
+import CheckupProgress from '../components/CheckupProgress.jsx';
+import CorrectionPanel, { neighbour, splitColumns } from '../components/CorrectionPanel.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
-import Section from '../components/Section.jsx';
-import TourplanTable from '../components/TourplanTable.jsx';
-import useTourplan from '../useTourplan.js';
+import TourplanTable, { sortForReview } from '../components/TourplanTable.jsx';
+import { dueText } from '../format.js';
+import useTourplan, { showsAt, useOpenShow } from '../useTourplan.js';
 
-// Kun ændringer, der er sendt til agenten; nye ændringer fra en senere import venter på koordinatoren.
-const sentShows = (shows) =>
-  shows
-    .map((show) => ({ ...show, changes: show.changes.filter((c) => c.step === 'sent') }))
-    .filter((show) => show.changes.length > 0);
+// "Godkend og næste": videre til agentens næste tjek-up; uden flere bliver hun her og ser sine godkendelser.
+async function nextPath(artistId) {
+  const tasks = await api('/api/tasks').catch(() => []);
+  const next = tasks.find((t) => t.type === 'checkup' && t.mine && t.artist && String(t.artist.id) !== artistId);
+  return next ? `/opgaver/tjek-up/${next.artist.id}` : null;
+}
 
+// Seneste godkendelse blandt de godkendte shows (GET /api/shows: agentApprovedAt/-By på ændringer i step checked).
+function lastApproval(shows) {
+  return shows.flatMap((s) => s.changes).reduce((last, c) => (!last || c.agentApprovedAt > last.agentApprovedAt ? c : last), null);
+}
+
+function Part({ title, note, children }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h2 className="border-b border-ink pb-2 text-label text-muted">{title}</h2>
+      {note && <p className="max-w-prose leading-relaxed text-muted normal-case">{note}</p>}
+      {children}
+    </div>
+  );
+}
+
+// key nulstiller siden, når "Godkend og næste" skifter artist, så den forrige artists shows aldrig står under den nye titel.
 export default function CheckupPage() {
   const { artistId } = useParams();
-  const { shows, corrections, error, run, correct } = useTourplan(`/api/shows?artistId=${artistId}`, true);
+  return <Checkup key={artistId} artistId={artistId} />;
+}
+
+function Checkup({ artistId }) {
+  const me = useOutletContext();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { shows, corrections, error, run, load } = useTourplan(`/api/shows?artistId=${artistId}`);
+  const [openId, setOpenId] = useOpenShow();
   const loaded = shows && corrections;
-  const pending = loaded ? sentShows(shows) : [];
+  // Sendte ændringer venter på agenten; godkendte kan hun stadig rette, indtil koordinatoren sender artisten videre.
+  const pending = loaded ? sortForReview(showsAt(shows, 'sent')) : [];
+  const checked = loaded ? sortForReview(showsAt(shows, 'checked')) : [];
+  const all = [...pending, ...checked];
+  const open = all.find((s) => s.id === openId) ?? null;
   const artistName = shows?.[0]?.artistName ?? 'Artist';
+  const approval = lastApproval(checked);
+  const approver = approval?.agentApprovedBy;
+
+  useEffect(() => {
+    if (loaded && openId && !open) setOpenId(null);
+  });
 
   // Altid de viste shows, så en ændring sendt efter sidens indlæsning aldrig bliver godkendt uset.
-  const approve = (showIds) =>
-    run(() =>
-      api('/api/show-changes/approve', { method: 'POST', body: { stage: 'agent', artistId: Number(artistId), showIds } }),
-    );
+  async function approve() {
+    const body = { stage: 'agent', artistId: Number(artistId), showIds: pending.map((s) => s.id) };
+    if (!(await run(() => api('/api/show-changes/approve', { method: 'POST', body })))) return;
+    const notice = `Tjek-up for ${artistName} er godkendt.`;
+    navigate((await nextPath(artistId)) ?? pathname, { replace: true, state: { notice } });
+  }
+
+  const list = (label, rows) => (
+    <TourplanTable label={label} shows={rows} corrections={corrections} selectedId={openId} onSelect={(show) => setOpenId(show.id)} />
+  );
 
   return (
     <>
-      <Link to="/opgaver" className="self-start text-muted hover:text-ink">
-        <span aria-hidden="true">← </span>Opgaver
-      </Link>
-      <PageHead title={`Tjek-up: ${artistName}`} num="/05" />
+      <PageHead
+        crumbs={[['/opgaver', 'Opgaver']]}
+        title={`Tjek-up: ${artistName}`}
+        compact
+        action={
+          pending.length > 0 && (
+            <Button onClick={approve}>
+              Godkend tjek-up ({pending.length}) <span aria-hidden="true">→</span>
+            </Button>
+          )
+        }
+      />
+      <NavigationNotice />
+      {/* key: hentes igen, når en godkendelse flytter shows fra den ene del til den anden. */}
+      <CheckupProgress key={pending.length} artistId={artistId} />
       <ErrorText>{error}</ErrorText>
       {!loaded && !error && <p className="text-muted">Henter shows …</p>}
-      {loaded && pending.length === 0 && <EmptyState>Ingen shows venter på tjek-up for {artistName}.</EmptyState>}
+      {loaded && all.length === 0 && <EmptyState>Ingen shows venter på tjek-up for {artistName}.</EmptyState>}
 
-      {pending.length > 0 && (
-        <Section title={artistName}>
-          <p className="text-muted normal-case">
-            Godkend showene, eller ret et felt. Din rettelse står på showet med det samme og går til koordinatoren, der
-            retter SystemOne.
-          </p>
-          <TourplanTable
-            label={`Tjek-up for ${artistName}`}
-            shows={pending}
-            corrections={corrections}
-            onApprove={approve}
-            onCorrect={correct}
+      {all.length > 0 && (
+        <section aria-label={`Tjek-up for ${artistName}`} className={`grid border border-ink bg-paper ${open ? splitColumns : ''}`}>
+          <div className="flex min-w-0 flex-col gap-9 p-7">
+            {pending.length > 0 ? (
+              <Part
+                title={`Til godkendelse (${pending.length})`}
+              >
+                {list(`Til godkendelse for ${artistName}`, pending)}
+              </Part>
+            ) : (
+              <p className="max-w-prose leading-relaxed normal-case">
+                Du har godkendt alt for {artistName}.
+              </p>
+            )}
+            {checked.length > 0 && (
+              <Part
+                title={`Godkendt af ${approver && approver.id !== me?.id ? approver.name : 'dig'} (${checked.length})`}
+                note={approval?.agentApprovedAt && `Godkendt ${dueText(approval.agentApprovedAt)}`}
+              >
+                {list(`Godkendt for ${artistName}`, checked)}
+              </Part>
+            )}
+          </div>
+          <CorrectionPanel
+            docked
+            show={open}
+            corrections={corrections ?? []}
+            checkup
+            onClose={() => setOpenId(null)}
+            onMove={(delta) => setOpenId(neighbour(all, openId, delta))}
+            onSaved={load}
           />
-          <Button className="self-start" onClick={() => approve(pending.map((show) => show.id))}>
-            Godkend alle <span aria-hidden="true">→</span>
-          </Button>
-        </Section>
+        </section>
       )}
     </>
   );

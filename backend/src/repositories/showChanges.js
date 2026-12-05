@@ -1,7 +1,8 @@
 // Only changes the agent has not approved; approved ones are history and never touched again
 const CONFLICT = 'ON CONFLICT (show_id, kind, field_key) WHERE agent_approved_at IS NULL';
-// FR-014: a change that moves again goes back to the coordinator, even if it was sent to the agent
-const RESET = 'coordinator_approved_at = NULL, coordinator_approved_by = NULL, sent_to_agent_at = NULL';
+// FR-014: a change that moves again goes back to the coordinator, even if it was sent to the agent;
+// it then leaves the round it was sent in, so it no longer holds that round's step 5 (analyse C2)
+const RESET = 'coordinator_approved_at = NULL, coordinator_approved_by = NULL, sent_to_agent_at = NULL, round_id = NULL';
 
 export async function pendingFor(client, showIds) {
   const { rows } = await client.query(
@@ -66,26 +67,16 @@ export async function approve(client, { stage, showIds = null, artistId = null, 
        FOR UPDATE OF c
      )
      UPDATE show_change SET ${set} FROM locked WHERE show_change.id = locked.id
-     RETURNING show_change.id, show_change.show_id AS "showId", show_change.kind`,
+     RETURNING show_change.id, show_change.show_id AS "showId", show_change.kind, show_change.round_id AS "roundId"`,
     [showIds, artistId, actorUserId],
   );
   return rows;
 }
 
-// import_id is the latest import that touched the change, so a re-touched change counts from then
-export async function awaitingCoordinator(client) {
-  const { rows } = await client.query(
-    `SELECT count(*)::int AS changes, min(i.imported_at) AS "oldestImportAt"
-     FROM show_change c JOIN show_import i ON i.id = c.import_id
-     WHERE c.coordinator_approved_at IS NULL`,
-  );
-  return rows[0];
-}
-
-// FR-024: an artist is ready when nothing of theirs awaits the coordinator and none of the coordinator's
-// corrections is open (blockedArtistIds); agent corrections run in parallel (BPMN). The row locks make
-// a concurrent approval wait for the send. Returns the artists whose changes were sent.
-export async function sendReady(client, blockedArtistIds) {
+// FR-024: an artist is ready when nothing of theirs awaits the coordinator. Open corrections stand on the
+// show already and are fixed in SystemOne in parallel (BPMN). The row locks make a concurrent approval
+// wait for the send. Returns the artists whose changes were sent in roundId.
+export async function sendReady(client, roundId) {
   const { rows } = await client.query(
     `WITH pending AS (
        SELECT c.id, c.coordinator_approved_at, c.sent_to_agent_at, st.artist_id
@@ -94,22 +85,21 @@ export async function sendReady(client, blockedArtistIds) {
        FOR UPDATE OF c
      ), ready AS (
        SELECT artist_id FROM pending
-       WHERE NOT artist_id = ANY($1)
        GROUP BY artist_id
        HAVING bool_and(coordinator_approved_at IS NOT NULL) AND bool_or(sent_to_agent_at IS NULL)
      )
-     UPDATE show_change c SET sent_to_agent_at = now()
+     UPDATE show_change c SET sent_to_agent_at = now(), round_id = $1
      FROM pending p JOIN ready r USING (artist_id)
      WHERE c.id = p.id AND p.sent_to_agent_at IS NULL
      RETURNING p.artist_id AS "artistId"`,
-    [blockedArtistIds],
+    [roundId],
   );
   return [...new Set(rows.map((r) => r.artistId))];
 }
 
 // One open check-up per artist (FR-025): its due date counts from the oldest send the agent has not
 // approved, so later sends do not extend it. A deactivated agent counts as none (FR-023).
-export async function openCheckups(client) {
+export async function openCheckups(client, artistId = null) {
   const { rows } = await client.query(
     `SELECT a.id, a.name, min(c.sent_to_agent_at) AS "oldestSentAt", count(*)::int AS changes,
             CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent
@@ -118,26 +108,63 @@ export async function openCheckups(client) {
      JOIN setup st ON st.id = s.setup_id
      JOIN artist a ON a.id = st.artist_id
      LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active
-     WHERE c.sent_to_agent_at IS NOT NULL AND c.agent_approved_at IS NULL
+     WHERE c.sent_to_agent_at IS NOT NULL AND c.agent_approved_at IS NULL AND ($1::bigint IS NULL OR a.id = $1)
      GROUP BY a.id, ag.id
      ORDER BY a.name, a.id`,
+    [artistId],
   );
   return rows;
 }
 
-// An open check-up: changes sent to the agent and not yet approved by them (FR-018)
-export async function inCheckup(client, showId) {
+// The artist is checked in the round once the agent has approved all it sent them (FR-026)
+export async function checkedInRound(client, artistId, roundId) {
   const { rows } = await client.query(
-    `SELECT EXISTS (
-       SELECT 1 FROM show_change WHERE show_id = $1 AND sent_to_agent_at IS NOT NULL AND agent_approved_at IS NULL
-     ) AS open`,
-    [showId],
+    `SELECT NOT EXISTS (
+       SELECT 1 FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+       WHERE st.artist_id = $1 AND c.round_id = $2 AND c.agent_approved_at IS NULL
+     ) AS checked`,
+    [artistId, roundId],
   );
-  return rows[0].open;
+  return rows[0].checked;
 }
 
-// Anything the coordinator or the agent has yet to approve
-export async function anyPending(client) {
-  const { rows } = await client.query('SELECT EXISTS (SELECT 1 FROM show_change WHERE agent_approved_at IS NULL) AS pending');
-  return rows[0].pending;
+// An agent-approved change the agent may still correct: its round is open, and the coordinator has
+// not sent the artist on in it (step 5). Built from the caller's own aliases, never from input.
+export const correctableAfterCheck = (change, artistId) => `EXISTS (
+  SELECT 1 FROM review_round r WHERE r.id = ${change}.round_id AND r.outcome IS NULL
+    AND NOT EXISTS (SELECT 1 FROM round_artist ra WHERE ra.round_id = r.id AND ra.artist_id = ${artistId}))`;
+
+// An open check-up: changes sent to the agent and not yet approved by them (FR-018), or approved and
+// still correctable. Its round is the agent correction's (analyse C3); a show sent in two rounds
+// belongs to the newer.
+export async function checkupRound(client, showId) {
+  const { rows } = await client.query(
+    `SELECT count(*) > 0 AS open, max(c.round_id) AS "roundId", max(st.artist_id) AS "artistId"
+     FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+     WHERE c.show_id = $1 AND c.sent_to_agent_at IS NOT NULL
+       AND (c.agent_approved_at IS NULL OR ${correctableAfterCheck('c', 'st.artist_id')})`,
+    [showId],
+  );
+  return rows[0];
+}
+
+// Analyse H3: a rejected agent correction goes back to the agent as a sent change. One the agent has
+// not approved carries the field already (its own "changed", or a "new" or "returned" that absorbs
+// it); otherwise a change from the corrected value back to SystemOne's, on the show's latest import.
+export async function resend(client, { showId, field, oldValue, newValue, roundId, actorUserId }) {
+  const { rowCount } = await client.query(
+    `UPDATE show_change SET
+       coordinator_approved_by = CASE WHEN coordinator_approved_at IS NULL THEN $3 ELSE coordinator_approved_by END,
+       coordinator_approved_at = COALESCE(coordinator_approved_at, now()),
+       sent_to_agent_at = COALESCE(sent_to_agent_at, now()), round_id = $4
+     WHERE show_id = $1 AND agent_approved_at IS NULL AND (kind IN ('new', 'returned') OR field_key = $2)`,
+    [showId, field, actorUserId, roundId],
+  );
+  if (rowCount) return;
+  await client.query(
+    `INSERT INTO show_change (show_id, import_id, kind, field_key, old_value, new_value,
+                              coordinator_approved_at, coordinator_approved_by, sent_to_agent_at, round_id)
+     SELECT $1, max(import_id), 'changed', $2, $3, $4, now(), $5, now(), $6 FROM show_change WHERE show_id = $1`,
+    [showId, field, oldValue, newValue, actorUserId, roundId],
+  );
 }

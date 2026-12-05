@@ -1,48 +1,40 @@
-import { addWorkdays, CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, REVIEW_WORKDAYS } from '../config/tasks.js';
+import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter } from '../config/tasks.js';
 import { openSummary } from '../repositories/corrections.js';
 import * as showChanges from '../repositories/showChanges.js';
-import { findOpen } from './mondayTask.js';
 
 // Tasks are derived from the data on every read, so they can never drift from it (research.md §7).
 // Who answers for a task is decided in tasks.service.
 
-export async function review(client) {
-  const { changes, oldestImportAt } = await showChanges.awaitingCoordinator(client);
-  if (!changes) return [];
-  return [{ type: 'review', dueAt: addWorkdays(oldestImportAt, REVIEW_WORKDAYS), counts: { changes } }];
+// One task per open round, at its active step; the round's view holds everything else
+export function round(view) {
+  const step = view.steps.find((s) => s.status === 'active');
+  return {
+    type: 'round',
+    round: { id: view.id, activeStep: step.key, followUp: view.steps.find((s) => s.key === 'send').status === 'done' },
+    dueAt: new Date(step.dueAt),
+    overdueCheckups: view.artists
+      .filter((a) => a.checkupOverdue)
+      .map((a) => ({ artistId: a.artistId, artistName: a.name, dueAt: a.checkupDueAt })),
+    counts: {},
+  };
 }
 
-// One task for every open correction, agent ones included (FR-020)
-export async function corrections(client) {
-  const { corrections: count, oldestCreatedAt } = await openSummary(client);
+// Only corrections no round's active step shows, so each stands in one place (FR-020, analyse C3)
+export async function corrections(client, shown) {
+  const { corrections: count, oldestCreatedAt } = await openSummary(client, shown);
   if (!count) return [];
-  return [{ type: 'corrections', dueAt: addWorkdays(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { corrections: count } }];
+  return [{ type: 'corrections', dueAt: dueAfter(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { corrections: count } }];
 }
 
-// agent is null without an active agent; the coordinator then answers for it (FR-025)
+// agent is null without an active agent; the coordinator then answers for choosing one, and nobody
+// is mailed until then (FR-025, constitution I)
 export async function checkups(client) {
   return (await showChanges.openCheckups(client)).map(({ id, name, oldestSentAt, changes, agent }) => ({
     type: 'checkup',
     artist: { id, name },
     missingAgent: !agent,
     agent,
-    dueAt: addWorkdays(oldestSentAt, CHECKUP_WORKDAYS),
+    dueAt: dueAfter(oldestSentAt, CHECKUP_WORKDAYS),
     counts: { changes },
   }));
-}
-
-// The round's steps follow the other tasks: review and corrections are done once their task is gone
-export async function monday(client, { review, corrections, checkups }, now) {
-  const open = await findOpen(client);
-  if (!open) return [];
-  const reviewed = open.uploaded && !review.length;
-  const overdue = checkups.filter((t) => now > t.dueAt);
-  return [{
-    type: 'monday',
-    dueAt: open.dueAt,
-    // Sending closes the task, so an open one has not reached that step
-    steps: { upload: open.uploaded, review: reviewed, corrections: reviewed && !corrections.length, send: false },
-    overdueCheckups: overdue.map((t) => ({ artistId: t.artist.id, artistName: t.artist.name, dueAt: t.dueAt.toISOString() })),
-    counts: {},
-  }];
 }

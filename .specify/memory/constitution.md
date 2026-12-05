@@ -5,18 +5,18 @@
 ### I. Produktet og kunden
 
 - SystemOne MUST være eneste sandhed for showdata. Rettelser MUST altid udføres i SystemOne af
-  en koordinator. Back Office må kun ændre sin egen kopi af showdata på to måder: når
-  koordinatoren har bekræftet en rettelse udført i SystemOne, eller når artistens agent har
-  rettet et show i sit tjek-up (BPMN TO-BE: agentens rettelser går parallelt til koordinatoren
-  og produktionen). Back Office MUST aldrig skrive til SystemOne eller gøre ikke-offentlige
-  shows offentlige.
+  en koordinator. Back Office må kun ændre sin egen kopi af showdata gennem en import eller en
+  rettelse. En rettelse står på showet i Back Office, så snart den er foreslået, og MUST samtidig
+  give koordinatoren en opgave om at rette SystemOne (BPMN TO-BE: rettelser går parallelt til
+  koordinatoren og produktionen). Back Office MUST aldrig skrive til SystemOne eller gøre
+  ikke-offentlige shows offentlige.
 - Showdata MUST komme ind gennem ét udskifteligt importmodul, så CSV-upload kan erstattes af
   SystemOnes API uden ændringer i resten af systemet.
 - Mennesket MUST bevares: intet sendes fuldautomatisk til artister, musikere eller crew. En
   medarbejder godkender før udsendelse og kan tilføje sin egen personlige tekst.
 - Korrekthed går forud for hastighed. Dato, tid, sted og honorar i en udsendt tourplan MUST
-  stemme med seneste import eller med en rettelse, som artistens agent har lavet eller
-  koordinatoren har bekræftet udført i SystemOne. En faktuel fejl i en udsendt plan er en kritisk fejl.
+  stemme med seneste import eller med en åben eller udført rettelse. En faktuel fejl i en udsendt
+  plan er en kritisk fejl.
 - Hver modtager MUST kun se de datoer, der er udgivet til dem. Honorar MUST aldrig vises for
   band, crew eller produktion.
 - Processen må ikke hænge: alt, der venter, MUST have en synlig ansvarlig og en frist. En
@@ -159,4 +159,4 @@ MAJOR ved fjernede eller omdefinerede principper, MINOR ved nye principper eller
 PATCH ved præciseringer. Kompleksitet, der bryder et princip, MUST begrundes eksplicit i
 den pågældende plan.
 
-**Version**: 2.3.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-05
+**Version**: 3.0.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-05

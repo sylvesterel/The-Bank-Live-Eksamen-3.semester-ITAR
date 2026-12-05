@@ -1,31 +1,48 @@
-import { api } from './api.js';
+import { useSearchParams } from 'react-router';
 import useList from './useList.js';
 
-// Fælles for koordinatorens overblik og agentens tjek-up: shows, åbne rettelser og rettelse af et felt.
-// checkup afgør, om en rettelse er en agentrettelse, som serveren lægger på showet med det samme.
-export default function useTourplan(showsPath, checkup) {
+// Fælles for koordinatorens gennemgang og agentens tjek-up: shows og åbne rettelser.
+export default function useTourplan(showsPath) {
   const shows = useList(showsPath);
   const corrections = useList('/api/corrections');
 
   // En rettelse eller godkendelse kan ændre både showet og rettelserne, så begge hentes igen.
+  const load = () => Promise.all([shows.load(), corrections.load()]);
+
   async function run(request) {
     const ok = await shows.run(request);
     if (ok) await corrections.load();
     return ok;
   }
 
-  const correct = (showId, field, value) =>
-    run(() =>
-      api(`/api/shows/${showId}/corrections`, { method: 'POST', body: { field, value, checkup } }).catch((err) => {
-        throw checkup && err.status === 409 ? new Error('Showet er ikke længere i et åbent tjek-up. Hent siden igen.') : err;
-      }),
-    );
-
   return {
     shows: shows.list,
     corrections: corrections.list,
     error: shows.error || corrections.error,
     run,
-    correct,
+    load,
   };
+}
+
+// Kun ændringerne på ét trin (fx 'coordinator', 'sent', 'checked'); shows uden nogen falder fra.
+export const showsAt = (shows, step) =>
+  shows
+    .map((show) => ({ ...show, changes: show.changes.filter((c) => c.step === step) }))
+    .filter((show) => show.changes.length > 0);
+
+// Det åbne show står i URL'en (?show=), så en genindlæsning eller et delt link åbner samme show. replace, så
+// tilbage-knappen forlader siden i stedet for at gå gennem hvert show, man har kigget på.
+export function useOpenShow() {
+  const [params, setParams] = useSearchParams();
+  const id = Number(params.get('show')) || null;
+  const setId = (next) =>
+    setParams(
+      (p) => {
+        if (next) p.set('show', next);
+        else p.delete('show');
+        return p;
+      },
+      { replace: true },
+    );
+  return [id, setId];
 }

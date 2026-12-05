@@ -3,7 +3,8 @@ const SELECT_CORRECTION = `
   SELECT c.id, c.show_id AS "showId", c.field_key AS field, c.systemone_value AS "systemoneValue",
          c.corrected_value AS "correctedValue",
          CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.name) END AS "createdBy",
-         c.created_at AS "createdAt", c.applied_at IS NOT NULL AS applied, c.resolution,
+         c.created_at AS "createdAt", CASE WHEN c.round_id IS NULL THEN 'coordinator' ELSE 'agent' END AS kind,
+         c.round_id AS "roundId", c.applied_at IS NOT NULL AS applied, c.resolution,
          c.reject_reason AS "rejectReason"
   FROM correction c
   LEFT JOIN app_user u ON u.id = c.created_by`;
@@ -50,16 +51,18 @@ export async function openForShows(client, showIds) {
 }
 
 // FR-019: one open correction per field. systemone_value is kept on conflict, since only an import
-// may move it, and a rejected agent correction must restore what SystemOne really has.
-export async function upsertOpen(client, { showId, field, systemoneValue, correctedValue, createdBy, applied }) {
+// may move it, and a rejected agent correction must restore what SystemOne really has. roundId is
+// set for an agent's correction only (analyse C3); a new value is news for the coordinator's mail.
+export async function upsertOpen(client, { showId, field, systemoneValue, correctedValue, createdBy, applied, roundId = null }) {
   const { rows } = await client.query(
-    `INSERT INTO correction (show_id, field_key, systemone_value, corrected_value, created_by, applied_at)
-     VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() END)
+    `INSERT INTO correction (show_id, field_key, systemone_value, corrected_value, created_by, applied_at, round_id)
+     VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() END, $7)
      ON CONFLICT (show_id, field_key) WHERE resolution IS NULL DO UPDATE SET
        corrected_value = EXCLUDED.corrected_value, created_by = EXCLUDED.created_by,
-       created_at = EXCLUDED.created_at, applied_at = EXCLUDED.applied_at
+       created_at = EXCLUDED.created_at, applied_at = EXCLUDED.applied_at, round_id = EXCLUDED.round_id,
+       notified_at = NULL
      RETURNING id`,
-    [showId, field, systemoneValue, correctedValue, createdBy, applied],
+    [showId, field, systemoneValue, correctedValue, createdBy, applied, roundId],
   );
   return rows[0].id;
 }
@@ -72,31 +75,38 @@ export async function resolve(client, ids, resolution, actorUserId, reason = nul
        applied_at = CASE WHEN $2 = 'done' THEN COALESCE(c.applied_at, now()) ELSE c.applied_at END
      WHERE c.id = ANY($1) AND ${OPEN}
      RETURNING c.id, c.show_id AS "showId", c.field_key AS field, c.systemone_value AS "systemoneValue",
-               c.corrected_value AS "correctedValue", old.applied_at IS NOT NULL AS applied`,
+               c.corrected_value AS "correctedValue", c.round_id AS "roundId", old.applied_at IS NOT NULL AS applied`,
     [ids, resolution, actorUserId, reason],
   );
   return rows;
 }
 
-// SystemOne moved to a third value: the show takes it, so the correction is no longer applied (FR-021)
+// SystemOne moved to a third value: the show takes it, so the correction is no longer applied and is
+// the coordinator's from now on (FR-021), outside any round (analyse C3)
 export async function updateSystemoneValue(client, id, value) {
-  await client.query('UPDATE correction SET systemone_value = $2, applied_at = NULL WHERE id = $1', [id, value]);
+  await client.query('UPDATE correction SET systemone_value = $2, applied_at = NULL, round_id = NULL WHERE id = $1', [id, value]);
 }
 
-// FR-024: only coordinator corrections (not yet on the show) hold an artist back; agent ones run in
-// parallel with SystemOne (BPMN)
-export async function openCoordinatorArtistIds(client) {
+// Leaves out what a round shows: the coordinator's (no round) when the active round is at steps 2-3,
+// and agent ones in roundIds (analyse C3)
+export async function openSummary(client, { coordinator, roundIds }) {
   const { rows } = await client.query(
-    `SELECT DISTINCT st.artist_id AS id
-     FROM correction c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
-     WHERE ${OPEN} AND c.applied_at IS NULL ORDER BY st.artist_id`,
-  );
-  return rows.map((r) => r.id);
-}
-
-export async function openSummary(client) {
-  const { rows } = await client.query(
-    `SELECT count(*)::int AS corrections, min(c.created_at) AS "oldestCreatedAt" FROM correction c WHERE ${OPEN}`,
+    `SELECT count(*)::int AS corrections, min(c.created_at) AS "oldestCreatedAt" FROM correction c
+     WHERE ${OPEN} AND NOT (c.round_id IS NULL AND $1) AND NOT COALESCE(c.round_id = ANY($2), false)`,
+    [coordinator, roundIds],
   );
   return rows[0];
+}
+
+// FR-026, analyse M2: the artist's open agent corrections in the round that no mail has had yet
+export async function markNotified(client, artistId, roundId) {
+  const { rows } = await client.query(
+    `UPDATE correction c SET notified_at = now()
+     FROM show s JOIN setup st ON st.id = s.setup_id JOIN artist a ON a.id = st.artist_id
+     WHERE s.id = c.show_id AND st.artist_id = $1 AND c.round_id = $2 AND ${OPEN} AND c.notified_at IS NULL
+     RETURNING c.field_key AS field, c.systemone_value AS "systemoneValue", c.corrected_value AS "correctedValue",
+               s.start_date::text AS "startDate", s.venue, a.name AS "artistName"`,
+    [artistId, roundId],
+  );
+  return rows;
 }

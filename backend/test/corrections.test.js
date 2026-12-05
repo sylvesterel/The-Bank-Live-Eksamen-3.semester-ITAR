@@ -1,27 +1,33 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
-import { getPool, query } from '../src/db/pool.js';
-import { openCoordinatorArtistIds } from '../src/repositories/corrections.js';
+import { query } from '../src/db/pool.js';
 import { api, createEmployee, createFreelancer, resetDb, sessionFor, startTestApp } from './helpers.js';
 
 let app;
 let csv;
 let employee;
 let asEmployee;
+let admin;
+let asAdmin;
 
 before(async () => {
   app = await startTestApp();
   csv = await readFile(new URL('./fixtures/shows.csv', import.meta.url), 'utf8');
 });
 after(() => app.close());
-// Fully approved, so a later import gives changes of its own and no task but the corrections one
+// Fully approved and the round skipped, so a later import gives changes of its own, and no round
+// shows the coordinator's corrections (analyse C3)
 beforeEach(async () => {
   await resetDb();
   employee = await createEmployee();
   asEmployee = api(app.baseUrl, await sessionFor(employee.id));
+  // No coordinator is chosen here, so the administrators resolve corrections (FR-020)
+  admin = await createEmployee({ role: 'admin' });
+  asAdmin = api(app.baseUrl, await sessionFor(admin.id));
   await importFile(csv);
   await query('UPDATE show_change SET coordinator_approved_at = now(), sent_to_agent_at = now(), agent_approved_at = now()');
+  await query("UPDATE review_round SET outcome = 'skipped', closed_at = now()");
 });
 
 async function preview(body) {
@@ -41,13 +47,13 @@ const timeOf = async (id) => (await rows('SELECT time_text FROM show WHERE id = 
 const correctionRows = (id) => rows('SELECT * FROM correction WHERE show_id = $1 ORDER BY id', [id]);
 const correct = (id, field, value, checkup = false) =>
   asEmployee(`/api/shows/${id}/corrections`, { method: 'POST', body: { field, value, checkup } });
-const events = (key) =>
+const events = (key, actor = employee) =>
   rows(`SELECT count(*)::int AS n FROM security_event e JOIN security_event_type t ON t.id = e.type_id
-        WHERE t.key = $1 AND e.actor_user_id = $2`, [key, employee.id]);
+        WHERE t.key = $1 AND e.actor_user_id = $2`, [key, actor.id]);
 // The show is in an open check-up: its changes are sent and not approved by the agent
 const sendToAgent = (id) => query('UPDATE show_change SET agent_approved_at = NULL WHERE show_id = $1', [id]);
 
-test('en koordinatorrettelse lader showet være uændret og giver opgaven "Ret i SystemOne"', async () => {
+test('en koordinatorrettelse står på showet med det samme og giver opgaven "Ret i SystemOne"', async () => {
   const kornhuset = await showId('Kornhuset');
   const res = await correct(kornhuset, 'time_text', '22.00');
   assert.equal(res.status, 201, JSON.stringify(res.body));
@@ -60,11 +66,13 @@ test('en koordinatorrettelse lader showet være uændret og giver opgaven "Ret i
     systemoneValue: '21.30',
     correctedValue: '22.00',
     createdBy: { id: employee.id, name: employee.name },
-    applied: false,
+    kind: 'coordinator',
+    roundId: null,
+    applied: true,
     resolution: null,
     rejectReason: null,
   });
-  assert.equal(await timeOf(kornhuset), '21.30');
+  assert.equal(await timeOf(kornhuset), '22.00');
   assert.deepEqual(await events('correction_created'), [{ n: 1 }]);
 
   // Values are display text that the field's parser takes again
@@ -87,7 +95,7 @@ test('en koordinatorrettelse lader showet være uændret og giver opgaven "Ret i
     {
       type: 'corrections',
       assignee: { kind: 'role', role: 'admin', name: 'Administratorer' },
-      dueAt: '2020-01-06T10:00:00.000Z',
+      dueAt: '2020-01-06T15:00:00.000Z',
       overdue: true,
       mine: false,
       counts: { corrections: 2 },
@@ -128,22 +136,22 @@ test('en ny rettelse af samme felt erstatter den åbne og bevarer værdien fra S
   assert.equal(await timeOf(kornhuset), '23.00');
 });
 
-test('"Rettet i SystemOne" sætter feltet uden ændring, og en senere import fanger en anden værdi', async () => {
+test('"Rettet i SystemOne" lukker rettelsen uden ændring, og en senere import fanger en anden værdi', async () => {
   const kornhuset = await showId('Kornhuset');
   const changesBefore = await rows('SELECT * FROM show_change ORDER BY id');
   const { body } = await correct(kornhuset, 'time_text', '22.00');
-  const done = await asEmployee('/api/corrections/done', { method: 'POST', body: { ids: [body.id] } });
+  const done = await asAdmin('/api/corrections/done', { method: 'POST', body: { ids: [body.id] } });
   assert.deepEqual(done.body, { done: 1 });
   assert.equal(await timeOf(kornhuset), '22.00');
   const [row] = await correctionRows(kornhuset);
   assert.equal(row.resolution, 'done');
-  assert.equal(row.resolved_by, employee.id);
+  assert.equal(row.resolved_by, admin.id);
   assert.ok(row.applied_at);
   assert.deepEqual(await rows('SELECT * FROM show_change ORDER BY id'), changesBefore);
-  assert.deepEqual(await events('correction_resolved'), [{ n: 1 }]);
+  assert.deepEqual(await events('correction_resolved', admin), [{ n: 1 }]);
   assert.deepEqual((await asEmployee('/api/tasks')).body, []);
   // Done once is done: a second click changes nothing
-  assert.deepEqual((await asEmployee('/api/corrections/done', { method: 'POST', body: { ids: [body.id] } })).body, { done: 0 });
+  assert.deepEqual((await asAdmin('/api/corrections/done', { method: 'POST', body: { ids: [body.id] } })).body, { done: 0 });
 
   assert.equal((await importFile(csv.replace(';21.30;', ';22.00;'))).changed, 0);
   assert.equal((await importFile(csv)).changed, 1);
@@ -169,7 +177,7 @@ test('afvis kræver en begrundelse, og en afvist agentrettelse sætter showet ti
   const kornhuset = await showId('Kornhuset');
   await sendToAgent(kornhuset);
   const { body } = await correct(kornhuset, 'time_text', '22.00', true);
-  const reject = (reason) => asEmployee(`/api/corrections/${body.id}/reject`, { method: 'POST', body: reason === undefined ? {} : { reason } });
+  const reject = (reason) => asAdmin(`/api/corrections/${body.id}/reject`, { method: 'POST', body: reason === undefined ? {} : { reason } });
   assert.equal((await reject()).status, 400);
   assert.equal((await reject('')).status, 400);
   assert.equal((await reject('Agenten tog fejl')).status, 204);
@@ -177,17 +185,21 @@ test('afvis kræver en begrundelse, og en afvist agentrettelse sætter showet ti
   const [row] = await correctionRows(kornhuset);
   assert.deepEqual([row.resolution, row.reject_reason], ['rejected', 'Agenten tog fejl']);
   assert.equal(await timeOf(kornhuset), '21.30');
-  assert.deepEqual(await events('correction_resolved'), [{ n: 1 }]);
+  assert.deepEqual(await events('correction_resolved', admin), [{ n: 1 }]);
 });
 
-test('kun en åben koordinatorrettelse blokerer artisten', async () => {
+test('en koordinatorrettelse overlever en import med SystemOnes gamle værdi, og afvist sættes showet tilbage uden tjek-up', async () => {
   const kornhuset = await showId('Kornhuset');
-  const strandhallen = await showId('Strandhallen');
-  await sendToAgent(kornhuset);
-  await correct(kornhuset, 'venue', 'Kornhuset Vejle', true);
-  await correct(strandhallen, 'city', 'Nørresundby');
-  const { id: anden } = (await rows("SELECT id FROM artist WHERE name = 'Anden Artist'"))[0];
-  assert.deepEqual(await openCoordinatorArtistIds(getPool()), [anden]);
+  const changesBefore = await rows('SELECT * FROM show_change ORDER BY id');
+  const { body } = await correct(kornhuset, 'time_text', '22.00');
+  assert.equal((await importFile(csv)).changed, 0);
+  assert.equal(await timeOf(kornhuset), '22.00');
+  assert.equal((await correctionRows(kornhuset))[0].resolution, null);
+
+  assert.equal((await asAdmin(`/api/corrections/${body.id}/reject`, { method: 'POST', body: { reason: 'Forkert' } })).status, 204);
+  assert.equal(await timeOf(kornhuset), '21.30');
+  // Only an agent's correction goes back to the agent's check-up
+  assert.deepEqual(await rows('SELECT * FROM show_change ORDER BY id'), changesBefore);
 });
 
 test('en agentrettelse kræver en åben tjek-up og overlever en import med SystemOnes gamle værdi', async () => {

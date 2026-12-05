@@ -1,49 +1,113 @@
-import { NavLink, Outlet, useOutletContext } from 'react-router';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
+import { api } from '../api.js';
 import useLogout from '../auth/useLogout.js';
 import Button from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
 import Logo from './Logo.jsx';
 
-const menu = [
-  { to: '/', label: 'Overblik' },
-  { to: '/artister', label: 'Artister' },
-  { to: '/freelancere', label: 'Freelancere' },
-  { to: '/shows', label: 'Shows' },
-  { to: '/opgaver', label: 'Opgaver' },
-  { to: '/medarbejdere', label: 'Medarbejdere', role: 'admin' },
-  { to: '/indstillinger', label: 'Indstillinger', role: 'admin' },
+// Grupperet efter hvad man kommer for: dagens arbejde, opslag i data, og administration (kun admins, derfor sidst,
+// så numrene er de samme for alle).
+const groups = [
+  {
+    label: 'Arbejde',
+    items: [
+      { to: '/', label: 'Overblik' },
+      { to: '/opgaver', label: 'Opgaver', counter: true },
+      { to: '/runde', label: 'Ugens runde' },
+    ],
+  },
+  {
+    label: 'Data',
+    items: [
+      { to: '/shows', label: 'Shows' },
+      { to: '/artister', label: 'Artister' },
+      { to: '/freelancere', label: 'Freelancere' },
+    ],
+  },
+  {
+    label: 'Administration',
+    role: 'admin',
+    items: [
+      { to: '/medarbejdere', label: 'Medarbejdere' },
+      { to: '/indstillinger', label: 'Indstillinger' },
+    ],
+  },
 ];
+
+const menu = groups.flatMap((g) => g.items);
+
+const num = (i) => `/${String(i + 1).padStart(2, '0')}`;
+
+const matches = (item, pathname) =>
+  item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`);
+
+export function menuNum(pathname) {
+  const i = menu.findIndex((item) => matches(item, pathname));
+  return i === -1 ? '' : num(i);
+}
+
+// Mine åbne opgaver, hentet igen ved hver navigation, så tælleren følger med, når en opgave løses.
+function useMyTasks() {
+  const { pathname } = useLocation();
+  const [tasks, setTasks] = useState([]);
+  useEffect(() => {
+    api('/api/tasks').then((all) => setTasks(all.filter((t) => t.mine)), () => setTasks([]));
+  }, [pathname]);
+  return tasks;
+}
+
+// Kun en overskredet opgave kræver handling nu og får derfor alert-farven.
+function Counter({ tasks }) {
+  if (tasks.length === 0) return null;
+  const overdue = tasks.some((t) => t.overdue);
+  return (
+    <span className={`ml-auto px-1.5 text-label ${overdue ? 'bg-alert text-ink' : ''}`}>
+      {tasks.length}
+      <span className="sr-only"> {tasks.length === 1 ? 'åben opgave' : 'åbne opgaver'}{overdue && ', overskredet'}</span>
+    </span>
+  );
+}
 
 export default function Layout() {
   const me = useOutletContext();
   const { logout, error } = useLogout();
-
-  const items = menu.filter((item) => !item.role || item.role === me.role);
+  const tasks = useMyTasks();
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[248px_1fr]">
       <aside className="flex flex-col gap-11 bg-ink px-6 py-7 text-paper lg:sticky lg:top-0 lg:h-screen">
         <Logo className="-ml-6 w-60" />
 
-        <nav aria-label="Hovedmenu" className="flex flex-col">
-          {items.map((item, i) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              // Kun forsiden kræver eksakt match; ellers er Artister ikke markeret på /artister/:id.
-              end={item.to === '/'}
-              className={({ isActive }) =>
-                `-mx-2 flex items-center gap-3 border-b border-paper/15 px-2 py-3 ${isActive ? 'bg-mint font-medium text-ink' : 'hover:bg-paper/10'}`
-              }
-            >
-              <span className="w-7 text-[11px] opacity-60">/{String(i + 1).padStart(2, '0')}</span>
-              {item.label}
-            </NavLink>
-          ))}
+        <nav aria-label="Hovedmenu" className="flex flex-col gap-7">
+          {groups
+            .filter((group) => !group.role || group.role === me.role)
+            .map((group) => (
+              <section key={group.label} aria-labelledby={`menu-${group.label}`} className="flex flex-col">
+                <h2 id={`menu-${group.label}`} className="pb-2 text-label text-paper/60">
+                  {group.label}
+                </h2>
+                {group.items.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    // Kun forsiden kræver eksakt match; ellers er Artister ikke markeret på /artister/:id.
+                    end={item.to === '/'}
+                    className={({ isActive }) =>
+                      `-mx-2 flex items-center gap-3 border-b border-paper/15 px-2 py-2.5 ${isActive ? 'bg-mint font-medium text-ink' : 'hover:bg-paper/10'}`
+                    }
+                  >
+                    <span className="w-7 text-label opacity-60">{num(menu.indexOf(item))}</span>
+                    {item.label}
+                    {item.counter && <Counter tasks={tasks} />}
+                  </NavLink>
+                ))}
+              </section>
+            ))}
         </nav>
 
         <div className="mt-auto flex flex-col gap-2.5 border-t border-paper/15 pt-5">
-          <span className="text-[11px] text-paper/60">Logget ind som</span>
+          <span className="text-label text-paper/60">Logget ind som</span>
           <span>
             {me.name}
             {me.roleName && ` — ${me.roleName}`}

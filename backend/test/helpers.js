@@ -30,7 +30,7 @@ export async function resetDb() {
   if (!rows[0].db.endsWith('_test')) throw new Error(`Nægter at tømme ${rows[0].db}`);
   await query(
     `TRUNCATE app_user, session, login_code, security_event, artist, setup, setup_member,
-              show, show_import, show_change, correction, monday_task, app_setting RESTART IDENTITY CASCADE`,
+              show, show_import, show_change, correction, review_round, app_setting RESTART IDENTITY CASCADE`,
   );
   // The migration's single settings row; TRUNCATE takes it anyway, since it references employee
   await query('INSERT INTO app_setting DEFAULT VALUES');
@@ -141,4 +141,22 @@ export function api(baseUrl, cookie) {
     const isJson = res.headers.get('content-type')?.includes('json');
     return { status: res.status, body: isJson ? await res.json() : null, headers: res.headers };
   };
+}
+
+// One artist at a time with the shows on screen, as the review does (FR-015)
+export async function approveArtist(call, artistId) {
+  const { rows } = await query(
+    `SELECT DISTINCT c.show_id AS id FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+     WHERE st.artist_id = $1 AND c.coordinator_approved_at IS NULL ORDER BY 1`,
+    [artistId],
+  );
+  return call('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator', artistId, showIds: rows.map((r) => r.id) } });
+}
+
+export async function approveAllArtists(call) {
+  const { rows } = await query(
+    `SELECT DISTINCT st.artist_id AS id FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+     WHERE c.coordinator_approved_at IS NULL ORDER BY 1`,
+  );
+  for (const { id } of rows) await approveArtist(call, id);
 }

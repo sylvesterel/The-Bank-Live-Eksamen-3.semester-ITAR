@@ -1,167 +1,115 @@
-import { useState } from 'react';
-import { dateText, feeText, weekday } from '../format.js';
-import Button from './Button.jsx';
+import { Fragment, useEffect, useRef } from 'react';
+import { plural, shortDate } from '../format.js';
+import { showChangeText } from '../showFields.js';
+import { kinds } from './ImportChanges.jsx';
 import { Badges } from './ShowTable.jsx';
 import Table from './Table.jsx';
 
-const joined = (...parts) => parts.filter(Boolean).join(' – ');
-const dmy = (date) => date.split('-').reverse().join('.');
+// Det, der kræver mest omtanke, står først: ændrede felter, så shows der er forsvundet eller kommet tilbage.
+const order = ['changed', 'missing', 'returned', 'new'];
+const groupTitle = Object.fromEntries(kinds.map((k) => [k.key, k.label]));
+const kindsOf = (show) => order.filter((kind) => show.changes.some((c) => c.kind === kind));
 
-// keys er de felter, hvis ændringer og rettelser vises i kolonnen. Felter uden egen kolonne (breakeven,
-// valuta, synlighed) hører til den nærmeste, så ingen ændring er usynlig for den, der godkender.
-// edit er de felter, der kan rettes her; listen har ikke breakeven, valuta og synlighed.
-const columns = [
-  { header: 'Dag', keys: [], edit: [], value: (s) => weekday(s.startDate, s.endDate) },
-  {
-    header: 'Dato',
-    keys: ['start_date', 'end_date'],
-    edit: [
-      { key: 'start_date', label: 'Startdato', raw: (s) => dmy(s.startDate) },
-      { key: 'end_date', label: 'Slutdato', raw: (s) => dmy(s.endDate) },
-    ],
-    value: (s) => dateText(s.startDate, s.endDate),
-  },
-  { header: 'Tid', keys: ['time_text'], edit: [{ key: 'time_text', label: 'Tidspunkt', raw: (s) => s.timeText }], value: (s) => s.timeText },
-  { header: 'Venue', keys: ['venue'], edit: [{ key: 'venue', label: 'Venue', raw: (s) => s.venue }], value: (s) => s.venue },
-  { header: 'By', keys: ['city'], edit: [{ key: 'city', label: 'By', raw: (s) => s.city }], value: (s) => s.city },
-  {
-    header: 'Setup',
-    keys: ['setup', 'set_length', 'setup_text'],
-    edit: [
-      { key: 'setup', label: 'Artist og setup', raw: (s) => s.systemoneName },
-      { key: 'set_length', label: 'Setlængde', raw: (s) => s.setLength },
-      { key: 'setup_text', label: 'Setup-tekst', raw: (s) => s.setupText },
-    ],
-    value: (s) => joined(s.setLength, s.setupText),
-  },
-  {
-    header: 'Noter',
-    keys: ['notes', 'stage'],
-    edit: [
-      { key: 'notes', label: 'Noter', raw: (s) => s.notes },
-      { key: 'stage', label: 'Scene', raw: (s) => s.stage },
-    ],
-    value: (s) => joined(s.notes, s.stage),
-  },
-  {
-    header: 'Status',
-    keys: ['systemone_status', 'visibility'],
-    edit: [{ key: 'systemone_status', label: 'Status', raw: (s) => s.systemoneStatus }],
-    value: (s) => s.systemoneStatus,
-    badges: true,
-  },
-  { header: 'Honorar', keys: ['fee', 'breakeven', 'currency'], edit: [{ key: 'fee', label: 'Honorar', raw: (s) => s.fee }], value: (s) => feeText(s.fee) },
-];
-
-// En åben koordinatorrettelse er det, feltet skal være, så den er udgangspunktet for næste rettelse.
-function EditInput({ show, field, correction, onCorrect }) {
-  const current = correction?.correctedValue ?? field.raw(show) ?? '';
-
-  function save(event) {
-    const value = event.target.value.trim();
-    // Tom betyder fortryd, som ved relationen på artistsiden.
-    if (!value) event.target.value = current;
-    else if (value !== current) onCorrect(show.id, field.key, value);
-  }
-
-  return (
-    <label className="flex flex-col text-[11px] text-muted">
-      {field.label}
-      <input
-        key={current}
-        defaultValue={current}
-        maxLength={2000}
-        onBlur={save}
-        onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-        className="min-w-28 border-0 border-b border-ink bg-transparent py-1 text-[13px] text-ink"
-      />
-    </label>
-  );
+// Showets vigtigste ændring afgør gruppen, så hvert show står én gang. Kalderen bruger samme rækkefølge til ↑/↓.
+export function sortForReview(shows) {
+  const rank = (show) => order.indexOf(kindsOf(show)[0] ?? 'new');
+  return shows.toSorted((a, b) => rank(a) - rank(b));
 }
 
-// En agentrettelse står allerede på showet; en koordinatorrettelse gælder først, når den er rettet i SystemOne.
-function CorrectionNote({ correction: c }) {
-  return (
-    <span className="block text-[11px] text-muted">
-      {c.applied ? (
-        <>
-          {c.label}: agentrettelse, afventer SystemOne (SystemOne: {c.systemoneValue ?? '–'})
-        </>
-      ) : (
-        <>
-          {c.label} rettes til <strong className="text-ink">{c.correctedValue}</strong>, afventer SystemOne
-        </>
-      )}
-    </span>
-  );
-}
+const fullDate = (show) => `${shortDate(show.startDate, show.endDate)} ${show.startDate.slice(0, 4)}`;
 
-function Cell({ show, column, corrections, editing, onCorrect }) {
-  const changed = show.changes.filter((c) => c.kind === 'changed' && column.keys.includes(c.field));
-  const fixes = corrections.filter((c) => column.keys.includes(c.field));
-  const value = column.value(show);
+// Kun det, der er ændret, så øjet ikke skal lede; uændrede felter står i panelet.
+function WhatChanged({ show, corrections }) {
+  const fields = show.changes.filter((c) => c.kind === 'changed');
+  const text = fields.map((c) => `${c.label}: ${c.oldValue || '–'} → ${c.newValue || '–'}`).join(' · ');
+  // Gruppelinjen er showets slags; et mærke står kun ved det, gruppen ikke siger (fx et nyt show, der også er ændret).
+  const extra = { ...show, badges: kindsOf(show).slice(1) };
   return (
-    <td className="normal-case">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {changed.length > 0 ? <mark className="bg-mint px-1 text-ink">{value || '–'}</mark> : value}
-        {column.badges && <Badges show={show} />}
-      </div>
-      {changed.map((c) => (
-        <span key={c.id} className="block text-[11px] text-muted">
-          {c.label} før: <del>{c.oldValue ?? '–'}</del>
+    <div className="flex min-w-0 items-baseline gap-3">
+      {(extra.badges.length > 0 || show.state === 'cancelled') && (
+        <span className="flex shrink-0 gap-1.5">
+          <Badges show={extra} />
         </span>
-      ))}
-      {fixes.map((c) => (
-        <CorrectionNote key={c.id} correction={c} />
-      ))}
-      {editing &&
-        column.edit.map((field) => (
-          <EditInput
-            key={field.key}
-            show={show}
-            field={field}
-            correction={fixes.find((c) => c.field === field.key && !c.applied)}
-            onCorrect={onCorrect}
-          />
+      )}
+      <span className="min-w-0 flex-1 truncate" title={text || undefined}>
+        {fields.length === 0 && <span className="text-muted">{showChangeText[kindsOf(show)[0]]}</span>}
+        {fields.map((c, i) => (
+          <Fragment key={c.id}>
+            {i > 0 && <span className="text-muted"> · </span>}
+            {c.label}: <del className="text-muted">{c.oldValue || '–'}</del> → <span className="font-medium">{c.newValue || '–'}</span>
+          </Fragment>
         ))}
-    </td>
+      </span>
+      {corrections.length > 0 && <span className="shrink-0 text-muted">{plural(corrections.length, 'rettelse', 'rettelser')}</span>}
+    </div>
   );
 }
 
-// shows er én artists shows med de ændringer, der skal godkendes i denne visning.
-// corrections er de åbne rettelser; hver række viser sine egne.
-export default function TourplanTable({ label, shows, corrections, onApprove, onCorrect }) {
-  const [editing, setEditing] = useState(null);
+// ↑/↓ flytter fokus mellem rækkernes knapper, også hen over gruppelinjerne. Er panelet åbent, flytter det selv
+// valget med samme taster, så de følges ad.
+function moveFocus(event) {
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  const buttons = [...event.currentTarget.closest('tbody').querySelectorAll('button')];
+  buttons[buttons.indexOf(event.currentTarget) + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
+}
+
+const headers = ['Dato', 'Venue · by', 'Hvad er ændret'];
+
+// Ændringerne til gennemgang, grupperet efter slags med antal (gruppelinjen er typemærket). Ingen knapper i rækkerne: et klik på rækken
+// (eller Enter på datoen) åbner showet i panelet. Ingen vandret rul: lange celler afkortes og står i title.
+export default function TourplanTable({ label, shows, corrections, selectedId, onSelect }) {
+  const list = useRef(null);
+  const groups = Map.groupBy(sortForReview(shows), (show) => kindsOf(show)[0] ?? 'new');
+
+  // Skifter panelet show med ↑/↓, følger listen med, så det valgte show altid er synligt.
+  useEffect(() => {
+    list.current?.querySelector('tr[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId]);
 
   return (
-    <Table label={label} headers={[...columns.map((c) => c.header), 'Handling']}>
-      {shows.map((show) => {
-        const own = corrections.filter((c) => c.showId === show.id);
-        const isEditing = editing === show.id;
-        return (
-          <tr key={show.id}>
-            {columns.map((column) => (
-              <Cell key={column.header} show={show} column={column} corrections={own} editing={isEditing} onCorrect={onCorrect} />
+    <div ref={list}>
+      <Table label={label} headers={headers}>
+        {[...groups].map(([kind, rows]) => (
+          <Fragment key={kind}>
+            <tr>
+              <th colSpan={headers.length} scope="colgroup" className="border-b border-ink pt-4 pb-1 text-left text-label leading-none font-normal">
+                {groupTitle[kind]} — {rows.length}
+              </th>
+            </tr>
+            {rows.map((show) => (
+              <tr
+                key={show.id}
+                aria-current={selectedId === show.id ? 'true' : undefined}
+                onClick={() => onSelect(show)}
+                className={`cursor-pointer normal-case ${selectedId === show.id ? 'bg-mint' : 'hover:bg-soft'}`}
+              >
+                <td>
+                  <button
+                    type="button"
+                    aria-label={`Åbn ${fullDate(show)}, ${show.venue ?? 'show'}`}
+                    aria-keyshortcuts="ArrowUp ArrowDown Enter"
+                    onKeyDown={moveFocus}
+                    className="cursor-pointer text-left"
+                  >
+                    {shortDate(show.startDate, show.endDate)} <span className="text-muted">{show.startDate.slice(0, 4)}</span>
+                  </button>
+                </td>
+                <td>
+                  <div className="max-w-48 truncate" title={[show.venue, show.city].filter(Boolean).join(' · ')}>
+                    <span className="font-medium">{show.venue || '–'}</span>
+                    {show.city && <span className="text-muted"> · {show.city}</span>}
+                  </div>
+                </td>
+                {/* max-w-0 + w-full giver kolonnen resten af bredden, så teksten afkortes i stedet for at sprænge tabellen. */}
+                <td className="w-full max-w-0">
+                  <WhatChanged show={show} corrections={corrections.filter((c) => c.showId === show.id)} />
+                </td>
+              </tr>
             ))}
-            <td>
-              <div className="flex flex-col gap-2">
-                <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => onApprove([show.id])}>
-                  Godkend show
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={isEditing}
-                  className="whitespace-nowrap"
-                  onClick={() => setEditing(isEditing ? null : show.id)}
-                >
-                  {isEditing ? 'Luk rettelse' : 'Ret felter'}
-                </Button>
-              </div>
-            </td>
-          </tr>
-        );
-      })}
-    </Table>
+          </Fragment>
+        ))}
+      </Table>
+    </div>
   );
 }

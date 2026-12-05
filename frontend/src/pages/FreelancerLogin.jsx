@@ -94,7 +94,7 @@ export default function FreelancerLogin({ onLoggedIn }) {
           >
             Send ny kode
           </button>
-          <ul className="flex flex-col gap-2 border-t border-soft pt-4 text-[11px] text-muted">
+          <ul className="flex flex-col gap-2 border-t border-soft pt-4 text-label text-muted">
             <li>[•] Se i mailen, hvor længe koden virker</li>
           </ul>
         </form>
@@ -105,7 +105,7 @@ export default function FreelancerLogin({ onLoggedIn }) {
         {info}
       </p>
 
-      <p className="text-[11px] text-muted">Ikke på listen? Kontakt din produktionsleder</p>
+      <p className="text-label text-muted">Ikke på listen? Kontakt din produktionsleder</p>
     </div>
   );
 }

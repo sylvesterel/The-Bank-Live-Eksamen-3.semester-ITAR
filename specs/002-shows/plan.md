@@ -10,12 +10,51 @@ Shows kommer ind fra SystemOnes udtræk (.xlsx eller .csv) gennem samme importm�
 
 - **Dublettjek**: Showene har intet id, så en ren funktion, `matchShows`, parrer rækker og eksisterende shows på setup, startdato, venue og by. Den arbejder i trin med gensidig entydighed, så resultatet ikke afhænger af rækkefølgen. Usikre par bliver mulige match, som koordinatoren afgør.
 - **Ændringer**: Hver forskel gemmes som en `show_change` med tidsstempler for koordinatorens godkendelse, afsendelse til agent og agentens godkendelse.
-- **Rettelser**: De gemmes som `correction` og følger BPMN TO-BE (constitution v2.3.0):
-  - Koordinatorens rettelser opdaterer showet ved "Rettet i SystemOne" + OK, uden ny import.
-  - Agentens rettelser opdaterer showet straks og går parallelt til koordinatoren, så produktionen ikke venter.
-- **Opgaver**: "Godkend ændringer", "Ret i SystemOne" og "Tjek-up" beregnes ud fra data. Kun mandagsopgaven gemmes, og den oprettes, første gang opgaverne læses efter mandag kl. 07.
+- **Rettelser**: De gemmes som `correction` og følger BPMN TO-BE (constitution v3.0.0): alle rettelser opdaterer showet straks og går parallelt til koordinatoren, der retter SystemOne, så produktionen ikke venter. "Rettet i SystemOne" + OK lukker rettelsen uden ny import.
+- **Opgaver og runde**: Ugens runde (`review_round`, se "Udvidelse 2026-12-05 (2)") gemmer trinenes godkendelser. Tjek-up og "Ret i SystemOne" beregnes ud fra data. Runden åbner mandag kl. 07 ved første opslag eller ved import (ingen scheduler).
 - **Artist og indstillinger**: Artister får en agent, og administratorer vælger den ansvarlige koordinator.
 - **Afgrænsning**: Ingen nye dependencies, ingen scheduler og intet sendes til band eller crew.
+
+## Udvidelse 2026-12-05 (2): Ugens runde og oprydning i UI
+
+Mandagsopgaven erstattes af `review_round` (migration `004_rounds.sql`). Den har seks trin, hvert med hvem og hvornår, og `CHECK`-regler håndhæver rækkefølgen. Trinenes betingelser beregnes i én fil, `backend/src/rounds/conditions.js`, ud fra ændringer og rettelser med `round_id`. Det retter fejlene fra BPMN-tjekket:
+- trinrækkefølgen "godkend → ret" (nu "ret → godkend" som i BPMN)
+- lukning ved første afsendelse
+- "Ajourført" blokeret af gamle agenttrin
+- frist overskredet fra start
+- en afvist agentrettelse, der ikke nåede tilbage til agenten
+
+Agentrettelser sender en intern mail til koordinatoren.
+
+Frontend omstruktureres uden nye dependencies:
+- `/runde` med `RoundPipeline` og det aktive trins arbejdsflade
+- gennemgang per artist med en artistliste og én artists tourplan
+- `CorrectionPanel` (native `<dialog>`, ét felt ad gangen)
+- kompakt `ShowTable` med månedsgrupper og en overskriftsrække, der bliver stående
+- grupperet showside
+- Opgaver som én liste med faner
+- Overblik med runden
+
+Se research.md §12–§14 og data-model.md "Udvidelse: Ugens runde".
+
+Nye filer:
+- **Backend**:
+  - `migrations/004_rounds.sql`
+  - `rounds/{conditions.js, rounds.service.js, rounds.route.js}`
+  - `repositories/rounds.js`
+  - `mail/agentCorrectionsMail.js`
+  - `test/rounds.test.js`
+- **Frontend**:
+  - `components/{RoundPipeline, ArtistReview, CorrectionPanel, CorrectionForm, Breadcrumbs, Notice}.jsx` og `components/round/` (én komponent per trin)
+  - `pages/{RoundPage, FreelancerEditPage, ArtistEditPage}.jsx`
+
+Disse fjernes:
+- `tasks/mondayTask.js`
+- `repositories/mondayTasks.js`
+- `test/mondayTask.test.js`
+- `pages/ReviewPage.jsx` (erstattes af trin 2–3 i `RoundPage`)
+
+`TasksPage`, `ShowsPage`, `ShowPage`, `ShowImportPage`, `CheckupPage`, `CorrectionsPage`, `OverviewPage` og `PageHead` omskrives.
 
 ## Technical Context
 
@@ -51,10 +90,10 @@ Shows kommer ind fra SystemOnes udtræk (.xlsx eller .csv) gennem samme importm�
 
 | Princip | Hvordan planen overholder det | Status |
 |---------|-------------------------------|--------|
-| I. SystemOne er sandheden (v2.3.0) | Showdata kommer fra import. Back Office' kopi ændres kun ved en bekræftet koordinatorrettelse eller en agentrettelse i tjek-up (BPMN). Alle rettelser ender i "Ret i SystemOne". Back Office skriver aldrig til SystemOne og ændrer aldrig synlighed. | ✅ |
+| I. SystemOne er sandheden (v3.0.0) | Showdata kommer fra import. Back Office' kopi ændres kun ved import eller rettelse; en rettelse står på showet, så snart den er foreslået (BPMN). Alle rettelser ender i "Ret i SystemOne". Back Office skriver aldrig til SystemOne og ændrer aldrig synlighed. | ✅ |
 | I. Ét udskifteligt importmodul | Showimportens grænse er `shows/import/readShowRows.js`. Fil-læsningen deles med artistimporten via `backend/src/import/`. Et API kan erstatte `readShowRows` uden ændringer i matching, plan og godkendelse. | ✅ |
 | I. Mennesket bevares | Intet sendes til artister, band eller crew. Kun interne tjek-up-mails sendes, efter at koordinatoren har trykket "Send til agenter". | ✅ |
-| I. Korrekthed (v2.3.0) | Matching er deterministisk og testet. Showværdier ændres kun af import, af agentens rettelse eller af en rettelse bekræftet udført i SystemOne. En import overskriver ikke en åben agentrettelse med den gamle værdi. | ✅ |
+| I. Korrekthed (v3.0.0) | Matching er deterministisk og testet. Showværdier ændres kun af import eller rettelse. En import overskriver ikke en åben rettelse med den gamle værdi. | ✅ |
 | I. Honorar | Alle interne ser honorar (afklaret 2026-12-05). Freelancere får 403. Reglen om honorar i udsendte tourplaner hører til udsendelsesfeaturen. | ✅ |
 | I. Processen må ikke hænge | Alle opgaver har en ansvarlig og en frist (beregnet). Rettelser kan afvises. Afsendelse sker per artist, så én artist ikke blokerer resten. Kollegaer kan løse andres opgaver. | ✅ |
 | II. Genbrug og én kilde | Importen genbruger `readTable`, `limits`, `importBody`, `tokenFor` og låsen. Kolonner, labels og parsere for showfelter ligger kun i `shows/fields.js`. Frister ligger kun i `config/tasks.js`. Tourplanformatet ligger kun i `TourplanTable.jsx`, og formatering kun i `format.js`. | ✅ |
@@ -66,7 +105,7 @@ Shows kommer ind fra SystemOnes udtræk (.xlsx eller .csv) gennem samme importm�
 
 **Post-design re-check (efter Phase 1)**:
 - Datamodellen er i 3NF. Trin, status og opgaver beregnes.
-- `presence` og `monday_task.outcome` er de eneste tilstande, og begge er beslutninger, der ikke kan udledes.
+- `presence` og `review_round`s trin og udfald er de eneste tilstande, og begge er beslutninger, der ikke kan udledes.
 - Kontrakten dækker FR-001 til FR-037.
 - To ting tilføjes Complexity Tracking. Ingen brud.
 
@@ -93,7 +132,8 @@ Kun nye (+), flyttede (→) og ændrede (~) filer:
 backend/
 ├── openapi.yaml                       ~ nye stier og skemaer (contracts/README.md)
 ├── migrations/003_shows.sql           + show_field, show, show_import, show_change, correction,
-│                                        artist.agent_user_id, app_setting, monday_task, hændelsestyper
+│                                        artist.agent_user_id, app_setting, hændelsestyper
+├── migrations/004_rounds.sql          + review_round, round_id på show_change og correction, notified_at
 ├── src/
 │   ├── app.js                         ~ requireAuth-stier, importBody på /api/show-imports, nye routere
 │   ├── config/tasks.js                + mandag 07, tirsdag 16, 1/2 arbejdsdage, tidszone, addWorkdays
@@ -120,12 +160,12 @@ backend/
 │   │   ├── corrections.route.js / corrections.service.js + opret, liste, udført, afvis
 │   │   └── checkups.route.js / checkups.service.js + send til agenter (+ mail efter commit)
 │   ├── tasks/
-│   │   ├── tasks.route.js             + GET /tasks, POST /tasks/monday/skip
+│   │   ├── tasks.route.js             + GET /tasks
 │   │   ├── tasks.service.js           + samler opgaver, ansvarlig og frister
-│   │   ├── derived.js                 + beregnede opgaver: review, corrections, checkup
-│   │   └── mondayTask.js              + ensureMondayTask(now), luk ved send, ajourført og spring over
+│   │   ├── derived.js                 + beregnede opgaver: corrections, checkup
+│   ├── rounds/                        + conditions.js (trinbetingelser), rounds.service.js, rounds.route.js
 │   ├── settings/settings.route.js / settings.service.js  + GET/PUT /settings
-│   ├── repositories/                  + shows.js, showChanges.js, corrections.js, settings.js, mondayTasks.js
+│   ├── repositories/                  + shows.js, showChanges.js, corrections.js, settings.js, rounds.js
 │   │                                  ~ artists.js (agent, lås → imports.js), imports.js (+ lock)
 │   └── mail/agentCheckupMail.js       + {subject,text}
 └── test/
@@ -145,7 +185,8 @@ frontend/src/
 └── pages/
     ├── ShowsPage.jsx, ShowPage.jsx, ShowImportPage.jsx           +
     ├── FreelancerPage.jsx                                         + (FreelancersPage linker hertil)
-    ├── TasksPage.jsx, ReviewPage.jsx, CorrectionsPage.jsx, CheckupPage.jsx  +
+    ├── TasksPage.jsx, RoundPage.jsx, CorrectionsPage.jsx, CheckupPage.jsx  +
+    ├── FreelancerEditPage.jsx, ArtistEditPage.jsx                 +
     ├── SettingsPage.jsx                                           +
     └── ArtistPage.jsx                                             ~ vælg agent
 ```
@@ -157,10 +198,10 @@ frontend/src/
 - **Kandidater til matching**: Hentes med én query per import, alle shows for filens artister med `start_date >= current_date` eller en startdato fra filen. Brug ikke én query per række.
 - **Valg af mulige match**: Valideres mod den genberegnede plan. Et `showId`, der ikke er kandidat, giver 400, ikke 404. Det må ikke afsløre, om showet findes.
 - **Lås**: Import, "rettelse udført" og "send til agenter" tager `imports.lock`. Godkendelser bruger rækkelåse (`FOR UPDATE`) på de berørte `show_change`.
-- **Afsendelse**: "Send til agenter" sætter `sent_to_agent_at` og lukker mandagsopgaven i én transaktion. Mails sendes bagefter, én per artist, og fejl logges uden at blive vist som 500.
+- **Afsendelse**: "Send til agenter" sætter `sent_to_agent_at`, `round_id` og trin 4 i én transaktion. Mails sendes bagefter, én per artist, og fejl logges uden at blive vist som 500.
 - **Rettelse oprettet**: Værdien parses med feltets parser og gemmes i normaliseret form. Ugyldig værdi giver 400 med feltets label. `checkup: true` er kun tilladt for shows i en åben tjek-up (ellers 409). Så sættes showet straks under importlåsen. En erstattet rettelse bevarer `systemone_value`.
 - **Ansvarlig**: En opgave står aldrig uden ansvarlig. Uden valgt koordinator er det rollen "Administratorer".
-- **Mandagsopgaven**: `ensureMondayTask` kaldes i `GET /tasks`, i `applyShowImport` og i "Send til agenter", så en import eller afsendelse om mandagen aldrig efterlader en hængende opgave.
+- **Runden**: `ensureRound` kaldes i `GET /tasks`, `GET /rounds/current` og i importen, så en import om mandagen aldrig efterlader en hængende runde.
 - **Rettigheder**: Freelancere afvises af `requireInternal` på alle nye routere. `PUT /settings` kræver også `requireAdmin`. Agentvalg og koordinatorvalg tjekker i service-laget, at brugeren er en aktiv medarbejder.
 
 ## Complexity Tracking

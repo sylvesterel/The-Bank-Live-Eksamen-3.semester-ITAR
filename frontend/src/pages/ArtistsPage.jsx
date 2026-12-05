@@ -21,11 +21,18 @@ export default function ArtistsPage() {
 
   return (
     <>
-      <PageHead title="Artister" num="/02" />
+      <PageHead
+        title="Artister"
+        action={
+          <Button as={Link} to="/artister/import">
+            Importér udtræk <span aria-hidden="true">→</span>
+          </Button>
+        }
+      />
       <ErrorText>{error}</ErrorText>
 
       <Section title="Nyt setup">
-        <form onSubmit={create} className="grid items-end gap-5 md:grid-cols-[1fr_auto_auto]">
+        <form onSubmit={create} className="grid items-end gap-5 md:grid-cols-[1fr_auto]">
           <Field
             label="Navn fra SystemOne"
             name="systemoneName"
@@ -35,11 +42,8 @@ export default function ArtistsPage() {
             minLength={5}
             maxLength={300}
           />
-          <Button type="submit">
+          <Button type="submit" variant="ghost">
             Opret <span aria-hidden="true">+</span>
-          </Button>
-          <Button as={Link} to="/artister/import" variant="ghost">
-            Importér udtræk <span aria-hidden="true">→</span>
           </Button>
         </form>
       </Section>
@@ -50,8 +54,8 @@ export default function ArtistsPage() {
           <Table label="Artister" headers={['Artist', 'Setups']}>
             {list.map((artist) => (
               <tr key={artist.id}>
-                <td className="font-display text-lg font-semibold normal-case">
-                  <Link to={`/artister/${artist.id}`} className="underline underline-offset-4 hover:bg-mint">
+                <td className="font-medium whitespace-nowrap normal-case">
+                  <Link to={`/artister/${artist.id}`} className="hover:bg-mint">
                     {artist.name}
                   </Link>
                 </td>

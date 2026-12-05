@@ -448,6 +448,137 @@ description: "Tasks for 002-shows"
 
 ---
 
+## Phase 10: Ugens runde, fundament (US6, BPMN-rettelser)
+
+**Goal**: `review_round` erstatter mandagsopgaven, og trinenes betingelser beregnes ét sted. Se spec "Session 2026-12-05 (2)", FR-031–FR-033 og data-model.md "Udvidelse: Ugens runde".
+
+**Independent Test**: `rounds.test.js` er grøn. De gamle tests for mandagsopgaven er erstattet.
+
+- [X] T046 [US6] Opret `backend/migrations/004_rounds.sql` præcis efter data-model.md:
+  - `review_round` med trinkolonner og `CHECK` på rækkefølgen og udfaldene: hvert trins `_at` kræver det forriges, `outcome` sammen med `closed_at`, `'done'` kræver `checkups_done_at`, `'skipped'` kræver `sent_at IS NULL`, og `'up_to_date'` kræver `review_done_at IS NULL`.
+  - Unikt indeks `((true)) WHERE outcome IS NULL AND sent_at IS NULL`, så der højst er én aktiv runde.
+  - `show_change.round_id`, `correction.round_id` (kun agentrettelser) og `correction.notified_at`.
+  - `DROP TABLE monday_task`.
+  - Hændelsestyperne `round_step_approved` og `round_skipped`.
+
+  Opdatér `backend/test/helpers.js` (`resetDb`) tilsvarende.
+- [X] T047 [US6] Skriv `backend/test/rounds.test.js` (tests først) med et simuleret tidspunkt. Den skal dække:
+  - Åbning mandag kl. 07, ikke før. Ingen ny runde, mens en er åben. En import åbner en runde en tirsdag.
+  - Trin 1 sættes af import.
+  - 0 ændringer lukker som `up_to_date`, også med åbne tjek-ups eller agentrettelser fra en tidligere runde, men aldrig efter trin 2 eller med koordinatorgodkendte, ikke sendte ændringer (C1).
+  - En sendt ændring, som en import ændrer igen, mister sit `round_id` og blokerer ikke trin 5 (C2).
+  - En runde på trin 5 forhindrer ikke mandagens nye runde (H1).
+  - Trin 3 kan godkendes med bekræftelse, selvom en artist har åbne rettelser. Artisten udskydes, og de andre sendes (H2).
+  - Uden koordinator åbner runden med administratorerne som ansvarlige, og trin 4 har en blocker (M8).
+  - Hvert trin kan kun godkendes, når betingelsen er opfyldt og det forrige trin er godkendt (409 med `blockers`).
+  - Afsendelse kræver trin 3 og sætter trin 4 og `round_id`, også uden klare artister (L2).
+  - Runden lukker ikke, før trin 6.
+  - En import efter trin 4 indgår ikke i runden.
+  - "Spring over" er kun mulig før trin 4.
+  - Fristen er aldrig overskredet fra start, og frister ligger altid kl. 16:00.
+  - `round_step_approved` logges med actor.
+- [X] T048 [US6] Opret `backend/src/repositories/rounds.js` (active, followUp, latest, open, setStep, close) og `backend/src/rounds/conditions.js`. Sidstnævnte er en ren funktion over tællinger fra repositories, der giver hvert trins `canApprove`, `blockers` på dansk, artiststatus i den fastlagte rækkefølge og frister efter data-model.md.
+
+  I `backend/src/config/tasks.js`:
+  - Omdøb til `DEADLINE_HOUR = 16` og `ROUND_OPEN_HOUR = 7`, og slet de døde konstanter (`MONDAY_*`, `REVIEW_WORKDAYS`).
+  - `addWorkdays` + `atDeadlineHour` sætter alle frister til kl. 16:00.
+  - Opdatér `showApproval`/`agentCheckup`-tests, der forventer det gamle klokkeslæt (L1).
+
+  Tilføj `RESET` i `repositories/showChanges.js` med `round_id = NULL` (C2).
+- [X] T049 [US6] Opret `backend/src/rounds/rounds.service.js` og `rounds.route.js`:
+  - `GET /api/rounds/current` (`{ active, followUp, latest }`)
+  - `POST /api/rounds/{id}/steps/{step}/approve` (`{ confirm? }`)
+  - `POST /api/rounds/{id}/skip`
+
+  409-svar har `ErrorWithBlockers` (`errors.js` udvides, så `HttpError` kan bære `blockers`).
+
+  Alle med `requireInternal`. Godkendelse sker i én transaktion under `imports.lock`. Beskriv det i `openapi.yaml` efter `contracts/README.md` (`Round`, `ErrorWithBlockers`, `Task.round`, `Correction.kind`/`roundId`), og redigér filen på stedet (bind mount).
+- [X] T050 [US6] Byt mandagsopgaven ud med runden:
+  - `applyShowImport` åbner eller sikrer runden, sætter trin 1 og lukker `up_to_date` efter data-model.md.
+  - `checkups.service.send` kræver en åben runde med trin 3 (ellers 409), sætter `show_change.round_id` og trin 4 og lukker aldrig runden.
+  - `tasks.service` viser én opgave `round` per åben runde (aktiv og opfølgende) i stedet for `monday`/`review`, og `corrections` kun for rettelser, som ingen rundes aktive trin viser (C3).
+  - Slet `tasks/mondayTask.js`, `repositories/mondayTasks.js`, `test/mondayTask.test.js` og `POST /tasks/monday/skip`.
+  - Opdatér `permissions.test.js` og eksisterende tests, der brugte mandagsopgaven.
+
+## Phase 11: BPMN-rettelser (US3, US4, US5)
+
+- [X] T051 [US3] Ret godkendelse til artistniveau: `stage: 'coordinator'` kræver `artistId` og `showIds` og giver 409, hvis artisten har åbne koordinatorrettelser (FR-015, BPMN "Ret SystemOne og Back Office" før "Godkend shows"). Opdatér `openapi.yaml` (`oneOf`) og testene.
+- [X] T052 [US4] Agentrettelser får `round_id` fra showets sendte ændringer. Koordinatorrettelser har NULL. En afvist agentrettelse følger data-model.md "Afvist agentrettelse" (H3):
+  - Den genbruger en eksisterende ikke-agentgodkendt ændring (`changed`/`new`/`returned`) og sætter den til sendt.
+  - Ellers indsætter den `changed` med showets seneste `import_id`, `old` = rettet og `new` = SystemOne-værdien.
+
+  Trin 6 kræver, at trin 5's betingelse stadig holder. Det testes i en ny lille testfil, hvis `corrections.test.js` er fuld.
+- [X] T053 [US5] Opret `backend/src/mail/agentCorrectionsMail.js`. Når agentens godkendelse gør artisten `checked` i runden, og artisten har åbne agentrettelser i runden med `notified_at IS NULL`, sættes `notified_at`, og efter commit sendes én mail (M2: ingen gentagne mails) til den ansvarlige koordinator (uden koordinator: alle aktive administratorer). En mailfejl logges og giver aldrig en 500. Det testes med Mailpit (FR-026).
+
+## Phase 12: Frontend, pipeline og arbejdsflader (US3, US6)
+
+- [X] T054 [P] [US6] Opret `frontend/src/components/RoundPipeline.jsx`:
+  - Viser de seks trin i rækkefølge med status (afsluttet, aktiv, låst), hvem og hvornår, frist (overskredet i `alert`) og for det aktive trin `blockers` som kort tekst.
+  - En "Godkend trin"-knap, der kun er aktiv ved `canApprove`.
+  - Bruges på Overblik og `/runde`.
+  - Godkendelse af trin 3 med udskudte artister kræver en bekræftelse. Den vises i panelet, ikke som en modal.
+
+  Giv `frontend/src/components/PageHead.jsx` en kompakt variant til arbejdssider (FR-043).
+- [X] T055 [US6] Opret `frontend/src/pages/RoundPage.jsx` (`/runde`): vælg aktiv eller opfølgende runde i toppen, `RoundPipeline` og det aktive trins arbejdsflade nedenunder, med én komponent per trin i `frontend/src/components/round/` (L6). `RoundPage` holdes under ca. 200 linjer.
+  - Trin 1: link til import.
+  - Trin 2–3: `ArtistReview`.
+  - Trin 3: åbne koordinatorrettelser med "Rettet i SystemOne".
+  - Trin 4: knappen "Send til agenter" med resultat.
+  - Trin 5: status per artist med agent og frist.
+  - Trin 6: agentrettelser med "Rettet i SystemOne". Listen kan bruges, så snart der er agentrettelser, og kun godkendelsen kræver trin 5 (M1).
+
+  "Spring over" vises kun før trin 4. Kun `/opgaver/godkend` omdirigerer til `/runde`, mens `/opgaver/ret` viser rettelser, som ingen rundes aktive trin viser (H4). Slet `ReviewPage.jsx`, og flyt rettelseslisten fra `CorrectionsPage.jsx` til en komponent, der bruges i trin 3, trin 6 og på `/opgaver/ret`. Valgt runde og trin står i URL'en (FR-045).
+- [X] T056 [US3] Opret `frontend/src/components/ArtistReview.jsx`:
+  - Til venstre artistlisten fra `Round.artists` med tællere og status.
+  - Til højre én artists shows i tourplanformatet, hvor ændrede felter vises som "felt: gammel → ny", og nye og manglende er markeret (FR-017).
+  - Én knap "Godkend <artist> (n)", der sender `{stage:'coordinator', artistId, showIds}`. Den er deaktiveret med en forklaring, når artisten har åbne rettelser.
+  - Ingen knapper per række.
+  - Et klik på en række åbner `CorrectionPanel`.
+  - Valgt artist står i URL'en (`?artist=`), og der er tomme og indlæsende tilstande (FR-045, M6).
+
+  Genbrug `TourplanTable` uden inline-redigering.
+- [X] T057 [P] [US4] Opret `frontend/src/components/CorrectionForm.jsx` (formularen) og `frontend/src/components/CorrectionPanel.jsx`. Panelet er et native `<dialog>`, der åbnes med `dialog.show()` og ikke `showModal()`, så listen bagved stadig kan bruges, og der ikke er tale om en modal (FR-044, M4). Det viser showets felter. Ét felt ad gangen kan rettes, med værdien fra SystemOne og en eventuel åben rettelse ved siden af (FR-041). Panelet bruges af `ArtistReview` (`checkup:false`) og `CheckupPage` (`checkup:true`). Fjern inline-redigeringen fra `TourplanTable.jsx` og `useTourplan.js`.
+- [X] T058 [US5] Omskriv `frontend/src/pages/CheckupPage.jsx` til samme opbygning som gennemgangen: én artists sendte shows, rettelse via `CorrectionPanel` og én knap "Godkend tjek-up", der sender de viste `showIds`.
+
+## Phase 13: Frontend, oprydning (US1, US2, overblik)
+
+- [X] T059 [P] [US2] Omskriv `frontend/src/components/ShowTable.jsx` og `pages/ShowsPage.jsx` efter FR-039:
+  - Én linje per show (DATO med kort ugedag, TID, ARTIST · SETUP, VENUE, BY, STATUS-mærke).
+  - Grupper per måned med antal og kolonneoverskrifter, der bliver stående (`position: sticky`).
+  - Venue i brødtekst, ikke overskriftsskrift. Et klik på rækken åbner showet.
+  - Kun artistfilter. Overskriften "Alle shows" fjernes.
+
+  Målet er mindst 15 shows i et skærmbillede på 1440×900 (SC-009). `FreelancerPage` bruger samme tabel. Artistfilteret står i URL'en, og der er tomme og indlæsende tilstande (M6).
+- [X] T060 [P] [US2] Omskriv `frontend/src/pages/ShowPage.jsx` efter FR-040: en topline "Lørdag 22.08.2026 · 12.30 · Heden Live, Herning" med mærker, grupperne Hvornår og hvor, Optræden, Økonomi og SystemOne, kompakte freelancere, og ændringer og rettelser kun når der er nogen.
+- [X] T061 [P] [US1] Omskriv forhåndsvisningen i `frontend/src/pages/ShowImportPage.jsx` efter FR-042: kun tællere, der ikke er 0, og ændringer per artist, sammenfoldet (native `<details>`). Efter "OK" føres man til `/runde`. Ved "Ajourført" vises rundens udfald.
+- [X] T062 [US6] Omskriv `frontend/src/pages/TasksPage.jsx` efter FR-028: én liste med fanerne "Mine" og "Alle" (genbrug `Tabs`), hver opgave én gang med ansvarlig, frist og knappen "Fortsæt". Rundeopgaven viser en mini-pipeline (aktivt trin af 6).
+
+  Omskriv `frontend/src/pages/OverviewPage.jsx` efter FR-038: `RoundPipeline` for den åbne runde, artiststatus, næste skridt og den seneste rundes udfald, når ingen er åben. Menuen: "Ugens runde" (`/runde`) tilføjes efter Overblik.
+
+## Phase 13b: Redigeringsmønstre og konventioner (FR-044, FR-045)
+
+- [X] T065 [US2] Opret redigeringssider for artist og freelancer i stedet for inline-redigering og modaler, med brødkrumme, "Gem" og "Annullér" og tilbage til detaljesiden med kvittering:
+  - `frontend/src/pages/FreelancerEditPage.jsx` (`/freelancere/:id/rediger`). Flyt redigeringen ud af `FreelancersPage.jsx`.
+  - `frontend/src/pages/ArtistEditPage.jsx` (`/artister/:id/rediger`) til agentvalg. Setups og personer bliver på artistsiden (som FR-044).
+  - `FreelancerEditPage` henter freelanceren fra den eksisterende liste (`GET /api/freelancers`), med en `ponytail:`-kommentar om at tilføje `GET /freelancers/{id}`, hvis listen bliver stor (L5).
+  - Showsiden (`ShowPage.jsx`) åbner `CorrectionPanel` med knappen "Ret show". Shows rettes altid i sidepanelet (afklaret), og der er ingen separat redigeringsside for shows.
+- [X] T066 [US3] Konventioner på tværs:
+  - `frontend/src/components/Breadcrumbs.jsx`, brugt på alle undersider.
+  - Sidehovedet (`PageHead`) får en plads til den primære handling øverst til højre.
+  - `frontend/src/components/Notice.jsx`, en kort kvittering via `aria-live`, efter gem og godkendelse.
+  - Tastaturnavigation i `ArtistReview` og `CheckupPage`: pil op og ned mellem shows, Enter åbner panelet, Escape lukker.
+  - "Godkend og næste" går til næste ikke-godkendte artist.
+  - Bekræftelse ved afvis, slet og spring over.
+
+  Brug kun eksisterende tokens og ingen nye dependencies.
+
+## Phase 14: Polish
+
+- [X] T063 Kør hele backend-suiten og lint. Tag skærmbilleder med Playwright-containeren (som i analysen) af `/`, `/runde` på hvert trin, `/shows`, `/shows/:id`, `/shows/import` og `/opgaver/tjek-up/:id` med kundens testfil. Kontrollér SC-008, SC-009 og SC-010, og at ingen side har mere end én primær handling. Kundens testfil committes ikke.
+- [X] T064 Opdatér quickstart.md (scenarie 4–7 til runden), contracts/README.md (hvis implementeringen afviger) og tasks.md.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -464,6 +595,11 @@ description: "Tasks for 002-shows"
 - **Phase 7 (US5)**: Kræver US3 og US4 (afsendelse kræver, at koordinatorens rettelser er lukket). T033 først. T034 og T035 kan køre parallelt → T036. T037 kan køre parallelt med backend.
 - **Phase 8 (US6)**: Kræver US3 og US5 (T035 opretter `repositories/mondayTasks.js`). T038 først → T039 → T040. T041 kan køre parallelt.
 - **Phase 9**: Kræver de leverede historier.
+- **Phase 10**: T046 → T047 (tests først) → T048 → T049 → T050.
+- **Phase 11**: Kræver Phase 10. T051, T052 og T053 rører forskellige services, men deler testdatabasen, så de køres i rækkefølge af én backend-agent.
+- **Phase 12–13 (frontend)**: Kan bygges efter kontrakten parallelt med Phase 10–11. T054 og T057 først (komponenter), derefter T055, T056 og T058. Phase 13 (T059–T062) kan køre parallelt med Phase 12, men T062 bruger `RoundPipeline` fra T054. `main.jsx` og `Layout.jsx` ændres kun af én agent ad gangen.
+- **Phase 13b**: T065 kommer efter T057 (`CorrectionForm`). T066 kommer efter T054–T061 og T065, fordi den ændrer de sider (brødkrumme og plads til handling). Delte frontendfiler (`main.jsx`, `Layout.jsx`, `PageHead.jsx`, `TourplanTable.jsx`) ændres af én agent ad gangen.
+- **Phase 14**: Kræver alt.
 
 **Delte filer (sekventielt)**: `backend/src/app.js`, `backend/openapi.yaml`, `frontend/src/main.jsx`, `frontend/src/components/Layout.jsx`, `backend/src/tasks/tasks.service.js`, `backend/src/tasks/derived.js`, `backend/src/shows/import/applyShowImport.js` og `backend/test/showApproval.test.js`.
 
