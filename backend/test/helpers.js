@@ -28,7 +28,12 @@ export async function startTestApp() {
 export async function resetDb() {
   const { rows } = await query('SELECT current_database() AS db');
   if (!rows[0].db.endsWith('_test')) throw new Error(`Nægter at tømme ${rows[0].db}`);
-  await query('TRUNCATE app_user, session, login_code, security_event, artist, setup, setup_member RESTART IDENTITY CASCADE');
+  await query(
+    `TRUNCATE app_user, session, login_code, security_event, artist, setup, setup_member,
+              show, show_import, show_change, correction, monday_task, app_setting RESTART IDENTITY CASCADE`,
+  );
+  // The migration's single settings row; TRUNCATE takes it anyway, since it references employee
+  await query('INSERT INTO app_setting DEFAULT VALUES');
 }
 
 let seq = 0;
@@ -69,6 +74,44 @@ export async function createMember() {
   const freelancer = await createFreelancer();
   await setups.addMember(getPool(), setup.id, freelancer.id, 'Bassist');
   return { ...setup, freelancerId: freelancer.id };
+}
+
+export async function createShow({
+  setupId,
+  startDate = '2030-06-01',
+  endDate = startDate,
+  venue = 'Testvenue',
+  city = 'Testby',
+  timeText = null,
+  setLength = null,
+  setupText = null,
+  notes = null,
+  stage = null,
+  systemoneStatus = null,
+  fee = '0',
+  breakeven = null,
+  currency = null,
+  visibility = null,
+  presence = 'present',
+} = {}) {
+  setupId ??= (await createSetup()).id;
+  const { rows } = await query(
+    `INSERT INTO show (setup_id, start_date, end_date, venue, city, time_text, set_length, setup_text,
+                       notes, stage, systemone_status, fee, breakeven, currency, visibility, presence)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+     RETURNING id`,
+    [setupId, startDate, endDate, venue, city, timeText, setLength, setupText, notes, stage, systemoneStatus,
+     fee, breakeven, currency, visibility, presence],
+  );
+  return { id: rows[0].id, setupId };
+}
+
+export async function setAgent(artistId, userId) {
+  await query('UPDATE artist SET agent_user_id = $2 WHERE id = $1', [artistId, userId]);
+}
+
+export async function setCoordinator(userId) {
+  await query('UPDATE app_setting SET responsible_coordinator_user_id = $1', [userId]);
 }
 
 export async function sessionFor(userId) {
