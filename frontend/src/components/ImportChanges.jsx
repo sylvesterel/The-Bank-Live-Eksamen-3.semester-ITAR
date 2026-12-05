@@ -35,8 +35,9 @@ function InRound({ item, excluded, onToggle }) {
   );
 }
 
-export function Counters({ summary }) {
-  const shown = kinds.filter(({ key }) => summary[key] > 0);
+// Tallene fra en forhåndsvisning eller en gennemført import. kinds er artistimportens egne, når de gives.
+export function Counters({ summary, kinds: counted = kinds }) {
+  const shown = counted.filter(({ key }) => summary[key] > 0);
   if (shown.length === 0) return <p className="normal-case">Udtrækket giver ingen ændringer.</p>;
   return (
     <dl className="flex flex-wrap gap-y-5">

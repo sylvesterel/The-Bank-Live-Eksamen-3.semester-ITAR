@@ -4,6 +4,7 @@ import { uploadFile } from '../api.js';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import FileField from '../components/FileField.jsx';
+import { Counters } from '../components/ImportChanges.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 
@@ -24,19 +25,6 @@ const kinds = [
   { key: 'changedRelations', label: 'Ændrede relationer', line: (m) => `${member(m)} (før: ${m.fromRelation})` },
   { key: 'removedMembers', label: 'Fjernede tilknytninger', line: member, removed: true },
 ];
-
-function Summary({ summary }) {
-  return (
-    <dl className="grid grid-cols-2 gap-px border border-soft bg-soft md:grid-cols-4 xl:grid-cols-7">
-      {kinds.map(({ key, label }) => (
-        <div key={key} className="flex flex-col gap-1 bg-paper p-4">
-          <dt className="text-label text-muted">{label}</dt>
-          <dd className="font-display text-3xl font-semibold">{summary[key]}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 export default function ArtistImportPage() {
   const [file, setFile] = useState(null);
@@ -74,7 +62,7 @@ export default function ArtistImportPage() {
   return (
     <>
       <PageHead
-        title="Importér udtræk"
+        title="Importér artister"
         compact
         crumbs={[['/artister', 'Artister']]}
         action={
@@ -99,7 +87,7 @@ export default function ArtistImportPage() {
 
       {preview && (
         <Section title="Forhåndsvisning">
-          <Summary summary={preview.summary} />
+          <Counters summary={preview.summary} kinds={kinds} />
           {preview.errors.map((e, i) => (
             <ErrorText key={i}>
               Række {e.row}: {e.message}
@@ -125,7 +113,7 @@ export default function ArtistImportPage() {
 
       {result && (
         <Section title="Importen er gennemført">
-          <Summary summary={result} />
+          <Counters summary={result} kinds={kinds} />
           <Button as={Link} to="/artister" variant="ghost" className="self-start">
             Gå til Artister <span aria-hidden="true">→</span>
           </Button>
