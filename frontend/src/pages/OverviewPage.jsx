@@ -20,7 +20,7 @@ function Block({ title, children }) {
 
 const muted = 'max-w-prose leading-relaxed text-muted normal-case';
 
-// Det eneste sted på siden med alert: det, der kræver handling nu.
+// Det eneste sted på siden med alert, og kun ved en overskredet frist; de andre opgaver venter bare.
 function NeedsYou({ tasks }) {
   if (tasks.length === 0) return <p className={muted}>Du har ingen åbne opgaver.</p>;
   return (
@@ -29,7 +29,7 @@ function NeedsYou({ tasks }) {
         const { title, to } = taskLink(task);
         return (
           <li key={taskKey(task)} className="flex flex-wrap items-center gap-3 border-b border-soft py-2">
-            <span aria-hidden="true" className="size-2.5 bg-alert" />
+            <span aria-hidden="true" className={`size-2.5 ${task.overdue ? 'bg-alert' : 'bg-ink'}`} />
             <span className="font-medium normal-case">{title}</span>
             <span className="text-muted">
               <Due task={task} />
