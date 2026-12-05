@@ -23,3 +23,6 @@ export function addWorkdays(date, n) {
   }
   return result;
 }
+
+// "Today" for coming shows is the calendar date in Copenhagen, as YYYY-MM-DD
+export const localToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(now);

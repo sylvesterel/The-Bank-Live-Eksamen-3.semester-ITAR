@@ -1,0 +1,95 @@
+import { localToday } from '../../config/tasks.js';
+import { getPool } from '../../db/pool.js';
+import { byKeys, sorted, tokenFor } from '../../import/table.js';
+import * as artists from '../../repositories/artists.js';
+import * as setups from '../../repositories/setups.js';
+import * as showChanges from '../../repositories/showChanges.js';
+import * as shows from '../../repositories/shows.js';
+import { matchShows } from './matchShows.js';
+import { readShowRows } from './readShowRows.js';
+import { describe, rowRef, showRef, summarize } from './showDiff.js';
+
+const MISSING_WARNING_SHARE = 0.1;
+const CASE_IN_FILE = 'Navnet står i filen med forskellige store og små bogstaver';
+
+const lowerGroups = (names) => {
+  const groups = new Map();
+  for (const name of names) groups.set(name.toLowerCase(), (groups.get(name.toLowerCase()) ?? new Set()).add(name));
+  return groups;
+};
+
+// FR-004: a name that differs only in case would become a duplicate artist or setup
+async function rejectCaseClashes(client, input, errors) {
+  const systemoneNames = sorted(input.map((r) => r.setup));
+  const artistNames = sorted(input.map((r) => r.artistName));
+  const foundSetups = await setups.findBySystemoneNames(client, systemoneNames);
+  const foundArtists = await artists.findByNamesInsensitive(client, artistNames);
+  const setupIds = new Map(foundSetups.map((s) => [s.systemoneName, s.id]));
+  // Setups and artists apart, since an artist name may itself contain " - "
+  const clash = (known, inFile) => (name) => {
+    const variants = known.get(name.toLowerCase());
+    if (variants && !variants.has(name)) return `"${name}" findes allerede som "${[...variants].join('", "')}"`;
+    return inFile.get(name.toLowerCase()).size > 1 ? CASE_IN_FILE : null;
+  };
+  const setupClash = clash(lowerGroups(foundSetups.map((s) => s.systemoneName)), lowerGroups(systemoneNames));
+  const artistClash = clash(lowerGroups(foundArtists.map((a) => a.name)), lowerGroups(artistNames));
+  const rows = input.filter((r) => {
+    const message = setupClash(r.setup) ?? artistClash(r.artistName);
+    if (message) errors.push({ row: r.row, message });
+    return !message;
+  });
+  return { rows, setupIds };
+}
+
+// Coming shows that SystemOne no longer has; a cancelled or already missing one is not news
+export const missingOf = (unmatched, today) => unmatched.filter((s) => s.start_date >= today && s.presence === 'present');
+
+function missingWarning(missing, candidates, today) {
+  const coming = missingOf(candidates, today).length;
+  if (!coming || missing.length <= coming * MISSING_WARNING_SHARE) return [];
+  return [`${missing.length} af ${coming} kommende shows mangler i udtrækket. Tjek, at udtrækket er fuldt, før du trykker OK.`];
+}
+
+function groupByShow(pending) {
+  const groups = new Map();
+  for (const change of pending) groups.set(change.showId, [...(groups.get(change.showId) ?? []), change]);
+  return groups;
+}
+
+// Reads only, so the preview never changes data. `work` carries what apply needs and is not part
+// of the token or the response.
+export async function readShowPlan(client, buffer, today = localToday()) {
+  const read = await readShowRows(buffer);
+  const errors = [...read.errors];
+  const { rows, setupIds } = await rejectCaseClashes(client, read.rows, errors);
+
+  const candidates = await shows.candidatesForArtists(
+    client,
+    sorted(rows.map((r) => r.artistName)),
+    sorted(rows.map((r) => r.start_date)),
+    today,
+  );
+  const match = matchShows(rows, candidates, today);
+  const possibleShows = new Set(match.possible.flatMap((p) => p.candidates));
+  const touched = [...match.pairs.map((p) => p.show), ...possibleShows].map((s) => s.id);
+  const pendingByShow = groupByShow(await showChanges.pendingFor(client, touched));
+  // A possible match's candidates are only missing if the coordinator picks "new" (see apply)
+  const missing = missingOf(match.unmatchedShows.filter((s) => !possibleShows.has(s)), today);
+  const newSetups = sorted(rows.map((r) => r.setup)).filter((name) => !setupIds.has(name));
+
+  const changes = describe({ pairs: match.pairs, newRows: match.unmatchedRows, missing }, pendingByShow, newSetups);
+  const possible = match.possible.map((p) => ({ ...rowRef(p.row), candidates: p.candidates.map(showRef) }));
+  const plan = {
+    summary: summarize(changes, possible.length),
+    changes,
+    possible,
+    warnings: missingWarning(missing, candidates, today),
+    errors: errors.sort(byKeys('row', 'message')),
+  };
+  return { token: tokenFor(plan), ...plan, work: { match, pendingByShow, setupIds, newSetups, today } };
+}
+
+export async function previewShowImport(buffer) {
+  const { work, ...preview } = await readShowPlan(getPool(), buffer);
+  return preview;
+}
