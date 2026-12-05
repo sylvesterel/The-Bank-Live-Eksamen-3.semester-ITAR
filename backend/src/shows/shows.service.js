@@ -3,6 +3,7 @@ import { HttpError } from '../http/errors.js';
 import * as corrections from '../repositories/corrections.js';
 import * as freelancers from '../repositories/freelancers.js';
 import * as shows from '../repositories/shows.js';
+import { toCorrection } from './corrections.service.js';
 import { FIELDS } from './fields.js';
 
 const KINDS = ['new', 'changed', 'missing', 'returned'];
@@ -17,15 +18,6 @@ function toShow(row) {
   const badges = KINDS.filter((kind) => changes.some((c) => c.kind === kind));
   return { ...row, changes, state, badges };
 }
-
-const display = (field, value) => (value === null ? null : FIELDS[field].display(value));
-
-export const toCorrection = (c) => ({
-  ...c,
-  label: FIELDS[c.field].label,
-  systemoneValue: display(c.field, c.systemoneValue),
-  correctedValue: display(c.field, c.correctedValue),
-});
 
 export async function list(artistId) {
   return (await shows.list(getPool(), { artistId })).map(toShow);
