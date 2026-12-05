@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
@@ -16,7 +17,12 @@ export default function FreelancersPage() {
       <ErrorText>{error}</ErrorText>
 
       <div className="flex flex-col gap-2">
-        <p className="text-muted normal-case">Freelancere oprettes under et setup på Artister.</p>
+        <p className="text-muted normal-case">
+          Freelancere oprettes under et setup på{' '}
+          <Link to="/artister" className={textLink}>
+            Artister →
+          </Link>
+        </p>
         {list === null && !error && <p className="text-muted normal-case">Henter freelancere …</p>}
         {list?.length === 0 && <EmptyState>Der er ingen freelancere endnu.</EmptyState>}
         {list?.length > 0 && (
