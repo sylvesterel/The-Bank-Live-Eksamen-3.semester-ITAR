@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
 import CorrectionPanel, { neighbour } from '../components/CorrectionPanel.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import TourplanTable from '../components/TourplanTable.jsx';
 import useTourplan from '../useTourplan.js';
@@ -15,8 +16,21 @@ const sentShows = (shows) =>
     .map((show) => ({ ...show, changes: show.changes.filter((c) => c.step === 'sent') }))
     .filter((show) => show.changes.length > 0);
 
+// "Godkend og næste": videre til agentens næste tjek-up, ellers tilbage til opgaverne.
+async function nextPath(artistId) {
+  const tasks = await api('/api/tasks').catch(() => []);
+  const next = tasks.find((t) => t.type === 'checkup' && t.mine && String(t.artist.id) !== artistId);
+  return next ? `/opgaver/tjek-up/${next.artist.id}` : '/opgaver';
+}
+
+// key nulstiller siden, når "Godkend og næste" skifter artist, så den forrige artists shows aldrig står under den nye titel.
 export default function CheckupPage() {
   const { artistId } = useParams();
+  return <Checkup key={artistId} artistId={artistId} />;
+}
+
+function Checkup({ artistId }) {
+  const navigate = useNavigate();
   const { shows, corrections, error, run, load } = useTourplan(`/api/shows?artistId=${artistId}`);
   const [openId, setOpenId] = useState(null);
   const loaded = shows && corrections;
@@ -25,13 +39,11 @@ export default function CheckupPage() {
   const artistName = shows?.[0]?.artistName ?? 'Artist';
 
   // Altid de viste shows, så en ændring sendt efter sidens indlæsning aldrig bliver godkendt uset.
-  const approve = () =>
-    run(() =>
-      api('/api/show-changes/approve', {
-        method: 'POST',
-        body: { stage: 'agent', artistId: Number(artistId), showIds: pending.map((s) => s.id) },
-      }),
-    );
+  async function approve() {
+    const body = { stage: 'agent', artistId: Number(artistId), showIds: pending.map((s) => s.id) };
+    if (!(await run(() => api('/api/show-changes/approve', { method: 'POST', body })))) return;
+    navigate(await nextPath(artistId), { state: { notice: `Tjek-up for ${artistName} er godkendt.` } });
+  }
 
   return (
     <>
@@ -47,6 +59,7 @@ export default function CheckupPage() {
           )
         }
       />
+      <NavigationNotice />
       <ErrorText>{error}</ErrorText>
       {!loaded && !error && <p className="text-muted">Henter shows …</p>}
       {loaded && pending.length === 0 && <EmptyState>Ingen shows venter på tjek-up for {artistName}.</EmptyState>}

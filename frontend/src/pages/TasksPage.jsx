@@ -2,6 +2,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router';
 import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import { MiniPipeline } from '../components/RoundPipeline.jsx';
 import Table from '../components/Table.jsx';
@@ -100,6 +101,7 @@ export default function TasksPage() {
   return (
     <>
       <PageHead title="Opgaver" />
+      <NavigationNotice />
       <ErrorText>{error}</ErrorText>
       {me.role === 'admin' && settings && !settings.responsibleCoordinator && (
         <p className="max-w-prose self-start border border-ink bg-paper px-4 py-3 leading-relaxed normal-case">
