@@ -6,6 +6,7 @@ import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import FileField from '../components/FileField.jsx';
 import { ChangesPerArtist, Counters } from '../components/ImportChanges.jsx';
+import ImportRoundChoice from '../components/ImportRoundChoice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import { dateText, weekday } from '../format.js';
@@ -49,6 +50,7 @@ export default function ShowImportPage() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [choices, setChoices] = useState({});
+  const [mode, setMode] = useState('');
   const [error, setError] = useState('');
 
   async function upload(event) {
@@ -57,6 +59,7 @@ export default function ShowImportPage() {
     setError('');
     setPreview(null);
     setChoices({});
+    setMode('');
     try {
       setPreview(await uploadFile('/api/show-imports/preview', chosen));
       setFile(chosen);
@@ -68,19 +71,26 @@ export default function ShowImportPage() {
   async function approve() {
     setError('');
     const matches = preview.possible.map((p) => `${p.row}:${choices[p.row]}`).join(',');
-    const query = `token=${encodeURIComponent(preview.token)}${matches ? `&matches=${encodeURIComponent(matches)}` : ''}`;
+    const params = new URLSearchParams({ token: preview.token });
+    if (matches) params.set('matches', matches);
+    if (mode) params.set('mode', mode);
     try {
-      const result = await uploadFile(`/api/show-imports/apply?${query}`, file);
+      const result = await uploadFile(`/api/show-imports/apply?${params}`, file);
       const notice = result.upToDate ? 'Ajourført: udtrækket giver ingen ændringer.' : 'Importen er gennemført.';
-      navigate('/runde', { state: { notice } });
+      navigate('/runde', { state: { notice: mode === 'restart' ? `Ugens runde er startet forfra. ${notice}` : notice } });
     } catch (err) {
-      setError(err.status === 409 ? 'Data er ændret – upload igen' : err.message);
+      // Serverens besked siger, om data er ændret, eller om runden er blevet låst i mellemtiden
+      setError(err.message);
       setPreview(null);
     }
   }
 
   const undecided = preview?.possible.filter((p) => !choices[p.row]).length ?? 0;
-  const blocked = preview?.errors.length > 0 ? 'Ret fejlene i filen, og upload igen.' : undecided > 0 && `Vælg match for ${undecided} ${undecided === 1 ? 'række' : 'rækker'}.`;
+  const locked = preview?.round.locked && !mode;
+  const blocked =
+    (preview?.errors.length > 0 && 'Ret fejlene i filen, og upload igen.') ||
+    (undecided > 0 && `Vælg match for ${undecided} ${undecided === 1 ? 'række' : 'rækker'}.`) ||
+    (locked && 'Ugens runde er i gang. Vælg nedenfor.');
 
   return (
     <>
@@ -107,6 +117,8 @@ export default function ShowImportPage() {
           Forhåndsvis <span aria-hidden="true">→</span>
         </Button>
       </form>
+
+      {preview?.round.locked && <ImportRoundChoice mode={mode} onMode={setMode} />}
 
       {preview && (
         <Section title="Forhåndsvisning">
