@@ -52,9 +52,8 @@ export function create(showId, { field, value, checkup }, actorUserId) {
     await imports.lock(client);
     const show = await shows.findById(client, showId);
     if (!show) throw new HttpError(404, 'not_found', 'Showet findes ikke');
-    if (checkup && !(await showChanges.inCheckup(client, showId))) {
-      throw new HttpError(409, 'conflict', 'Showet er ikke i et åbent tjek-up');
-    }
+    const checkupOf = checkup ? await showChanges.checkupRound(client, showId) : null;
+    if (checkup && !checkupOf.open) throw new HttpError(409, 'conflict', 'Showet er ikke i et åbent tjek-up');
     const correctedValue = await parseValue(client, field, value);
     const open = (await corrections.openForShows(client, [showId])).find((c) => c.field === field);
     // The show may hold an agent's value, so SystemOne's is the open correction's when there is one
@@ -63,7 +62,7 @@ export function create(showId, { field, value, checkup }, actorUserId) {
       throw badRequest(`${FIELDS[field].label} har allerede den værdi i SystemOne`);
     }
     const id = await corrections.upsertOpen(client, {
-      showId, field, systemoneValue, correctedValue, createdBy: actorUserId, applied: checkup,
+      showId, field, systemoneValue, correctedValue, createdBy: actorUserId, applied: checkup, roundId: checkupOf?.roundId,
     });
     // FR-022: the agent's value stands at once; a coordinator's waits for SystemOne, also when it
     // replaces an agent's
@@ -89,14 +88,25 @@ export function done(ids, actorUserId) {
   });
 }
 
-// FR-019: a rejected agent correction gives the show SystemOne's value back
+// FR-019: a rejected agent correction gives the show SystemOne's value back and the field back to the
+// agent's check-up, so production never gets a value the agent has not seen (analyse H3)
 export function reject(id, reason, actorUserId) {
   return withTransaction(async (client) => {
     if (!reason.trim()) throw badRequest('Skriv en begrundelse');
     await imports.lock(client);
     const [c] = await corrections.resolve(client, [id], 'rejected', actorUserId, reason.trim());
     if (!c) throw new HttpError(404, 'not_found', 'Rettelsen findes ikke eller er allerede lukket');
-    if (c.applied) await setShowField(client, c.showId, c.field, c.systemoneValue);
+    if (c.applied) {
+      await setShowField(client, c.showId, c.field, c.systemoneValue);
+      await showChanges.resend(client, {
+        showId: c.showId,
+        field: c.field,
+        oldValue: display(c.field, c.correctedValue),
+        newValue: display(c.field, c.systemoneValue),
+        roundId: c.roundId,
+        actorUserId,
+      });
+    }
     await securityEvents.record(client, 'correction_resolved', { actorUserId });
   });
 }

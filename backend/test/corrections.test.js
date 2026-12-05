@@ -62,6 +62,8 @@ test('en koordinatorrettelse lader showet være uændret og giver opgaven "Ret i
     systemoneValue: '21.30',
     correctedValue: '22.00',
     createdBy: { id: employee.id, name: employee.name },
+    kind: 'coordinator',
+    roundId: null,
     applied: false,
     resolution: null,
     rejectReason: null,

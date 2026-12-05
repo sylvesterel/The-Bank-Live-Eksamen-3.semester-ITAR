@@ -116,13 +116,34 @@ export async function openCheckups(client) {
   return rows;
 }
 
-// An open check-up: changes sent to the agent and not yet approved by them (FR-018)
-export async function inCheckup(client, showId) {
+// An open check-up: changes sent to the agent and not yet approved by them (FR-018). Its round is the
+// agent correction's (analyse C3); a show sent in two rounds belongs to the newer.
+export async function checkupRound(client, showId) {
   const { rows } = await client.query(
-    `SELECT EXISTS (
-       SELECT 1 FROM show_change WHERE show_id = $1 AND sent_to_agent_at IS NOT NULL AND agent_approved_at IS NULL
-     ) AS open`,
+    `SELECT count(*) > 0 AS open, max(round_id) AS "roundId" FROM show_change
+     WHERE show_id = $1 AND sent_to_agent_at IS NOT NULL AND agent_approved_at IS NULL`,
     [showId],
   );
-  return rows[0].open;
+  return rows[0];
+}
+
+// Analyse H3: a rejected agent correction goes back to the agent as a sent change. One the agent has
+// not approved carries the field already (its own "changed", or a "new" or "returned" that absorbs
+// it); otherwise a change from the corrected value back to SystemOne's, on the show's latest import.
+export async function resend(client, { showId, field, oldValue, newValue, roundId, actorUserId }) {
+  const { rowCount } = await client.query(
+    `UPDATE show_change SET
+       coordinator_approved_by = CASE WHEN coordinator_approved_at IS NULL THEN $3 ELSE coordinator_approved_by END,
+       coordinator_approved_at = COALESCE(coordinator_approved_at, now()),
+       sent_to_agent_at = COALESCE(sent_to_agent_at, now()), round_id = $4
+     WHERE show_id = $1 AND agent_approved_at IS NULL AND (kind IN ('new', 'returned') OR field_key = $2)`,
+    [showId, field, actorUserId, roundId],
+  );
+  if (rowCount) return;
+  await client.query(
+    `INSERT INTO show_change (show_id, import_id, kind, field_key, old_value, new_value,
+                              coordinator_approved_at, coordinator_approved_by, sent_to_agent_at, round_id)
+     SELECT $1, max(import_id), 'changed', $2, $3, $4, now(), $5, now(), $6 FROM show_change WHERE show_id = $1`,
+    [showId, field, oldValue, newValue, actorUserId, roundId],
+  );
 }
