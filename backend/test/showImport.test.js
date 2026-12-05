@@ -26,7 +26,7 @@ beforeEach(async () => {
 
 const preview = (body, type = CSV) => asEmployee('/api/show-imports/preview', { method: 'POST', body, type });
 const apply = (body, token, matches) =>
-  asEmployee(`/api/show-imports/apply?token=${token}${matches ? `&matches=${matches}` : ''}`, {
+  asEmployee(`/api/show-imports/apply?token=${token}${matches ? `&matches=${encodeURIComponent(matches)}` : ''}`, {
     method: 'POST',
     body,
     type: CSV,
