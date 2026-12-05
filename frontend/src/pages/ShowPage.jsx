@@ -9,7 +9,7 @@ import Section from '../components/Section.jsx';
 import ShowFreelancers from '../components/ShowFreelancers.jsx';
 import ShowHistory from '../components/ShowHistory.jsx';
 import { Badges } from '../components/ShowTable.jsx';
-import { dateText, dueText, feeText, weekday } from '../format.js';
+import { dateText, dueText, feeText, place, weekday } from '../format.js';
 import useList from '../useList.js';
 
 function longDate(show) {
@@ -133,7 +133,7 @@ export default function ShowPage() {
         meta={
           show && (
             <>
-              <span>{[longDate(show), show.timeText, `${show.venue}, ${show.city}`].filter(Boolean).join(' · ')}</span>
+              <span>{[longDate(show), show.timeText, place(show)].filter(Boolean).join(' · ')}</span>
               <Badges show={show} />
             </>
           )

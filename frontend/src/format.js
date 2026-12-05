@@ -52,4 +52,7 @@ export function shortDate(start, end) {
 const monthFormat = new Intl.DateTimeFormat('da-DK', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const monthText = (date) => monthFormat.format(utc(date));
 
+// Venue og by kan hver især mangle i SystemOne; en tom del udelades i stedet for at stå som "null".
+export const place = (show) => [show.venue, show.city].filter(Boolean).join(', ');
+
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

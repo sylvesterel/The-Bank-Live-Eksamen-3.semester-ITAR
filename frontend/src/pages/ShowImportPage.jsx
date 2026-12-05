@@ -9,11 +9,11 @@ import { ChangesPerArtist, Counters } from '../components/ImportChanges.jsx';
 import ImportRoundChoice from '../components/ImportRoundChoice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
-import { dateText, weekday } from '../format.js';
+import { dateText, place, weekday } from '../format.js';
 
 // Row og ShowRef har samme felter, så én tekst beskriver både en række i filen og et eksisterende show.
 const showText = (s) =>
-  [`${weekday(s.startDate, s.endDate)} ${dateText(s.startDate, s.endDate)}`, s.timeText, `${s.venue}, ${s.city}`, s.systemoneName]
+  [`${weekday(s.startDate, s.endDate)} ${dateText(s.startDate, s.endDate)}`, s.timeText, place(s), s.systemoneName]
     .filter(Boolean)
     .join(' · ');
 

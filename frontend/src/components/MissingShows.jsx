@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import { dateText } from '../format.js';
+import { dateText, place } from '../format.js';
 import useList from '../useList.js';
 import Button, { quietLink } from './Button.jsx';
 import { useCanResolve } from './CorrectionList.jsx';
@@ -72,7 +72,7 @@ export default function MissingShows() {
             <tr key={r.id} className="normal-case">
               <td>{dateText(r.startDate)}</td>
               <td className="font-medium">{r.artist.name}</td>
-              <td>{[r.venue, r.city].filter(Boolean).join(', ') || '–'}</td>
+              <td>{place(r) || '–'}</td>
               <td className="whitespace-normal">{r.note || '–'}</td>
               <td className="text-label text-muted">{r.createdBy?.name}</td>
               <td className="text-right">
