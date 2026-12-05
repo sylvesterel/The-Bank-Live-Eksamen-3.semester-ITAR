@@ -125,11 +125,11 @@ export async function sessionFor(userId) {
 }
 
 export async function clearMail() {
-  await fetch(`${getConfig().mailpitApiUrl}/api/v1/messages`, { method: 'DELETE' });
+  await fetch(`${process.env.MAILPIT_API_URL}/api/v1/messages`, { method: 'DELETE' });
 }
 
 export async function latestMail() {
-  const res = await fetch(`${getConfig().mailpitApiUrl}/api/v1/message/latest`);
+  const res = await fetch(`${process.env.MAILPIT_API_URL}/api/v1/message/latest`);
   return res.ok ? res.json() : null;
 }
 

@@ -6,7 +6,7 @@ import * as sessions from '../repositories/sessions.js';
 import { HttpError } from './errors.js';
 
 // Only the hash is stored, so a leaked session table cannot be replayed as cookies
-export function hashToken(token) {
+function hashToken(token) {
   return createHash('sha256').update(token).digest();
 }
 

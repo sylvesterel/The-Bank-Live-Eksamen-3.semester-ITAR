@@ -36,7 +36,6 @@ export function loadConfig(env = process.env) {
       email: env.INITIAL_ADMIN_EMAIL.trim().toLowerCase(),
       name: env.INITIAL_ADMIN_NAME,
     }),
-    mailpitApiUrl: env.MAILPIT_API_URL,
   });
 }
 
