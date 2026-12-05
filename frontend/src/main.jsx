@@ -20,6 +20,7 @@ import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MyShowsPage from './pages/MyShowsPage.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
+import ShowImportPage from './pages/ShowImportPage.jsx';
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -35,6 +36,7 @@ const router = createBrowserRouter([
           { path: 'artister/import', element: <ArtistImportPage /> },
           { path: 'artister/:id', element: <ArtistPage /> },
           { path: 'freelancere', element: <FreelancersPage /> },
+          { path: 'shows/import', element: <ShowImportPage /> },
           {
             element: <RequireUser kind="employee" role="admin" />,
             children: [

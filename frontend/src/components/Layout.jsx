@@ -8,6 +8,8 @@ const menu = [
   { to: '/', label: 'Overblik' },
   { to: '/artister', label: 'Artister' },
   { to: '/freelancere', label: 'Freelancere' },
+  // Peger på importen, indtil showlisten (US2) findes.
+  { to: '/shows/import', label: 'Shows' },
   { to: '/medarbejdere', label: 'Medarbejdere', role: 'admin' },
 ];
 
