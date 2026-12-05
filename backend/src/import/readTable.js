@@ -53,12 +53,15 @@ async function readXlsx(buffer) {
   }
 }
 
+const text = (cell) => (cell instanceof Date ? cell.toISOString().slice(0, 10) : String(cell ?? ''));
+
 // Empty rows inside the table are kept, so row numbers in errors match the file
 export async function readTable(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw badFile('Filen er tom');
   const raw = isZip(buffer) ? await readXlsx(buffer) : parseCsv(decodeUtf8(buffer));
-  // Excel may type phone numbers as numbers
-  const table = raw.map((row) => row.map((cell) => String(cell ?? '').trim()));
+  // Excel may type phone numbers as numbers. A formatted date cell arrives as a Date at UTC midnight,
+  // so its UTC parts are the calendar date the user typed.
+  const table = raw.map((row) => row.map((cell) => text(cell).trim()));
   while (table.length && table.at(-1).every((cell) => cell === '')) table.pop();
   if (table.length === 0) throw badFile('Filen er tom');
   if (table.length - 1 > IMPORT_MAX_ROWS) throw badFile(`Filen har mere end ${IMPORT_MAX_ROWS} rækker`);
