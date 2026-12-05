@@ -512,14 +512,14 @@ description: "Tasks for 002-shows"
 
 ## Phase 12: Frontend, pipeline og arbejdsflader (US3, US6)
 
-- [ ] T054 [P] [US6] Opret `frontend/src/components/RoundPipeline.jsx`:
+- [X] T054 [P] [US6] Opret `frontend/src/components/RoundPipeline.jsx`:
   - Viser de seks trin i rækkefølge med status (afsluttet, aktiv, låst), hvem og hvornår, frist (overskredet i `alert`) og for det aktive trin `blockers` som kort tekst.
   - En "Godkend trin"-knap, der kun er aktiv ved `canApprove`.
   - Bruges på Overblik og `/runde`.
   - Godkendelse af trin 3 med udskudte artister kræver en bekræftelse. Den vises i panelet, ikke som en modal.
 
   Giv `frontend/src/components/PageHead.jsx` en kompakt variant til arbejdssider (FR-043).
-- [ ] T055 [US6] Opret `frontend/src/pages/RoundPage.jsx` (`/runde`): vælg aktiv eller opfølgende runde i toppen, `RoundPipeline` og det aktive trins arbejdsflade nedenunder, med én komponent per trin i `frontend/src/components/round/` (L6). `RoundPage` holdes under ca. 200 linjer.
+- [X] T055 [US6] Opret `frontend/src/pages/RoundPage.jsx` (`/runde`): vælg aktiv eller opfølgende runde i toppen, `RoundPipeline` og det aktive trins arbejdsflade nedenunder, med én komponent per trin i `frontend/src/components/round/` (L6). `RoundPage` holdes under ca. 200 linjer.
   - Trin 1: link til import.
   - Trin 2–3: `ArtistReview`.
   - Trin 3: åbne koordinatorrettelser med "Rettet i SystemOne".
@@ -528,7 +528,7 @@ description: "Tasks for 002-shows"
   - Trin 6: agentrettelser med "Rettet i SystemOne". Listen kan bruges, så snart der er agentrettelser, og kun godkendelsen kræver trin 5 (M1).
 
   "Spring over" vises kun før trin 4. Kun `/opgaver/godkend` omdirigerer til `/runde`, mens `/opgaver/ret` viser rettelser, som ingen rundes aktive trin viser (H4). Slet `ReviewPage.jsx`, og flyt rettelseslisten fra `CorrectionsPage.jsx` til en komponent, der bruges i trin 3, trin 6 og på `/opgaver/ret`. Valgt runde og trin står i URL'en (FR-045).
-- [ ] T056 [US3] Opret `frontend/src/components/ArtistReview.jsx`:
+- [X] T056 [US3] Opret `frontend/src/components/ArtistReview.jsx`:
   - Til venstre artistlisten fra `Round.artists` med tællere og status.
   - Til højre én artists shows i tourplanformatet, hvor ændrede felter vises som "felt: gammel → ny", og nye og manglende er markeret (FR-017).
   - Én knap "Godkend <artist> (n)", der sender `{stage:'coordinator', artistId, showIds}`. Den er deaktiveret med en forklaring, når artisten har åbne rettelser.
@@ -537,8 +537,8 @@ description: "Tasks for 002-shows"
   - Valgt artist står i URL'en (`?artist=`), og der er tomme og indlæsende tilstande (FR-045, M6).
 
   Genbrug `TourplanTable` uden inline-redigering.
-- [ ] T057 [P] [US4] Opret `frontend/src/components/CorrectionForm.jsx` (formularen) og `frontend/src/components/CorrectionPanel.jsx`. Panelet er et native `<dialog>`, der åbnes med `dialog.show()` og ikke `showModal()`, så listen bagved stadig kan bruges, og der ikke er tale om en modal (FR-044, M4). Det viser showets felter. Ét felt ad gangen kan rettes, med værdien fra SystemOne og en eventuel åben rettelse ved siden af (FR-041). Panelet bruges af `ArtistReview` (`checkup:false`) og `CheckupPage` (`checkup:true`). Fjern inline-redigeringen fra `TourplanTable.jsx` og `useTourplan.js`.
-- [ ] T058 [US5] Omskriv `frontend/src/pages/CheckupPage.jsx` til samme opbygning som gennemgangen: én artists sendte shows, rettelse via `CorrectionPanel` og én knap "Godkend tjek-up", der sender de viste `showIds`.
+- [X] T057 [P] [US4] Opret `frontend/src/components/CorrectionForm.jsx` (formularen) og `frontend/src/components/CorrectionPanel.jsx`. Panelet er et native `<dialog>`, der åbnes med `dialog.show()` og ikke `showModal()`, så listen bagved stadig kan bruges, og der ikke er tale om en modal (FR-044, M4). Det viser showets felter. Ét felt ad gangen kan rettes, med værdien fra SystemOne og en eventuel åben rettelse ved siden af (FR-041). Panelet bruges af `ArtistReview` (`checkup:false`) og `CheckupPage` (`checkup:true`). Fjern inline-redigeringen fra `TourplanTable.jsx` og `useTourplan.js`.
+- [X] T058 [US5] Omskriv `frontend/src/pages/CheckupPage.jsx` til samme opbygning som gennemgangen: én artists sendte shows, rettelse via `CorrectionPanel` og én knap "Godkend tjek-up", der sender de viste `showIds`.
 
 ## Phase 13: Frontend, oprydning (US1, US2, overblik)
 
@@ -551,7 +551,7 @@ description: "Tasks for 002-shows"
   Målet er mindst 15 shows i et skærmbillede på 1440×900 (SC-009). `FreelancerPage` bruger samme tabel. Artistfilteret står i URL'en, og der er tomme og indlæsende tilstande (M6).
 - [X] T060 [P] [US2] Omskriv `frontend/src/pages/ShowPage.jsx` efter FR-040: en topline "Lørdag 22.08.2026 · 12.30 · Heden Live, Herning" med mærker, grupperne Hvornår og hvor, Optræden, Økonomi og SystemOne, kompakte freelancere, og ændringer og rettelser kun når der er nogen.
 - [X] T061 [P] [US1] Omskriv forhåndsvisningen i `frontend/src/pages/ShowImportPage.jsx` efter FR-042: kun tællere, der ikke er 0, og ændringer per artist, sammenfoldet (native `<details>`). Efter "OK" føres man til `/runde`. Ved "Ajourført" vises rundens udfald.
-- [ ] T062 [US6] Omskriv `frontend/src/pages/TasksPage.jsx` efter FR-028: én liste med fanerne "Mine" og "Alle" (genbrug `Tabs`), hver opgave én gang med ansvarlig, frist og knappen "Fortsæt". Rundeopgaven viser en mini-pipeline (aktivt trin af 6).
+- [X] T062 [US6] Omskriv `frontend/src/pages/TasksPage.jsx` efter FR-028: én liste med fanerne "Mine" og "Alle" (genbrug `Tabs`), hver opgave én gang med ansvarlig, frist og knappen "Fortsæt". Rundeopgaven viser en mini-pipeline (aktivt trin af 6).
 
   Omskriv `frontend/src/pages/OverviewPage.jsx` efter FR-038: `RoundPipeline` for den åbne runde, artiststatus, næste skridt og den seneste rundes udfald, når ingen er åben. Menuen: "Ugens runde" (`/runde`) tilføjes efter Overblik.
 
