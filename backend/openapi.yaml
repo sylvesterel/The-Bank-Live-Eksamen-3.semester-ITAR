@@ -1218,7 +1218,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/ShowListItem'
         - type: object
-          required: [breakeven, currency, visibility, agent, members, corrections]
+          required: [breakeven, currency, visibility, agent, members, freelancersLockedAt, freelancersLockedBy, freelancersDiff, corrections]
           properties:
             breakeven: { type: string, nullable: true, description: 'Beløb som tekst' }
             currency: { type: string, nullable: true }
@@ -1233,7 +1233,21 @@ components:
                 name: { type: string }
             members:
               type: array
+              description: 'Showets egne freelancere, kopieret fra setuppet; en artistimport ændrer dem ikke'
               items: { $ref: '#/components/schemas/Member' }
+            freelancersLockedAt: { type: string, format: date-time, nullable: true, description: 'Låst ved "Send til agenter"' }
+            freelancersLockedBy: { $ref: '#/components/schemas/UserRef' }
+            freelancersDiff:
+              type: object
+              description: 'Setuppets nuværende freelancere mod showets; begge tomme = ens'
+              required: [added, removed]
+              properties:
+                added:
+                  type: array
+                  items: { $ref: '#/components/schemas/Member' }
+                removed:
+                  type: array
+                  items: { $ref: '#/components/schemas/Member' }
             corrections:
               type: array
               items: { $ref: '#/components/schemas/Correction' }

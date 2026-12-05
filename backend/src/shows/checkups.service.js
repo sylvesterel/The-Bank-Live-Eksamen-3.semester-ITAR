@@ -7,6 +7,7 @@ import * as corrections from '../repositories/corrections.js';
 import * as imports from '../repositories/imports.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as showChanges from '../repositories/showChanges.js';
+import * as showFreelancers from '../repositories/showFreelancers.js';
 import { approveSend } from '../rounds/rounds.service.js';
 
 const checkupLink = (artistId) => `${getConfig().frontendOrigin}/opgaver/tjek-up/${artistId}`;
@@ -18,6 +19,8 @@ export async function send(actorUserId, now = new Date()) {
     await imports.lock(client);
     const { roundId, coordinatorId } = await approveSend(client, actorUserId, now);
     const artistIds = await showChanges.sendReady(client, await corrections.openCoordinatorArtistIds(client), roundId);
+    // The freelancers the agent sees are the ones the shows keep (contract 14)
+    await showFreelancers.lockForRound(client, roundId, actorUserId);
     if (!artistIds.length) return [];
     await securityEvents.record(client, 'agents_notified', { actorUserId });
     return artists.checkupRecipients(client, artistIds, coordinatorId);

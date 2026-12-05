@@ -6,6 +6,7 @@ import * as imports from '../../repositories/imports.js';
 import * as securityEvents from '../../repositories/securityEvents.js';
 import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
+import * as showFreelancers from '../../repositories/showFreelancers.js';
 import * as shows from '../../repositories/shows.js';
 import { afterImport } from '../../rounds/rounds.service.js';
 import { applyCorrections, correctPairs } from './applyCorrections.js';
@@ -73,14 +74,20 @@ async function execute(client, resolved, work, actorUserId) {
     setupIds.set(systemoneName, await setups.insert(client, { artistId, name: setupName, systemoneName }));
   }
   const values = (row) => ({ ...row, setupId: setupIds.get(row.setup) });
+  // Only these shows get the setup's freelancers; every other show keeps its own (contract 10)
+  const copyFreelancers = [];
 
   for (const row of resolved.newRows) {
     const showId = await shows.insert(client, values(row));
     await showChanges.upsertKind(client, { showId, importId, kind: 'new' });
+    copyFreelancers.push(showId);
   }
   for (const pair of resolved.pairs) {
-    await applyPair(client, pair, work.pendingByShow.get(pair.show.id), values(pair.row), importId);
+    const showValues = values(pair.row);
+    await applyPair(client, pair, work.pendingByShow.get(pair.show.id), showValues, importId);
+    if (showValues.setupId !== pair.show.setupId) copyFreelancers.push(pair.show.id);
   }
+  await showFreelancers.copyFromSetup(client, copyFreelancers);
   await applyCorrections(client, resolved.pairs, actorUserId);
   for (const { id } of resolved.missing) {
     await showChanges.upsertKind(client, { showId: id, importId, kind: 'missing' });

@@ -5,6 +5,7 @@ import * as imports from '../repositories/imports.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as setups from '../repositories/setups.js';
 import * as showChanges from '../repositories/showChanges.js';
+import * as showFreelancers from '../repositories/showFreelancers.js';
 import * as shows from '../repositories/shows.js';
 import { FIELDS } from './fields.js';
 
@@ -37,13 +38,15 @@ async function parseValue(client, field, raw) {
   return field === 'setup' ? (await setupNamed(client, parsed.value)).systemoneName : parsed.value;
 }
 
-// The show holds a setup's id where the correction holds its SystemOne name
+// The show holds a setup's id where the correction holds its SystemOne name. A new setup brings its
+// own freelancers, like a setup change from an import (contract 10).
 async function setShowField(client, showId, field, value) {
   const stored = field === 'setup' ? (await setupNamed(client, value)).id : value;
   await shows.setField(client, showId, field, stored).catch((err) => {
     if (err.code === '23514') throw badRequest('Slutdato er før startdato');
     throw err;
   });
+  if (field === 'setup') await showFreelancers.copyFromSetup(client, [showId]);
 }
 
 // checkup comes from the page the correction is made on, not from the show's state (analyse C1)

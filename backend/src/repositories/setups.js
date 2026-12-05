@@ -1,9 +1,11 @@
-// Shared with artists.findDetail, so a member has the same shape everywhere (Member in openapi.yaml)
-export const SELECT_MEMBER = `
+// One Member shape (openapi.yaml) for a setup's and a show's freelancers; table is a fixed name, never input
+export const selectMember = (table) => `
   SELECT u.id AS "freelancerId", u.name, u.email, f.phone, m.relation, u.is_active AS "isActive"
-  FROM setup_member m
+  FROM ${table} m
   JOIN app_user u ON u.id = m.freelancer_user_id
   JOIN freelancer f ON f.user_id = u.id`;
+
+export const SELECT_MEMBER = selectMember('setup_member');
 
 const SELECT_SETUP = `
   SELECT s.id, s.artist_id AS "artistId", a.name AS "artistName", s.name,

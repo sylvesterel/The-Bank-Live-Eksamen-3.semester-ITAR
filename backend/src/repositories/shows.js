@@ -1,5 +1,5 @@
 import { FIELDS } from '../shows/fields.js';
-import { SELECT_MEMBER } from './setups.js';
+import { SHOW_FREELANCERS } from './showFreelancers.js';
 
 // Aliased to the field keys of shows/fields.js, so a show and a parsed row compare key by key.
 // Dates and amounts come back as text: no time zone shifts and no floats.
@@ -101,7 +101,7 @@ export async function list(client, { artistId = null } = {}) {
 export async function listForFreelancer(client, freelancerId) {
   const { rows } = await client.query(
     `${SELECT_LIST}
-     WHERE s.setup_id IN (SELECT setup_id FROM setup_member WHERE freelancer_user_id = $1)
+     WHERE s.id IN (SELECT show_id FROM show_freelancer WHERE freelancer_user_id = $1)
      ${ORDER}`,
     [freelancerId],
   );
@@ -114,10 +114,7 @@ export async function detail(client, id) {
     `SELECT l.*, s.breakeven::text AS breakeven, s.currency, s.visibility,
             (SELECT json_build_object('id', u.id, 'name', u.name)
              FROM app_user u WHERE u.id = a.agent_user_id AND u.is_active) AS agent,
-            COALESCE((
-              SELECT json_agg(mm ORDER BY mm.name, mm."freelancerId")
-              FROM (${SELECT_MEMBER} WHERE m.setup_id = s.setup_id) mm
-            ), '[]') AS members
+            ${SHOW_FREELANCERS}
      FROM (${SELECT_LIST} WHERE s.id = $1) l
      JOIN show s ON s.id = l.id
      JOIN artist a ON a.id = l."artistId"`,
