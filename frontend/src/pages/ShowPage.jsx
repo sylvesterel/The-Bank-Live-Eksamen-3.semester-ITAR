@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import EmptyState from '../components/EmptyState.jsx';
+import Button from '../components/Button.jsx';
+import CorrectionPanel from '../components/CorrectionPanel.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import { Badges } from '../components/ShowTable.jsx';
-import Table from '../components/Table.jsx';
+import Table, { Status } from '../components/Table.jsx';
 import { dateText, feeText, weekday } from '../format.js';
 import useList from '../useList.js';
 
@@ -19,115 +21,185 @@ const stepText = {
 };
 const resolutionText = { done: 'Rettet i SystemOne', import: 'Lukket af import', rejected: 'Afvist' };
 
-const changeText = (c) => kindText[c.kind] ?? `${c.label}: ${c.oldValue ?? '–'} → ${c.newValue ?? '–'}`;
+function longDate(show) {
+  const day = weekday(show.startDate, show.endDate);
+  const date = dateText(show.startDate, show.endDate);
+  return day === 'Flere dage' ? date : `${day} ${date}`;
+}
+
+function OldNew({ from, to }) {
+  return (
+    <>
+      <span className="text-muted line-through">{from ?? '–'}</span> → <span className="font-medium">{to ?? '–'}</span>
+    </>
+  );
+}
+
+function groups(show) {
+  return [
+    {
+      title: 'Hvornår og hvor',
+      facts: [
+        ['Dato', longDate(show)],
+        ['Tid', show.timeText],
+        ['Venue', show.venue],
+        ['By', show.city],
+        ['Scene', show.stage],
+      ],
+    },
+    {
+      title: 'Optræden',
+      facts: [
+        [
+          'Artist',
+          <Link key="artist" to={`/artister/${show.artistId}`} className={linkClass}>
+            {show.artistName}
+          </Link>,
+        ],
+        ['Setup', show.systemoneName],
+        ['Setlængde', show.setLength],
+        ['Setup-tekst', show.setupText],
+        ['Agent', show.agent?.name ?? 'Ingen agent valgt'],
+      ],
+    },
+    {
+      title: 'Økonomi',
+      facts: [
+        ['Honorar', feeText(show.fee)],
+        ['Breakeven', feeText(show.breakeven)],
+        ['Valuta', show.currency],
+      ],
+    },
+    {
+      title: 'SystemOne',
+      facts: [
+        ['Status', show.systemoneStatus],
+        ['Synlighed', show.visibility],
+        ['Noter', show.notes],
+      ],
+    },
+  ];
+}
 
 function Facts({ show }) {
-  const facts = [
-    ['Dag', weekday(show.startDate, show.endDate)],
-    ['Dato', dateText(show.startDate, show.endDate)],
-    ['Tid', show.timeText],
-    ['Setlængde', show.setLength],
-    ['Venue', show.venue],
-    ['By', show.city],
-    ['Scene', show.stage],
-    [
-      'Artist',
-      <Link key="artist" to={`/artister/${show.artistId}`} className={linkClass}>
-        {show.artistName}
-      </Link>,
-    ],
-    ['Setup', show.systemoneName],
-    ['Setup-tekst', show.setupText],
-    ['Noter', show.notes],
-    ['Status', show.systemoneStatus],
-    ['Honorar', feeText(show.fee)],
-    ['Breakeven', feeText(show.breakeven)],
-    ['Valuta', show.currency],
-    ['Synlighed', show.visibility],
-    ['Agent', show.agent?.name ?? 'Ingen agent valgt'],
-  ];
   return (
-    <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
-      {facts.map(([label, value]) => (
-        <div key={label} className="flex flex-col gap-1 border-b border-soft pb-3">
-          <dt className="text-[11px] text-muted">{label}</dt>
-          <dd className="normal-case">{value || '–'}</dd>
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      {groups(show).map((group) => (
+        <div key={group.title} className="flex flex-col">
+          <h3 className="border-b border-ink pb-2 text-label text-muted">{group.title}</h3>
+          <dl>
+            {group.facts.map(([label, value]) => (
+              <div key={label} className="flex flex-col gap-0.5 border-b border-soft py-2">
+                <dt className="text-label text-muted">{label}</dt>
+                <dd className="break-words normal-case">{value || '–'}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       ))}
-    </dl>
+    </div>
   );
 }
 
 export default function ShowPage() {
   const { id } = useParams();
-  const { list: show, error } = useList(`/api/shows/${id}`);
+  const { list: show, error, load } = useList(`/api/shows/${id}`);
+  const [correcting, setCorrecting] = useState(false);
 
   return (
     <>
-      <Link to="/shows" className="self-start text-muted hover:text-ink">
-        <span aria-hidden="true">← </span>Shows
-      </Link>
-      <PageHead title={show?.venue ?? 'Show'} num="/04" />
+      <div className="flex flex-col gap-3">
+        <Link to="/shows" className="self-start text-label text-muted hover:text-ink">
+          <span aria-hidden="true">← </span>Shows
+        </Link>
+        <PageHead
+          title={show?.venue ?? 'Show'}
+          action={
+            show && (
+              <Button variant="ghost" onClick={() => setCorrecting(true)}>
+                Ret show <span aria-hidden="true">→</span>
+              </Button>
+            )
+          }
+        />
+        {show && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] normal-case">
+            <span>{[longDate(show), show.timeText, `${show.venue}, ${show.city}`].filter(Boolean).join(' · ')}</span>
+            <Badges show={show} />
+          </div>
+        )}
+      </div>
       <ErrorText>{error}</ErrorText>
-      {!show && !error && <p className="text-muted">Henter show …</p>}
+      {!show && !error && <p className="text-muted normal-case">Henter show …</p>}
 
       {show && (
         <>
           <Section title="Showdata">
-            <div className="flex flex-wrap gap-1.5">
-              <Badges show={show} />
-            </div>
             <Facts show={show} />
           </Section>
 
-          <Section title={`Freelancere i ${show.systemoneName}`}>
-            {show.members.length === 0 && <EmptyState>Der er ingen freelancere i setuppet.</EmptyState>}
+          <Section title="Freelancere">
+            {show.members.length === 0 && <p className="text-muted normal-case">Der er ingen freelancere i {show.systemoneName}.</p>}
             {show.members.length > 0 && (
-              <Table label="Freelancere" headers={['Navn', 'Relation', 'Mail', 'Telefon']}>
+              <Table label={`Freelancere i ${show.systemoneName}`} headers={['Navn', 'Relation', 'Mail', 'Telefon', 'Status']}>
                 {show.members.map((m) => (
-                  <tr key={m.freelancerId}>
-                    <td className="font-display text-lg font-semibold normal-case">
-                      <Link to={`/freelancere/${m.freelancerId}`} className={linkClass}>
+                  <tr key={m.freelancerId} className="normal-case">
+                    <td className="font-medium">
+                      <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
                         {m.name}
                       </Link>
                     </td>
-                    <td className="normal-case">{m.relation}</td>
-                    <td className="normal-case">{m.email}</td>
-                    <td className="whitespace-nowrap">{m.phone}</td>
+                    <td>{m.relation}</td>
+                    <td>
+                      <a href={`mailto:${m.email}`} className="hover:bg-mint">
+                        {m.email}
+                      </a>
+                    </td>
+                    <td>{m.phone}</td>
+                    <td>
+                      <Status active={m.isActive} />
+                    </td>
                   </tr>
                 ))}
               </Table>
             )}
           </Section>
 
-          <Section title="Ændringer">
-            {show.changes.length === 0 && <EmptyState>Showet har ingen ændringer, der venter.</EmptyState>}
-            <ul className="flex flex-col gap-1 normal-case">
-              {show.changes.map((c) => (
-                <li key={c.id}>
-                  {changeText(c)} <span className="text-muted">· {stepText[c.step]}</span>
-                </li>
-              ))}
-            </ul>
-          </Section>
+          {show.changes.length > 0 && (
+            <Section title="Ændringer">
+              <Table label="Ændringer, der venter" headers={['Ændring', 'Trin']}>
+                {show.changes.map((c) => (
+                  <tr key={c.id} className="normal-case">
+                    <td>{kindText[c.kind] ?? <>{c.label} <OldNew from={c.oldValue} to={c.newValue} /></>}</td>
+                    <td className="text-muted">{stepText[c.step]}</td>
+                  </tr>
+                ))}
+              </Table>
+            </Section>
+          )}
 
-          <Section title="Rettelser">
-            {show.corrections.length === 0 && <EmptyState>Showet har ingen rettelser.</EmptyState>}
-            <ul className="flex flex-col gap-1 normal-case">
-              {show.corrections.map((c) => (
-                <li key={c.id}>
-                  {c.label}: {c.systemoneValue ?? '–'} → {c.correctedValue ?? '–'}{' '}
-                  <span className="text-muted">
-                    · {c.createdBy.name} · {c.resolution ? resolutionText[c.resolution] : 'Åben'}
-                    {c.rejectReason && `: ${c.rejectReason}`}
-                    {c.applied && !c.resolution && ' · allerede ændret i Back Office'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Section>
+          {show.corrections.length > 0 && (
+            <Section title="Rettelser">
+              <Table label="Rettelser" headers={['Rettelse', 'Af', 'Status']}>
+                {show.corrections.map((c) => (
+                  <tr key={c.id} className="normal-case">
+                    <td>
+                      {c.label} <OldNew from={c.systemoneValue} to={c.correctedValue} />
+                    </td>
+                    <td>{c.createdBy.name}</td>
+                    <td className="text-muted">
+                      {c.resolution ? resolutionText[c.resolution] : c.applied ? 'Agentrettelse, afventer SystemOne' : 'Afventer SystemOne'}
+                      {c.rejectReason && `: ${c.rejectReason}`}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            </Section>
+          )}
         </>
       )}
+
+      <CorrectionPanel show={correcting ? show : null} corrections={show?.corrections} onClose={() => setCorrecting(false)} onSaved={load} />
     </>
   );
 }
