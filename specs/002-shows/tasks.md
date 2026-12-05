@@ -536,10 +536,10 @@ description: "Tasks for 002-shows"
 
 ## Phase 13b: Redigeringsmønstre og konventioner (FR-044, FR-045)
 
-- [ ] T065 [US2] Opret redigeringssider i stedet for inline-redigering og modaler, med brødkrumme, "Gem" og "Annullér" og tilbage til detaljesiden med kvittering:
+- [ ] T065 [US2] Opret redigeringssider for artist og freelancer i stedet for inline-redigering og modaler, med brødkrumme, "Gem" og "Annullér" og tilbage til detaljesiden med kvittering:
   - `frontend/src/pages/FreelancerEditPage.jsx` (`/freelancere/:id/rediger`). Flyt redigeringen ud af `FreelancersPage.jsx`.
   - `frontend/src/pages/ArtistEditPage.jsx` (`/artister/:id/rediger`) til agentvalg. Setups og personer bliver på artistsiden.
-  - `frontend/src/pages/ShowCorrectPage.jsx` (`/shows/:id/ret`). Den bruger samme formular som `CorrectionPanel` (fælles `CorrectionForm.jsx`), så formularen findes ét sted.
+  - Showsiden (`ShowPage.jsx`) åbner `CorrectionPanel` med knappen "Ret show". Shows rettes altid i sidepanelet (afklaret), og der er ingen separat redigeringsside for shows.
 - [ ] T066 [US3] Konventioner på tværs:
   - `frontend/src/components/Breadcrumbs.jsx`, brugt på alle undersider.
   - Sidehovedet (`PageHead`) får en plads til den primære handling øverst til højre.

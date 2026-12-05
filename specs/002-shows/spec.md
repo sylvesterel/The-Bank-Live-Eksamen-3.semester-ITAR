@@ -41,7 +41,8 @@
   Løsningen: én fast pipeline, gennemgang per artist, ét felt ad gangen i et sidepanel, en kompakt liste og ét primært valg per side.
 - Q: Hvordan skal ændringer laves? → A: Efter hvor ofte de sker.
   - Hyppige ændringer i et flow (rette et felt, mens mange shows godkendes) laves hurtigt i et sidepanel, så konteksten bevares, og med tastaturgenveje.
-  - Sjældne og tunge ændringer (artist, freelancer, et shows felter fra showsiden) får sin egen redigeringsside med URL i stedet for en klassisk popup-modal.
+  - Sjældne og tunge ændringer (artist, freelancer) får sin egen redigeringsside med URL i stedet for en klassisk popup-modal.
+  - Shows rettes altid i sidepanelet, også fra showsiden, fordi det bevarer overblikket ved masse-godkendelse efter upload.
   - Generelt skal brugerfladen følge faste enterprise-konventioner.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -316,8 +317,8 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - **FR-043**: Hver arbejdsside MUST have én tydelig primær handling og en kompakt sidetitel. Handlinger, der ikke kan bruges endnu, vises med en kort forklaring på, hvad der mangler.
 
 - **FR-044**: Ændringer MUST følge to mønstre efter hyppighed.
-  - **Hyppige ændringer i et flow** (rettelser under gennemgang og tjek-up) laves i et sidepanel uden at forlade listen. Man skal kunne gå til forrige og næste show med tastaturet, og efter en godkendelse føres man til næste artist ("Godkend og næste").
-  - **Sjældne og tunge ændringer** (artistens agent og setups, freelancerens oplysninger, rettelser fra showsiden) laves på en egen redigeringsside med URL, brødkrumme, "Gem" og "Annullér".
+  - **Rettelser af shows** laves altid i et sidepanel uden at forlade listen eller siden, både under gennemgang, i tjek-up og fra showsiden. Man skal kunne gå til forrige og næste show med tastaturet, og efter en godkendelse føres man til næste artist ("Godkend og næste").
+  - **Sjældne og tunge ændringer** (artistens agent og setups, freelancerens oplysninger) laves på en egen redigeringsside med URL, brødkrumme, "Gem" og "Annullér".
   - Modale popups MUST ikke bruges til redigering.
 - **FR-045**: Alle interne sider MUST følge samme konventioner:
   - brødkrumme på undersider
