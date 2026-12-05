@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
+import CorrectionPanel, { neighbour } from '../components/CorrectionPanel.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
-import Section from '../components/Section.jsx';
 import TourplanTable from '../components/TourplanTable.jsx';
 import useTourplan from '../useTourplan.js';
 
@@ -16,45 +17,65 @@ const sentShows = (shows) =>
 
 export default function CheckupPage() {
   const { artistId } = useParams();
-  const { shows, corrections, error, run, correct } = useTourplan(`/api/shows?artistId=${artistId}`, true);
+  const { shows, corrections, error, run, load } = useTourplan(`/api/shows?artistId=${artistId}`);
+  const [openId, setOpenId] = useState(null);
   const loaded = shows && corrections;
   const pending = loaded ? sentShows(shows) : [];
+  const open = pending.find((s) => s.id === openId) ?? null;
   const artistName = shows?.[0]?.artistName ?? 'Artist';
 
   // Altid de viste shows, så en ændring sendt efter sidens indlæsning aldrig bliver godkendt uset.
-  const approve = (showIds) =>
+  const approve = () =>
     run(() =>
-      api('/api/show-changes/approve', { method: 'POST', body: { stage: 'agent', artistId: Number(artistId), showIds } }),
+      api('/api/show-changes/approve', {
+        method: 'POST',
+        body: { stage: 'agent', artistId: Number(artistId), showIds: pending.map((s) => s.id) },
+      }),
     );
 
   return (
     <>
-      <Link to="/opgaver" className="self-start text-muted hover:text-ink">
+      <Link to="/opgaver" className="self-start text-label text-muted hover:text-ink">
         <span aria-hidden="true">← </span>Opgaver
       </Link>
-      <PageHead title={`Tjek-up: ${artistName}`} num="/05" />
+      <PageHead
+        title={`Tjek-up: ${artistName}`}
+        compact
+        action={
+          pending.length > 0 && (
+            <Button onClick={approve}>
+              Godkend tjek-up ({pending.length}) <span aria-hidden="true">→</span>
+            </Button>
+          )
+        }
+      />
       <ErrorText>{error}</ErrorText>
       {!loaded && !error && <p className="text-muted">Henter shows …</p>}
       {loaded && pending.length === 0 && <EmptyState>Ingen shows venter på tjek-up for {artistName}.</EmptyState>}
 
       {pending.length > 0 && (
-        <Section title={artistName}>
-          <p className="text-muted normal-case">
-            Godkend showene, eller ret et felt. Din rettelse står på showet med det samme og går til koordinatoren, der
+        <section aria-label={`Tjek-up for ${artistName}`} className="flex flex-col gap-5 border border-ink bg-paper p-7">
+          <p className="max-w-prose leading-relaxed text-muted normal-case">
+            Klik på et show for at rette et felt. Din rettelse står på showet med det samme og går til koordinatoren, der
             retter SystemOne.
           </p>
           <TourplanTable
             label={`Tjek-up for ${artistName}`}
             shows={pending}
             corrections={corrections}
-            onApprove={approve}
-            onCorrect={correct}
+            selectedId={openId}
+            onSelect={(show) => setOpenId(show.id)}
           />
-          <Button className="self-start" onClick={() => approve(pending.map((show) => show.id))}>
-            Godkend alle <span aria-hidden="true">→</span>
-          </Button>
-        </Section>
+        </section>
       )}
+      <CorrectionPanel
+        show={open}
+        corrections={corrections ?? []}
+        checkup
+        onClose={() => setOpenId(null)}
+        onMove={(delta) => setOpenId(neighbour(pending, openId, delta))}
+        onSaved={load}
+      />
     </>
   );
 }

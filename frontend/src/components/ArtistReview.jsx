@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import useTourplan from '../useTourplan.js';
 import Button from './Button.jsx';
-import CorrectionPanel from './CorrectionPanel.jsx';
+import CorrectionPanel, { neighbour } from './CorrectionPanel.jsx';
 import EmptyState from './EmptyState.jsx';
 import ErrorText from './ErrorText.jsx';
 import ArtistState, { changeCount, countsText } from './round/ArtistState.jsx';
@@ -26,12 +26,6 @@ function ArtistShows({ artist, onApproved, onChanged }) {
   const open = pending.find((s) => s.id === openId) ?? null;
   // Kun koordinatorens rettelser blokerer; agentens er allerede på showet (FR-015, FR-024).
   const blocking = corrections?.filter((c) => c.artist?.id === artist.artistId && c.kind === 'coordinator') ?? [];
-
-  function move(delta) {
-    const i = pending.findIndex((s) => s.id === openId);
-    const next = pending[Math.min(Math.max(i + delta, 0), pending.length - 1)];
-    if (next) setOpenId(next.id);
-  }
 
   // Altid de viste shows, så en import efter sidens indlæsning aldrig bliver godkendt uset.
   async function approve() {
@@ -77,7 +71,7 @@ function ArtistShows({ artist, onApproved, onChanged }) {
         show={open}
         corrections={corrections ?? []}
         onClose={() => setOpenId(null)}
-        onMove={move}
+        onMove={(delta) => setOpenId(neighbour(pending, openId, delta))}
         onSaved={() => Promise.all([load(), onChanged()])}
       />
     </div>

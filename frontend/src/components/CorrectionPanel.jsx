@@ -112,6 +112,12 @@ function PanelBody({ show, corrections, checkup, onSaved }) {
   );
 }
 
+// Showet før eller efter id i listen; ved enderne bliver det stående.
+export function neighbour(shows, id, delta) {
+  const i = shows.findIndex((s) => s.id === id);
+  return shows[Math.min(Math.max(i + delta, 0), shows.length - 1)]?.id ?? id;
+}
+
 // Ikke-modalt (show(), ikke showModal()), så listen bagved stadig kan bruges, mens et show rettes.
 // onMove(-1|1) skifter show; uden onMove vises pilene ikke. onSaved henter listen igen.
 export default function CorrectionPanel({ show, corrections = [], checkup = false, onClose, onMove, onSaved }) {
