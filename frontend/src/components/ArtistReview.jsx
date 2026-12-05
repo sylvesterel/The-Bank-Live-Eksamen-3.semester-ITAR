@@ -6,6 +6,7 @@ import Button from './Button.jsx';
 import CorrectionPanel, { neighbour } from './CorrectionPanel.jsx';
 import EmptyState from './EmptyState.jsx';
 import ErrorText from './ErrorText.jsx';
+import Notice from './Notice.jsx';
 import ArtistState, { changeCount, countsText } from './round/ArtistState.jsx';
 import TourplanTable from './TourplanTable.jsx';
 
@@ -47,7 +48,8 @@ function ArtistShows({ artist, onApproved, onChanged }) {
                 {plural(blocking.length, 'åben rettelse', 'åbne rettelser')} hos {artist.name}
               </span>
             )}
-            <Button disabled={blocking.length > 0} onClick={approve}>
+            {/* Kun sort, når den kan bruges, så siden aldrig har to sorte knapper (trin 3 har også rettelseslisten). */}
+            <Button variant={blocking.length > 0 ? 'ghost' : 'primary'} disabled={blocking.length > 0} onClick={approve}>
               Godkend {artist.name} ({pending.length}) <span aria-hidden="true">→</span>
             </Button>
           </div>
@@ -81,6 +83,7 @@ function ArtistShows({ artist, onApproved, onChanged }) {
 // Gennemgang per artist (trin 2–3): artistlisten til venstre, én artists shows til højre. Valgt artist står i URL'en.
 export default function ArtistReview({ round, onChanged }) {
   const [params, setParams] = useSearchParams();
+  const [notice, setNotice] = useState('');
   const artists = round.artists;
   const selected =
     artists.find((a) => String(a.artistId) === params.get('artist')) ?? artists.find(needsReview) ?? artists[0];
@@ -96,6 +99,7 @@ export default function ArtistReview({ round, onChanged }) {
     const i = artists.indexOf(selected);
     const next = [...artists.slice(i + 1), ...artists.slice(0, i)].find(needsReview);
     if (next) select(next);
+    setNotice(`${selected.name} er godkendt.${next ? ` Videre til ${next.name}.` : ''}`);
     onChanged();
   }
 
@@ -104,26 +108,29 @@ export default function ArtistReview({ round, onChanged }) {
   }
 
   return (
-    <section aria-label="Gennemgang per artist" className="grid border border-ink bg-paper lg:grid-cols-[240px_1fr]">
-      <nav aria-label="Artister i runden" className="border-b border-soft lg:border-r lg:border-b-0">
-        <h2 className="border-b border-ink px-3 py-2 text-label text-muted">Artister ({artists.length})</h2>
-        <ul>
-          {artists.map((artist) => (
-            <li key={artist.artistId}>
-              <button
-                type="button"
-                aria-current={artist === selected ? 'true' : undefined}
-                onClick={() => select(artist)}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 border-b border-soft px-3 py-2 text-left ${artist === selected ? 'bg-mint' : 'hover:bg-soft'}`}
-              >
-                <span className="truncate font-medium normal-case">{artist.name}</span>
-                {artist.state === 'pending' ? <span>{changeCount(artist.counts)}</span> : <ArtistState state={artist.state} />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <ArtistShows key={selected.artistId} artist={selected} onApproved={approved} onChanged={onChanged} />
-    </section>
+    <>
+      <Notice>{notice}</Notice>
+      <section aria-label="Gennemgang per artist" className="grid border border-ink bg-paper lg:grid-cols-[240px_1fr]">
+        <nav aria-label="Artister i runden" className="border-b border-soft lg:border-r lg:border-b-0">
+          <h2 className="border-b border-ink px-3 py-2 text-label text-muted">Artister ({artists.length})</h2>
+          <ul>
+            {artists.map((artist) => (
+              <li key={artist.artistId}>
+                <button
+                  type="button"
+                  aria-current={artist === selected ? 'true' : undefined}
+                  onClick={() => select(artist)}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 border-b border-soft px-3 py-2 text-left ${artist === selected ? 'bg-mint' : 'hover:bg-soft'}`}
+                >
+                  <span className="truncate font-medium normal-case">{artist.name}</span>
+                  {artist.state === 'pending' ? <span>{changeCount(artist.counts)}</span> : <ArtistState state={artist.state} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <ArtistShows key={selected.artistId} artist={selected} onApproved={approved} onChanged={onChanged} />
+      </section>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { shortDate } from '../format.js';
 import Button from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
+import Notice from './Notice.jsx';
 import Table from './Table.jsx';
 
 const linkClass = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
@@ -43,6 +44,7 @@ export default function CorrectionList({ corrections, onChanged }) {
   const [confirming, setConfirming] = useState(false);
   const [rejecting, setRejecting] = useState(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   // Kun rettelser, der stadig er på listen, så en rettelse lukket af en anden aldrig sendes med.
   const ids = corrections.map((c) => c.id).filter((id) => selected.has(id));
@@ -55,25 +57,28 @@ export default function CorrectionList({ corrections, onChanged }) {
     setSelected(next);
   }
 
-  async function run(request) {
+  async function run(request, done) {
     setError('');
+    setNotice('');
     try {
       await request();
     } catch (err) {
       setError(err.message);
       return false;
     }
+    setNotice(done);
     await onChanged();
     return true;
   }
 
   async function done() {
-    if (await run(() => api('/api/corrections/done', { method: 'POST', body: { ids } }))) setSelected(new Set());
+    const done = ids.length === 1 ? 'Rettelsen er markeret som rettet i SystemOne.' : `${ids.length} rettelser er markeret som rettet i SystemOne.`;
+    if (await run(() => api('/api/corrections/done', { method: 'POST', body: { ids } }), done)) setSelected(new Set());
     setConfirming(false);
   }
 
   async function reject(id, reason) {
-    if (await run(() => api(`/api/corrections/${id}/reject`, { method: 'POST', body: { reason } }))) setRejecting(null);
+    if (await run(() => api(`/api/corrections/${id}/reject`, { method: 'POST', body: { reason } }), 'Rettelsen er afvist.')) setRejecting(null);
   }
 
   return (
@@ -96,13 +101,15 @@ export default function CorrectionList({ corrections, onChanged }) {
               </Button>
             </>
           ) : (
-            <Button disabled={ids.length === 0} onClick={() => setConfirming(true)}>
+            // Kun sort, når noget er valgt, så den ikke konkurrerer med sidens andre handlinger.
+            <Button variant={ids.length > 0 ? 'primary' : 'ghost'} disabled={ids.length === 0} onClick={() => setConfirming(true)}>
               Rettet i SystemOne ({ids.length}) <span aria-hidden="true">→</span>
             </Button>
           )}
         </div>
       </div>
       <ErrorText>{error}</ErrorText>
+      <Notice>{notice}</Notice>
       <Table
         label="Åbne rettelser"
         headers={[

@@ -12,6 +12,7 @@ export default function StepApproval({ round, onDone }) {
   const [error, setError] = useState('');
   const index = round.steps.findIndex((s) => s.status === 'active');
   const step = round.steps[index];
+  const number = String(index + 1).padStart(2, '0');
   if (!step || !approvable.includes(step.key)) return null;
 
   // Artister med åbne rettelser udskydes til næste runde, og det skal koordinatoren vide før godkendelsen.
@@ -26,7 +27,7 @@ export default function StepApproval({ round, onDone }) {
       return;
     }
     setConfirming(false);
-    onDone();
+    onDone(`Trin ${number} er godkendt.`);
   }
 
   if (confirming) {
@@ -57,7 +58,7 @@ export default function StepApproval({ round, onDone }) {
         disabled={!step.canApprove}
         onClick={() => (deferred.length > 0 ? setConfirming(true) : approve(false))}
       >
-        Godkend trin {String(index + 1).padStart(2, '0')} <span aria-hidden="true">→</span>
+        Godkend trin {number} <span aria-hidden="true">→</span>
       </Button>
       <ErrorText>{error}</ErrorText>
     </div>

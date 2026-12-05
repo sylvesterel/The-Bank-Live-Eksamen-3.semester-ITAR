@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router';
 import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
-import Notice from '../components/Notice.jsx';
+import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import ShowTable from '../components/ShowTable.jsx';
 import { Status } from '../components/Table.jsx';
@@ -49,7 +49,7 @@ export default function FreelancerPage() {
           </div>
         )}
       </div>
-      <Notice />
+      <NavigationNotice />
       <ErrorText>{error || showsError}</ErrorText>
       {freelancers && !freelancer && <EmptyState>Freelanceren findes ikke.</EmptyState>}
 

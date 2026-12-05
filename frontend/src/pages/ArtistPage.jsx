@@ -4,7 +4,7 @@ import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
-import Notice from '../components/Notice.jsx';
+import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import Table, { Status } from '../components/Table.jsx';
@@ -55,7 +55,7 @@ export default function ArtistPage() {
           </p>
         )}
       </div>
-      <Notice />
+      <NavigationNotice />
       <ErrorText>{error}</ErrorText>
       {!artist && !error && <p className="text-muted normal-case">Henter artist …</p>}
 

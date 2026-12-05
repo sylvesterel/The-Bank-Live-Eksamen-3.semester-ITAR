@@ -4,6 +4,7 @@ import { dateText, feeText, weekday } from '../format.js';
 import Button from './Button.jsx';
 import CorrectionForm from './CorrectionForm.jsx';
 import ErrorText from './ErrorText.jsx';
+import Notice from './Notice.jsx';
 
 const dmy = (date) => date?.split('-').reverse().join('.');
 // Som SystemOne skriver beløb, så teksten kan gemmes uændret igen; 0 er et beløb, null er tomt.
@@ -70,10 +71,12 @@ function FieldRow({ field, show, correction, editing, onEdit, onSave }) {
 function PanelBody({ show, corrections, checkup, onSaved }) {
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const open = corrections.filter((c) => c.showId === show.id && !c.resolution);
 
   async function save(field, value) {
     setError('');
+    setNotice('');
     try {
       await api(`/api/shows/${show.id}/corrections`, { method: 'POST', body: { field, value, checkup } });
     } catch (err) {
@@ -81,6 +84,7 @@ function PanelBody({ show, corrections, checkup, onSaved }) {
       return false;
     }
     setEditing(null);
+    setNotice(checkup ? 'Rettelsen er gemt og står på showet.' : 'Rettelsen er gemt og afventer SystemOne.');
     await onSaved?.();
     return true;
   }
@@ -88,6 +92,7 @@ function PanelBody({ show, corrections, checkup, onSaved }) {
   return (
     <>
       <ErrorText>{error}</ErrorText>
+      <Notice>{notice}</Notice>
       <div className="grid grid-cols-[6rem_1fr_1.4fr] gap-3 border-b border-ink pb-2 text-label text-muted">
         <span>Felt</span>
         <span>SystemOne</span>

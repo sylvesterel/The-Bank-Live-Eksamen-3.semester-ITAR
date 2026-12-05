@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
-import Notice from '../components/Notice.jsx';
+import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Table, { Status } from '../components/Table.jsx';
 import useList from '../useList.js';
@@ -13,7 +13,7 @@ export default function FreelancersPage() {
   return (
     <>
       <PageHead title="Freelancere" />
-      <Notice />
+      <NavigationNotice />
       <ErrorText>{error}</ErrorText>
 
       <div className="flex flex-col gap-2">
