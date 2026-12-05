@@ -3,11 +3,12 @@ import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
+import Overdue from '../components/Overdue.jsx';
 import PageHead from '../components/PageHead.jsx';
 import { MiniPipeline, weekText } from '../components/RoundPipeline.jsx';
 import Table from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
-import { dueText, plural } from '../format.js';
+import { plural } from '../format.js';
 import useList from '../useList.js';
 
 
@@ -52,14 +53,7 @@ function Details({ task }) {
   return <span className="text-muted normal-case">{text}</span>;
 }
 
-// Kun en overskredet frist kræver handling og får derfor alert-farven.
-export function Due({ task }) {
-  return task.overdue ? (
-    <span className="bg-alert px-1.5 py-0.5 text-ink">Overskredet · {dueText(task.dueAt)}</span>
-  ) : (
-    dueText(task.dueAt)
-  );
-}
+export const Due = ({ task }) => <Overdue at={task.dueAt} overdue={task.overdue} />;
 
 function TaskTable({ label, tasks }) {
   return (
