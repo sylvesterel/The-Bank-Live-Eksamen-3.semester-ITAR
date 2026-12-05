@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../../api.js';
 import Button from '../Button.jsx';
 import ErrorText from '../ErrorText.jsx';
+import { MissingAgent } from './ArtistState.jsx';
 
 // Svaret har kun id'er; navnene står allerede i rundens artister.
 function SentResult({ artists, round }) {
@@ -13,7 +14,7 @@ function SentResult({ artists, round }) {
         <li key={a.artistId} className="flex flex-wrap items-center justify-between gap-2 border-b border-soft py-2">
           <span className="font-medium normal-case">{names[a.artistId] ?? `Artist ${a.artistId}`}</span>
           {a.missingAgent ? (
-            <span className="border border-dashed border-ink px-1.5 py-0.5 text-label">○ Mangler agent · sendt til koordinatoren</span>
+            <MissingAgent artistId={a.artistId} />
           ) : (
             <span className="bg-mint px-1.5 py-0.5 text-label">■ Sendt til agent</span>
           )}
@@ -49,7 +50,7 @@ export default function SendStep({ round, onChanged }) {
         <>
           <p className="max-w-prose leading-relaxed normal-case">
             {ready.length === 1 ? '1 artist er klar' : `${ready.length} artister er klar`} til agenternes tjek-up. Hver agent
-            får én mail med et link.
+            får én mail med et link. En artist uden agent sendes uden mail, til du har valgt en agent.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button disabled={blocked} onClick={send}>

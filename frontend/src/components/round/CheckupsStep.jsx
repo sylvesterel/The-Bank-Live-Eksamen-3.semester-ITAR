@@ -1,15 +1,41 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
+import { api } from '../../api.js';
+import { dueText } from '../../format.js';
+import Button from '../Button.jsx';
+import ErrorText from '../ErrorText.jsx';
+import Notice from '../Notice.jsx';
 import Table from '../Table.jsx';
-import ArtistState, { CheckupDue } from './ArtistState.jsx';
+import ArtistState, { CheckupDue, MissingAgent } from './ArtistState.jsx';
 
 // Trin 5: status per artist med agent og frist. Selve tjek-up'en laves af agenten på sin egen side.
-export default function CheckupsStep({ round }) {
+// En tjekket artist kan sendes videre med det samme, så én agent, der ikke svarer, ikke holder de andre.
+export default function CheckupsStep({ round, onChanged }) {
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const open = round.outcome === null;
+
+  async function release(artist) {
+    setError('');
+    setNotice('');
+    try {
+      await api(`/api/rounds/${round.id}/artists/${artist.artistId}/release`, { method: 'POST' });
+    } catch (err) {
+      setError(err.message);
+      return;
+    }
+    setNotice(`${artist.name} er sendt videre.`);
+    onChanged();
+  }
+
   if (round.artists.length === 0) {
     return <p className="max-w-prose leading-relaxed text-muted normal-case">Ingen artister blev sendt til agenterne i runden.</p>;
   }
   return (
-    <section className="border border-ink bg-paper p-7">
-      <Table label="Agenternes tjek-up" headers={['Artist', 'Agent', 'Status', 'Frist']}>
+    <section className="flex flex-col gap-5 border border-ink bg-paper p-7">
+      <Notice>{notice}</Notice>
+      <ErrorText>{error}</ErrorText>
+      <Table label="Agenternes tjek-up" headers={['Artist', 'Agent', 'Status', 'Frist', 'Agentrettelser', '']}>
         {round.artists.map((a) => (
           <tr key={a.artistId}>
             <td className="normal-case">
@@ -17,14 +43,26 @@ export default function CheckupsStep({ round }) {
                 {a.name}
               </Link>
             </td>
-            <td className="normal-case">
-              {a.agent?.name ?? <span className="border border-dashed border-ink px-1.5 py-0.5 text-label uppercase">Ingen agent</span>}
-            </td>
+            <td className="normal-case">{a.agent?.name ?? <MissingAgent artistId={a.artistId} />}</td>
             <td>
               <ArtistState state={a.state} />
+              {a.releasedAt && (
+                <span className="ml-2 text-muted normal-case">
+                  {a.releasedBy && `${a.releasedBy.name}, `}
+                  {dueText(a.releasedAt)}
+                </span>
+              )}
             </td>
             <td>
               <CheckupDue artist={a} />
+            </td>
+            <td>{a.counts.corrections || '–'}</td>
+            <td className="text-right">
+              {open && a.state === 'checked' && (
+                <Button variant="ghost" size="sm" onClick={() => release(a)}>
+                  Send videre <span aria-hidden="true">→</span>
+                </Button>
+              )}
             </td>
           </tr>
         ))}
