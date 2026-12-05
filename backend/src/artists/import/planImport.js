@@ -1,19 +1,11 @@
-import { createHash } from 'node:crypto';
 import { getPool } from '../../db/pool.js';
+import { readTable } from '../../import/readTable.js';
+import { byKeys, sorted, tokenFor } from '../../import/table.js';
 import * as artists from '../../repositories/artists.js';
 import * as setups from '../../repositories/setups.js';
 import * as users from '../../repositories/users.js';
 import { parseRows } from './parseRows.js';
-import { readTable } from './readTable.js';
 
-// Code-point order, so preview and apply sort identically regardless of locale
-const byKeys =
-  (...keys) =>
-  (a, b) => {
-    for (const k of keys) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
-    return 0;
-  };
-const sorted = (values) => [...new Set(values)].sort();
 const pair = (a, b) => `${a}\0${b}`;
 
 function rejectRows(input, userByEmail, systemoneByPair, errors) {
@@ -90,9 +82,6 @@ export async function planImport(client, input) {
   const summary = Object.fromEntries(Object.entries(changes).map(([key, list]) => [key, list.length]));
   return { summary, changes, errors };
 }
-
-// Every list in the plan is sorted and keys are built in a fixed order, so the JSON is canonical
-export const tokenFor = (plan) => createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 
 // Shared by preview and apply, so apply compares against exactly what the preview showed
 export async function readPlan(client, buffer) {

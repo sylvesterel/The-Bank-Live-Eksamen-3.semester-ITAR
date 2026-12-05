@@ -1,5 +1,5 @@
 import { readSheet } from 'read-excel-file/node';
-import { HttpError } from '../../http/errors.js';
+import { HttpError } from '../http/errors.js';
 import { IMPORT_MAX_ROWS } from './limits.js';
 
 const badFile = (message) => new HttpError(400, 'bad_request', message);

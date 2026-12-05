@@ -48,8 +48,3 @@ export async function findDetail(client, id) {
   );
   return rows[0] ?? null;
 }
-
-// Transaction-scoped, so two imports run one after the other and each plans on the other's result
-export async function lockImports(client) {
-  await client.query("SELECT pg_advisory_xact_lock(hashtext('artist_import'))");
-}

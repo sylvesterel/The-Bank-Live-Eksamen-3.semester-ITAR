@@ -2,6 +2,7 @@ import { withTransaction } from '../../db/pool.js';
 import { HttpError, rethrowConflict } from '../../http/errors.js';
 import * as artists from '../../repositories/artists.js';
 import * as freelancers from '../../repositories/freelancers.js';
+import * as imports from '../../repositories/imports.js';
 import * as securityEvents from '../../repositories/securityEvents.js';
 import * as setups from '../../repositories/setups.js';
 import * as users from '../../repositories/users.js';
@@ -50,7 +51,7 @@ async function execute(client, changes, actorUserId) {
 // The plan is recomputed under the lock; the token proves it is the one the employee approved (FR-035)
 export function applyImport(buffer, token, actorUserId) {
   return withTransaction(async (client) => {
-    await artists.lockImports(client);
+    await imports.lock(client);
     const { token: current, summary, changes, errors } = await readPlan(client, buffer);
     if (errors.length) throw new HttpError(400, 'bad_request', 'Filen har ugyldige rækker. Ret dem, og upload igen.');
     if (current !== token) throw new HttpError(409, 'conflict', CHANGED);
