@@ -84,8 +84,13 @@ export async function close(client, id, outcome, actorUserId) {
   );
 }
 
+// Kind counts of the changes matching a filter on ch
+const kinds = (where) => `json_build_object(${['new', 'changed', 'missing', 'returned']
+  .map((k) => `'${k}', count(*) FILTER (WHERE ch.kind = '${k}' AND ${where})`).join(', ')})`;
+
 // The round's artists (data-model.md): before sending, those with changes not yet sent; after, those
-// with changes sent in it. Coordinator corrections have no round, so any open one counts.
+// with changes sent in it. Coordinator corrections have no round, so any open one counts. Kinds come
+// per stage (awaiting the coordinator, approved and unsent, sent in this round); the state picks one.
 export async function artists(client, roundId, sent) {
   const { rows } = await client.query(
     `WITH ch AS (
@@ -100,8 +105,9 @@ export async function artists(client, roundId, sent) {
        WHERE c.resolution IS NULL GROUP BY st.artist_id
      )
      SELECT a.id AS "artistId", a.name,
-            json_build_object('new', count(*) FILTER (WHERE ch.kind = 'new'), 'changed', count(*) FILTER (WHERE ch.kind = 'changed'),
-                              'missing', count(*) FILTER (WHERE ch.kind = 'missing'), 'returned', count(*) FILTER (WHERE ch.kind = 'returned')) AS kinds,
+            json_build_object('pending', ${kinds('ch.approved IS NULL')},
+                              'approved', ${kinds('ch.approved IS NOT NULL AND ch.sent IS NULL')},
+                              'sent', ${kinds('ch.round_id = $1')}) AS kinds,
             count(*) FILTER (WHERE ch.approved IS NULL)::int AS pending,
             count(*) FILTER (WHERE ch.round_id = $1)::int AS sent,
             count(*) FILTER (WHERE ch.round_id = $1 AND ch.checked IS NULL)::int AS unchecked,

@@ -144,3 +144,21 @@ test('en import efter trin 4 indgår i en ny runde, og en ændret sendt ændring
   await as.approveAgent(await artistId('Anden Artist'));
   assert.equal(step(await round(), 'checkups').canApprove, true);
 });
+
+test("en artists tal følger dens tilstand: kun det, der venter på trinet, ikke det godkendte eller sendte", async () => {
+  const counts = async () => Object.fromEntries((await round()).artists.map((a) => [a.name, [a.state, a.counts.new, a.counts.corrections]]));
+  const testartist = await artistId('Testartist');
+  const approved = await Promise.all(['Engsalen', 'Kornhuset', 'Skovbrynet Festival', 'Kulturkajen', 'Lysgården', 'Mølleladen'].map(showId));
+  await call('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator', artistId: testartist, showIds: approved } });
+  await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
+  assert.deepEqual(await counts(), { 'Anden Artist': ['hasCorrections', 3, 1], Testartist: ['pending', 2, 0] });
+
+  await approveArtist(call, testartist);
+  assert.deepEqual(await counts(), { 'Anden Artist': ['hasCorrections', 3, 1], Testartist: ['approved', 8, 0] });
+
+  await rows('UPDATE correction SET applied_at = now()');
+  await sendAll();
+  await as.approveAgent(await artistId('Anden Artist'));
+  await as.correct(await showId('Engsalen'), 'city', 'Ikast', true);
+  assert.deepEqual(await counts(), { 'Anden Artist': ['checked', 3, 0], Testartist: ['sent', 8, 1] });
+});

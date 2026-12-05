@@ -26,6 +26,9 @@ function stateOf(a) {
   return 'approved';
 }
 
+// Which of rounds.artists' kind counts an artist's state shows: the work that state stands for
+const STAGE = { pending: 'pending', hasCorrections: 'pending', approved: 'approved', sent: 'sent', checked: 'sent' };
+
 const iso = (date) => date?.toISOString() ?? null;
 const earliest = (dates) => dates.filter(Boolean).sort((a, b) => a - b)[0] ?? null;
 
@@ -109,7 +112,7 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
       name: a.name,
       state: a.state,
       // Before sending, the coordinator's corrections hold the artist; after, the agent's are the work
-      counts: { ...a.kinds, corrections: round.approvals.send.at ? a.agentCorrections : a.coordinatorCorrections },
+      counts: { ...a.kinds[STAGE[a.state]], corrections: STAGE[a.state] === 'sent' ? a.agentCorrections : a.coordinatorCorrections },
       agent: a.agent,
       checkupDueAt: iso(a.checkupDueAt),
       checkupOverdue: a.checkupDueAt !== null && now > a.checkupDueAt,
