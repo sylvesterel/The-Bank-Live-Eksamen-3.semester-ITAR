@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
-import { api, approveAllArtists, createEmployee, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
+import {
+  api,
+  approveAllArtists,
+  clearMail,
+  createEmployee,
+  latestMail,
+  resetDb,
+  sessionFor,
+  setCoordinator,
+  startTestApp,
+} from './helpers.js';
 import { artistId, importAt, MONDAY, roundApi, roundsAt, rows, showId, step } from './roundHelpers.js';
 
 // Agent corrections belong to the round of the show's sent changes (analyse C3, H3)
@@ -12,6 +22,7 @@ let as;
 let call;
 let roundId;
 let kornhuset;
+let coordinator;
 
 before(async () => {
   app = await startTestApp();
@@ -23,7 +34,8 @@ beforeEach(async () => {
   employee = await createEmployee();
   call = api(app.baseUrl, await sessionFor(employee.id));
   as = roundApi(call);
-  await setCoordinator((await createEmployee()).id);
+  coordinator = await createEmployee();
+  await setCoordinator(coordinator.id);
   await importAt(csv, employee.id, MONDAY);
   roundId = (await roundsAt(MONDAY)).active.id;
   await approveAllArtists(call);
@@ -88,4 +100,42 @@ test('en afvist agentrettelse genbruger showets afventende ændring', async () =
   assert.deepEqual(await changesOf(kornhuset), [
     { kind: 'new', field_key: null, old_value: null, new_value: null, approved: true, sent: true, checked: false, round_id: roundId },
   ]);
+});
+
+const notified = () => rows('SELECT field_key, notified_at IS NOT NULL AS notified FROM correction ORDER BY id');
+
+test('når agenten afslutter tjek-up\'en, får koordinatoren én mail med de nye agentrettelser (FR-026, M2)', async () => {
+  await as.correct(kornhuset, 'time_text', '22.00', true);
+  await as.correct(await showId('Engsalen'), 'venue', 'Engsalen Herning', true);
+  await clearMail();
+
+  // Anden Artist has no corrections, so its check-up sends nothing
+  await as.approveAgent(await artistId('Anden Artist'));
+  assert.equal(await latestMail(), null);
+
+  await as.approveAgent(await artistId('Testartist'));
+  const mail = await latestMail();
+  assert.deepEqual(mail.To.map((t) => t.Address), [coordinator.email]);
+  assert.match(mail.Subject, /Testartist/);
+  assert.match(mail.Text, /Tidspunkt: 21\.30 → 22\.00/);
+  assert.match(mail.Text, /Venue: Engsalen → Engsalen Herning/);
+  assert.deepEqual(await notified(), [{ field_key: 'time_text', notified: true }, { field_key: 'venue', notified: true }]);
+
+  // A rejected correction comes back to the agent; approving it again mails nothing already mailed
+  const [{ id }] = await rows("SELECT id FROM correction WHERE field_key = 'venue'");
+  await call(`/api/corrections/${id}/reject`, { method: 'POST', body: { reason: 'Forkert' } });
+  await clearMail();
+  await as.approveAgent(await artistId('Testartist'));
+  assert.equal(await latestMail(), null);
+});
+
+test('uden koordinator går mailen til alle aktive administratorer', async () => {
+  await setCoordinator(null);
+  const admins = [await createEmployee({ role: 'admin' }), await createEmployee({ role: 'admin' })];
+  await createEmployee({ role: 'admin', active: false });
+  await as.correct(kornhuset, 'time_text', '22.00', true);
+  await clearMail();
+  await as.approveAgent(await artistId('Testartist'));
+  const mail = await latestMail();
+  assert.deepEqual(mail.To.map((t) => t.Address).sort(), admins.map((a) => a.email).sort());
 });
