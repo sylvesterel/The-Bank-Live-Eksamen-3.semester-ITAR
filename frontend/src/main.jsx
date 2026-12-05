@@ -15,6 +15,7 @@ import Layout from './components/Layout.jsx';
 import ArtistImportPage from './pages/ArtistImportPage.jsx';
 import ArtistPage from './pages/ArtistPage.jsx';
 import ArtistsPage from './pages/ArtistsPage.jsx';
+import CheckupPage from './pages/CheckupPage.jsx';
 import CorrectionsPage from './pages/CorrectionsPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
 import FreelancerPage from './pages/FreelancerPage.jsx';
@@ -49,6 +50,7 @@ const router = createBrowserRouter([
           { path: 'opgaver', element: <TasksPage /> },
           { path: 'opgaver/godkend', element: <ReviewPage /> },
           { path: 'opgaver/ret', element: <CorrectionsPage /> },
+          { path: 'opgaver/tjek-up/:artistId', element: <CheckupPage /> },
           {
             element: <RequireUser kind="employee" role="admin" />,
             children: [

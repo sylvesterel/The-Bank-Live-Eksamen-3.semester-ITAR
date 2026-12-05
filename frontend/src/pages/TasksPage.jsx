@@ -22,7 +22,7 @@ function details(task) {
   return [
     task.counts.changes != null && plural(task.counts.changes, 'ændring', 'ændringer'),
     task.counts.corrections != null && plural(task.counts.corrections, 'rettelse', 'rettelser'),
-    task.missingAgent && 'Artisten har ingen agent',
+    task.missingAgent && 'Mangler agent',
   ]
     .filter(Boolean)
     .join(' · ');
