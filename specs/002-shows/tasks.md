@@ -301,7 +301,7 @@ description: "Tasks for 002-shows"
 
 **Independent Test**: Quickstart-scenarie 5.
 
-- [ ] T027 [P] [US4] Skriv `backend/test/corrections.test.js` (tests først). Den skal dække:
+- [X] T027 [P] [US4] Skriv `backend/test/corrections.test.js` (tests først). Den skal dække:
   - En koordinatorrettelse lader showet være uændret, logger `correction_created` og giver opgaven `corrections`.
   - En ugyldig værdi (fx dato "abc") giver 400 med feltets label.
   - En ny rettelse af samme felt erstatter den åbne.
@@ -312,13 +312,13 @@ description: "Tasks for 002-shows"
   - En åben koordinatorrettelse (`applied_at IS NULL`) blokerer artisten. En åben agentrettelse gør ikke (bruges i US5).
   - En erstattet rettelse bevarer `systemone_value` (den senest importerede værdi).
   - `checkup: true` på et show uden åben tjek-up giver 409.
-- [ ] T028 [US4] Opret `backend/src/repositories/corrections.js` med:
+- [X] T028 [US4] Opret `backend/src/repositories/corrections.js` med:
   - `upsertOpen(client, { showId, field, systemoneValue, correctedValue, createdBy, applied })`. Ved konflikt på den åbne række opdateres kun `corrected_value`, `created_by`, `created_at` og `applied_at`, og `systemone_value` bevares.
   - `listOpen(client)` med show og artist
   - `resolve(client, ids, resolution, actorUserId, reason?)`
   - `openForShows(client, showIds)`
   - `updateSystemoneValue(client, id, value)`
-- [ ] T029 [US4] Opret `backend/src/shows/corrections.service.js`. Alt ændres under `imports.lock` og logges med `correction_created` eller `correction_resolved`.
+- [X] T029 [US4] Opret `backend/src/shows/corrections.service.js`. Alt ændres under `imports.lock` og logges med `correction_created` eller `correction_resolved`.
   - **create** (`{ field, value, checkup }`):
     - Parser værdien med `fields.js`. `systemone_value` er showets nuværende værdi for en ny rettelse.
     - `checkup: true` er en agentrettelse. Showet skal have sendte, ikke agentgodkendte ændringer, ellers 409. Showets felt og `applied_at` sættes straks.
@@ -334,11 +334,11 @@ description: "Tasks for 002-shows"
   - `POST /api/corrections/{id}/reject`
 
   Alle med `requireInternal`. Beskriv dem i `openapi.yaml`.
-- [ ] T030 [US4] Opret `backend/src/shows/import/applyCorrections.js` og kald den fra `planShowImport.js` og `applyShowImport.js` (holder dem under ca. 200 linjer). Åbne rettelser håndteres efter data-model.md ("Import og åben rettelse på feltet"):
+- [X] T030 [US4] Opret `backend/src/shows/import/applyCorrections.js` og kald den fra `planShowImport.js` og `applyShowImport.js` (holder dem under ca. 200 linjer). Åbne rettelser håndteres efter data-model.md ("Import og åben rettelse på feltet"):
   - Importens værdi = `corrected_value` → luk med `import`, og der kommer ingen ændring.
   - Importens værdi = `systemone_value` og `applied_at` sat → ingen ændring (agentens værdi står).
   - Ellers (tredje værdi) → almindelig ændring. `systemone_value` sættes til importens værdi, og `applied_at` nulstilles, så "Rettet i SystemOne" sætter feltet igen (analyse H4).
-- [ ] T031 [US4] Udvid `backend/src/tasks/derived.js` og `tasks.service.js` med opgaven `corrections` (ansvarlig som i T024, frist = ældste åbne + 1 arbejdsdag, `counts.corrections`).
+- [X] T031 [US4] Udvid `backend/src/tasks/derived.js` og `tasks.service.js` med opgaven `corrections` (ansvarlig som i T024, frist = ældste åbne + 1 arbejdsdag, `counts.corrections`).
 - [X] T032 [P] [US4] Udvid `frontend/src/components/TourplanTable.jsx` med inline-rettelse: uncontrolled input, gem ved blur, Enter blurer, tom værdi fortryder, som i `ArtistPage.jsx`. Den kalder `onCorrect`, og en åben rettelse vises ved siden af værdien fra SystemOne.
 
   Opret `frontend/src/pages/CorrectionsPage.jsx` (`/opgaver/ret`, registreres i `main.jsx`): listen (show, felt, SystemOne-værdi, rettet værdi, hvem), afkrydsning af én eller alle, knappen "Rettet i SystemOne" + "OK" (`/corrections/done`) og "Afvis" med begrundelse.
