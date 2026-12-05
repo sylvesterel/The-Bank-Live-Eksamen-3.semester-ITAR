@@ -16,8 +16,9 @@ export async function listTasks(client, user, now) {
     coordinator: SHOWS_COORDINATOR_CORRECTIONS.includes(activeStep),
     roundIds: followUp.map((r) => r.id),
   });
+  const missingShows = await derived.missingShows(client);
   const checkups = await derived.checkups(client);
-  return [...rounds, ...corrections, ...checkups].map(({ dueAt, agent, ...task }) => {
+  return [...rounds, ...corrections, ...missingShows, ...checkups].map(({ dueAt, agent, ...task }) => {
     const assignee = agent ? { kind: 'user', ...agent } : coordinator;
     return { ...task, assignee, dueAt: dueAt.toISOString(), overdue: now > dueAt, mine: isMine(assignee, user) };
   });

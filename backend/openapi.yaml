@@ -462,8 +462,8 @@ paths:
         - name: mode
           in: query
           required: false
-          description: 'restart: start ugens runde forfra, hvis den har sit udtræk (godkendelser før afsendelse nulstilles). Uden mode giver en låst runde 409.'
-          schema: { type: string, enum: [restart] }
+          description: 'restart: start ugens runde forfra, hvis den har sit udtræk (godkendelser før afsendelse nulstilles). update: kun med et åbent manglende show; godkendelser beholdes, og nye afventende ændringer sender runden tilbage til trin 2. Uden mode giver en låst runde 409.'
+          schema: { type: string, enum: [restart, update] }
       requestBody:
         required: true
         content:
@@ -725,6 +725,61 @@ paths:
                 reason: { type: string, minLength: 1, maxLength: 500 }
       responses:
         '204': { description: Afvist }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /missing-shows:
+    get:
+      summary: 'Åbne manglende shows: shows, der skal oprettes i SystemOne og komme med i et nyt udtræk (interne)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MissingShow' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      summary: 'Meld et show, der mangler i SystemOne. Opretter intet show; en import med et nyt show for samme artist og startdato lukker det (den ansvarlige koordinator og administratorer).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [artistId, startDate]
+              properties:
+                artistId: { type: integer, format: int64, minimum: 1 }
+                startDate: { type: string, format: date }
+                venue: { type: string, maxLength: 300 }
+                city: { type: string, maxLength: 200 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Meldt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: integer, format: int64 }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /missing-shows/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: 'Luk et åbent manglende show uden import, fx fordi det ikke skal oprettes (den ansvarlige koordinator og administratorer)'
+      responses:
+        '204': { description: Lukket }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -1275,9 +1330,10 @@ components:
         round:
           type: object
           description: 'Ugens runde lige nu; indgår ikke i token, apply tjekker igen'
-          required: [locked]
+          required: [locked, missingShows]
           properties:
             locked: { type: boolean, description: 'Den aktive runde har sit udtræk; apply kræver mode' }
+            missingShows: { type: integer, description: 'Åbne manglende shows; ved mindst ét kan en låst runde opdateres (mode=update)' }
         token: { type: string, description: 'SHA-256 af planen; sendes med til apply' }
         summary: { $ref: '#/components/schemas/ShowImportCounts' }
         changes:
@@ -1462,6 +1518,23 @@ components:
               properties:
                 id: { type: integer, format: int64 }
                 name: { type: string }
+    MissingShow:
+      type: object
+      required: [id, artist, startDate, venue, city, note, createdAt, createdBy]
+      properties:
+        id: { type: integer, format: int64 }
+        artist:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+        startDate: { type: string, format: date }
+        venue: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        createdBy: { $ref: '#/components/schemas/UserRef' }
     ShowIds:
       type: array
       maxItems: 10000
@@ -1489,7 +1562,7 @@ components:
       type: object
       required: [type, assignee, dueAt, overdue, mine, counts]
       properties:
-        type: { type: string, enum: [round, corrections, checkup] }
+        type: { type: string, enum: [round, corrections, missingShows, checkup] }
         round:
           type: object
           description: Kun for round. Linker til /runde
@@ -1525,6 +1598,7 @@ components:
           properties:
             changes: { type: integer }
             corrections: { type: integer }
+            missingShows: { type: integer }
     Assignee:
       description: 'Aldrig null (constitution I). Uden ansvarlig koordinator er det rollen Administratorer.'
       oneOf:

@@ -2,6 +2,7 @@ import { ROUND_OPEN_HOUR, TIME_ZONE } from '../config/tasks.js';
 import { withTransaction } from '../db/pool.js';
 import { HttpError } from '../http/errors.js';
 import * as imports from '../repositories/imports.js';
+import * as missingShows from '../repositories/missingShows.js';
 import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
@@ -66,17 +67,24 @@ export async function byId(client, id, now) {
 // Once the active round has its extract, a new one would move changes under the coordinator's review
 const isLocked = (round) => Boolean(round?.approvals.upload.at);
 const LOCKED = 'Ugens runde er i gang, og udtrækket er uploadet. Start runden forfra for at uploade et nyt.';
+const NO_MISSING = 'Der er intet åbent manglende show, så ugens runde kan ikke opdateres. Start runden forfra for at uploade et nyt udtræk.';
 
 // What the import page offers before the upload; apply decides again under the import lock
 export async function importState(client) {
-  return { locked: isLocked(await rounds.active(client)) };
+  const { count } = await missingShows.openSummary(client);
+  return { locked: isLocked(await rounds.active(client)), missingShows: count };
 }
 
 // Under the import lock, before the import writes. restart reviews the round again from step 2, since
-// the new extract may change what was approved; what was sent goes on in its own round.
+// the new extract may change what was approved; what was sent goes on in its own round. update is for a
+// show reported missing: it keeps what is reviewed, and afterImport sends the round back if need be.
 export async function beforeImport(client, mode, actorUserId) {
   const round = await rounds.active(client, { lock: true });
   if (!isLocked(round)) return;
+  if (mode === 'update') {
+    if (!(await missingShows.openSummary(client)).count) throw conflict(NO_MISSING, []);
+    return;
+  }
   if (mode !== 'restart') throw conflict(LOCKED, []);
   await rounds.clearSteps(client, round.id, ['upload', 'review', 'corrections']);
   await showChanges.clearUnsentApprovals(client);
@@ -89,7 +97,11 @@ export async function afterImport(client, { upToDate, actorUserId, now }) {
   await rounds.openNow(client, now, TIME_ZONE, actorUserId);
   const round = await rounds.active(client, { lock: true });
   await rounds.setStep(client, round.id, 'upload', actorUserId);
-  if (upToDate && !round.approvals.review.at && (await rounds.quiet(client))) {
+  // A reviewed round that gets changes to review again goes back to step 2 (update)
+  if (round.approvals.review.at) {
+    const artists = await rounds.artists(client, round.id, false);
+    if (artists.some((a) => a.pending > 0)) await rounds.clearSteps(client, round.id, ['review', 'corrections']);
+  } else if (upToDate && (await rounds.quiet(client))) {
     await rounds.close(client, round.id, 'up_to_date', actorUserId);
   }
 }

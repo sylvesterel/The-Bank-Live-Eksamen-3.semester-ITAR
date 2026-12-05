@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { previewImport } from '../src/artists/import/planImport.js';
 import { getPool, query } from '../src/db/pool.js';
 import { upsertOpen } from '../src/repositories/corrections.js';
+import { insert as insertMissingShow } from '../src/repositories/missingShows.js';
 import { previewShowImport } from '../src/shows/import/planShowImport.js';
 import {
   api,
@@ -56,6 +57,11 @@ const openCorrection = async () => {
   const { id: showId } = await createShow();
   const correction = { showId, field: 'city', systemoneValue: 'Testby', correctedValue: 'Andenby', createdBy: null, applied: false };
   return { id: await upsertOpen(getPool(), correction) };
+};
+const missingShow = (target) => ({ artistId: target.artistId, startDate: '2031-01-01' });
+const openMissingShow = async () => {
+  const report = { ...missingShow(await createSetup()), venue: null, city: null, note: null, createdBy: null };
+  return { id: await insertMissingShow(getPool(), report) };
 };
 // Rounds in the state each operation needs. At most one round is active, so it is closed first.
 const insertRound = async (columns) => {
@@ -214,6 +220,9 @@ operations.push(
   { method: 'GET', path: '/api/corrections', expect: internal(200) },
   { method: 'POST', path: '/api/corrections/done', body: () => ({ ids: [999999] }), expect: coordinatorOnly(200) },
   { method: 'POST', path: '/api/corrections/:id/reject', target: openCorrection, body: () => reject, expect: coordinatorOnly(204) },
+  { method: 'GET', path: '/api/missing-shows', expect: internal(200) },
+  { method: 'POST', path: '/api/missing-shows', target: createSetup, body: missingShow, expect: coordinatorOnly(201) },
+  { method: 'POST', path: '/api/missing-shows/:id/close', target: openMissingShow, expect: coordinatorOnly(204) },
   { method: 'POST', path: '/api/agent-checkups/send', target: readyToSend, expect: internal(200) },
   { method: 'GET', path: '/api/tasks', expect: internal(200) },
   { method: 'GET', path: '/api/rounds/current', expect: internal(200) },

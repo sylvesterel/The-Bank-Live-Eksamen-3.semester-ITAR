@@ -1,5 +1,6 @@
 import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter } from '../config/tasks.js';
 import { openSummary } from '../repositories/corrections.js';
+import { openSummary as openMissingShows } from '../repositories/missingShows.js';
 import * as showChanges from '../repositories/showChanges.js';
 
 // Tasks are derived from the data on every read, so they can never drift from it (research.md §7).
@@ -24,6 +25,13 @@ export async function corrections(client, shown) {
   const { corrections: count, oldestCreatedAt } = await openSummary(client, shown);
   if (!count) return [];
   return [{ type: 'corrections', dueAt: dueAfter(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { corrections: count } }];
+}
+
+// Making the show in SystemOne is the same work as a correction there, so it has the same deadline
+export async function missingShows(client) {
+  const { count, oldestCreatedAt } = await openMissingShows(client);
+  if (!count) return [];
+  return [{ type: 'missingShows', dueAt: dueAfter(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { missingShows: count } }];
 }
 
 // agent is null without an active agent; the coordinator then answers for choosing one, and nobody

@@ -3,6 +3,7 @@ import { withTransaction } from '../../db/pool.js';
 import { HttpError, rethrowConflict } from '../../http/errors.js';
 import * as artists from '../../repositories/artists.js';
 import * as imports from '../../repositories/imports.js';
+import * as missingShows from '../../repositories/missingShows.js';
 import * as securityEvents from '../../repositories/securityEvents.js';
 import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
@@ -74,14 +75,16 @@ async function execute(client, resolved, work, actorUserId) {
     setupIds.set(systemoneName, await setups.insert(client, { artistId, name: setupName, systemoneName }));
   }
   const values = (row) => ({ ...row, setupId: setupIds.get(row.setup) });
-  // Only these shows get the setup's freelancers; every other show keeps its own (contract 10)
-  const copyFreelancers = [];
-
+  const created = [];
   for (const row of resolved.newRows) {
     const showId = await shows.insert(client, values(row));
     await showChanges.upsertKind(client, { showId, importId, kind: 'new' });
-    copyFreelancers.push(showId);
+    created.push(showId);
   }
+  await missingShows.resolveByShows(client, created, actorUserId);
+
+  // Only these shows get the setup's freelancers; every other show keeps its own (contract 10)
+  const copyFreelancers = [...created];
   for (const pair of resolved.pairs) {
     const showValues = values(pair.row);
     await applyPair(client, pair, work.pendingByShow.get(pair.show.id), showValues, importId);
