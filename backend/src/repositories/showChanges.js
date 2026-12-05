@@ -67,7 +67,7 @@ export async function approve(client, { stage, showIds = null, artistId = null, 
        FOR UPDATE OF c
      )
      UPDATE show_change SET ${set} FROM locked WHERE show_change.id = locked.id
-     RETURNING show_change.id, show_change.show_id AS "showId", show_change.kind`,
+     RETURNING show_change.id, show_change.show_id AS "showId", show_change.kind, show_change.round_id AS "roundId"`,
     [showIds, artistId, actorUserId],
   );
   return rows;
@@ -114,6 +114,18 @@ export async function openCheckups(client) {
      ORDER BY a.name, a.id`,
   );
   return rows;
+}
+
+// The artist is checked in the round once the agent has approved all it sent them (FR-026)
+export async function checkedInRound(client, artistId, roundId) {
+  const { rows } = await client.query(
+    `SELECT NOT EXISTS (
+       SELECT 1 FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+       WHERE st.artist_id = $1 AND c.round_id = $2 AND c.agent_approved_at IS NULL
+     ) AS checked`,
+    [artistId, roundId],
+  );
+  return rows[0].checked;
 }
 
 // An open check-up: changes sent to the agent and not yet approved by them (FR-018). Its round is the

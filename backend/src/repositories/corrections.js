@@ -108,3 +108,16 @@ export async function openSummary(client, { coordinator, roundIds }) {
   );
   return rows[0];
 }
+
+// FR-026, analyse M2: the artist's open agent corrections in the round that no mail has had yet
+export async function markNotified(client, artistId, roundId) {
+  const { rows } = await client.query(
+    `UPDATE correction c SET notified_at = now()
+     FROM show s JOIN setup st ON st.id = s.setup_id JOIN artist a ON a.id = st.artist_id
+     WHERE s.id = c.show_id AND st.artist_id = $1 AND c.round_id = $2 AND ${OPEN} AND c.notified_at IS NULL
+     RETURNING c.field_key AS field, c.systemone_value AS "systemoneValue", c.corrected_value AS "correctedValue",
+               s.start_date::text AS "startDate", s.venue, a.name AS "artistName"`,
+    [artistId, roundId],
+  );
+  return rows;
+}
