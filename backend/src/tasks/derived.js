@@ -1,4 +1,5 @@
-import { addWorkdays, REVIEW_WORKDAYS } from '../config/tasks.js';
+import { addWorkdays, CORRECTIONS_WORKDAYS, REVIEW_WORKDAYS } from '../config/tasks.js';
+import { openSummary } from '../repositories/corrections.js';
 import * as showChanges from '../repositories/showChanges.js';
 
 // Tasks are derived from the data on every read, so they can never drift from it (research.md §7).
@@ -8,4 +9,11 @@ export async function review(client) {
   const { changes, oldestImportAt } = await showChanges.awaitingCoordinator(client);
   if (!changes) return [];
   return [{ type: 'review', dueAt: addWorkdays(oldestImportAt, REVIEW_WORKDAYS), counts: { changes } }];
+}
+
+// One task for every open correction, agent ones included (FR-020)
+export async function corrections(client) {
+  const { corrections: count, oldestCreatedAt } = await openSummary(client);
+  if (!count) return [];
+  return [{ type: 'corrections', dueAt: addWorkdays(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { corrections: count } }];
 }

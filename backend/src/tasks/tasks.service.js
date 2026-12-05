@@ -10,7 +10,7 @@ const isMine = (assignee, user) => (assignee.kind === 'user' ? assignee.id === u
 export async function listTasks(client, user, now) {
   const { responsibleCoordinator: c } = await settings.get(client);
   const coordinator = c ? { kind: 'user', id: c.id, name: c.name } : ADMINS;
-  const tasks = await derived.review(client);
+  const tasks = [...(await derived.review(client)), ...(await derived.corrections(client))];
   return tasks.map(({ dueAt, ...task }) => ({
     ...task,
     assignee: coordinator,
