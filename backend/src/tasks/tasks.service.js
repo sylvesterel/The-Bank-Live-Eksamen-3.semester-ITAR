@@ -1,0 +1,21 @@
+import * as settings from '../repositories/settings.js';
+import * as derived from './derived.js';
+
+// Nothing may wait without someone answering for it (constitution I)
+const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
+
+const isMine = (assignee, user) => (assignee.kind === 'user' ? assignee.id === user.id : user.role === 'admin');
+
+// now is a parameter, so tests can place the clock where they need it
+export async function listTasks(client, user, now) {
+  const { responsibleCoordinator: c } = await settings.get(client);
+  const coordinator = c ? { kind: 'user', id: c.id, name: c.name } : ADMINS;
+  const tasks = await derived.review(client);
+  return tasks.map(({ dueAt, ...task }) => ({
+    ...task,
+    assignee: coordinator,
+    dueAt: dueAt.toISOString(),
+    overdue: now > dueAt,
+    mine: isMine(coordinator, user),
+  }));
+}

@@ -71,3 +71,13 @@ export async function approve(client, { stage, showIds = null, artistId = null, 
   );
   return rows;
 }
+
+// import_id is the latest import that touched the change, so a re-touched change counts from then
+export async function awaitingCoordinator(client) {
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS changes, min(i.imported_at) AS "oldestImportAt"
+     FROM show_change c JOIN show_import i ON i.id = c.import_id
+     WHERE c.coordinator_approved_at IS NULL`,
+  );
+  return rows[0];
+}

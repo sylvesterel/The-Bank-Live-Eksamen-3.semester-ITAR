@@ -499,6 +499,20 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /tasks:
+    get:
+      summary: Alle åbne opgaver med ansvarlig og frist; mine markerer brugerens egne (interne)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Task' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     session:
@@ -977,3 +991,58 @@ components:
         stage: { type: string, enum: [agent] }
         artistId: { type: integer, format: int64, minimum: 1 }
         showIds: { $ref: '#/components/schemas/ShowIds' }
+    Task:
+      type: object
+      required: [type, assignee, dueAt, overdue, mine, counts]
+      properties:
+        type: { type: string, enum: [monday, review, corrections, checkup] }
+        assignee:
+          description: 'Aldrig null (constitution I). Uden ansvarlig koordinator er det rollen Administratorer.'
+          oneOf:
+            - type: object
+              required: [kind, id, name]
+              properties:
+                kind: { type: string, enum: [user] }
+                id: { type: integer, format: int64 }
+                name: { type: string }
+            - type: object
+              required: [kind, role, name]
+              properties:
+                kind: { type: string, enum: [role] }
+                role: { type: string, enum: [admin] }
+                name: { type: string, enum: [Administratorer] }
+        dueAt: { type: string, format: date-time }
+        overdue: { type: boolean }
+        mine: { type: boolean, description: 'Brugeren er ansvarlig, eller er administrator ved rolle-ansvar' }
+        artist:
+          type: object
+          description: Kun for checkup
+          required: [id, name]
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+        missingAgent: { type: boolean, description: Kun for checkup }
+        steps:
+          type: object
+          description: Kun for monday
+          required: [upload, review, corrections, send]
+          properties:
+            upload: { type: boolean }
+            review: { type: boolean }
+            corrections: { type: boolean }
+            send: { type: boolean }
+        overdueCheckups:
+          type: array
+          description: Kun for monday
+          items:
+            type: object
+            required: [artistId, artistName, dueAt]
+            properties:
+              artistId: { type: integer, format: int64 }
+              artistName: { type: string }
+              dueAt: { type: string, format: date-time }
+        counts:
+          type: object
+          properties:
+            changes: { type: integer }
+            corrections: { type: integer }
