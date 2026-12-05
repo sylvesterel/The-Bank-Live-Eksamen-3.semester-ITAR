@@ -14,6 +14,16 @@ const menu = [
   { to: '/indstillinger', label: 'Indstillinger', role: 'admin' },
 ];
 
+const num = (i) => `/${String(i + 1).padStart(2, '0')}`;
+
+const matches = (item, pathname) =>
+  item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`);
+
+export function menuNum(pathname) {
+  const i = menu.findIndex((item) => matches(item, pathname));
+  return i === -1 ? '' : num(i);
+}
+
 export default function Layout() {
   const me = useOutletContext();
   const { logout, error } = useLogout();
@@ -36,14 +46,14 @@ export default function Layout() {
                 `-mx-2 flex items-center gap-3 border-b border-paper/15 px-2 py-3 ${isActive ? 'bg-mint font-medium text-ink' : 'hover:bg-paper/10'}`
               }
             >
-              <span className="w-7 text-[11px] opacity-60">/{String(i + 1).padStart(2, '0')}</span>
+              <span className="w-7 text-label opacity-60">{num(i)}</span>
               {item.label}
             </NavLink>
           ))}
         </nav>
 
         <div className="mt-auto flex flex-col gap-2.5 border-t border-paper/15 pt-5">
-          <span className="text-[11px] text-paper/60">Logget ind som</span>
+          <span className="text-label text-paper/60">Logget ind som</span>
           <span>
             {me.name}
             {me.roleName && ` — ${me.roleName}`}
