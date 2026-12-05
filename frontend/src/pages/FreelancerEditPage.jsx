@@ -8,7 +8,7 @@ import Field from '../components/Field.jsx';
 import PageHead from '../components/PageHead.jsx';
 import useList from '../useList.js';
 
-const deleteWarning = 'Alle oplysninger om personen slettes og kan ikke gendannes';
+const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
 
 export default function FreelancerEditPage() {
   const { id } = useParams();
@@ -18,6 +18,7 @@ export default function FreelancerEditPage() {
   const { list: freelancers, error: loadError } = useList('/api/freelancers');
   const freelancer = freelancers?.find((f) => String(f.id) === id);
   const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
   const back = `/freelancere/${id}`;
 
   async function request(method, body, to, notice) {
@@ -37,11 +38,6 @@ export default function FreelancerEditPage() {
     request('PATCH', body, back, 'Oplysningerne er gemt.');
   }
 
-  function remove() {
-    if (window.confirm(`Slet ${freelancer.name} permanent?\n\n${deleteWarning}.`)) {
-      request('DELETE', undefined, '/freelancere', `${freelancer.name} er slettet.`);
-    }
-  }
 
   return (
     <>
@@ -77,10 +73,21 @@ export default function FreelancerEditPage() {
             Aktiv
           </label>
           {/* Kun UX: backend afviser sletning fra alle andre end administratorer. */}
-          {me.role === 'admin' && (
-            <button type="button" onClick={remove} className="self-start cursor-pointer underline underline-offset-4 hover:bg-mint">
+          {me.role === 'admin' && !confirming && (
+            <button type="button" onClick={() => setConfirming(true)} className={`self-start ${textLink}`}>
               Slet permanent
             </button>
+          )}
+          {me.role === 'admin' && confirming && (
+            <p className="flex flex-wrap items-center gap-3 normal-case">
+              Slet {freelancer.name} permanent? Alle oplysninger om personen slettes og kan ikke gendannes.
+              <button type="button" className={textLink} onClick={() => request('DELETE', undefined, '/freelancere', `${freelancer.name} er slettet.`)}>
+                Slet
+              </button>
+              <button type="button" className={textLink} onClick={() => setConfirming(false)}>
+                Annullér
+              </button>
+            </p>
           )}
         </form>
       )}
