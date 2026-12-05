@@ -82,6 +82,31 @@ export async function awaitingCoordinator(client) {
   return rows[0];
 }
 
+// FR-024: an artist is ready when nothing of theirs awaits the coordinator and none of the coordinator's
+// corrections is open (blockedArtistIds); agent corrections run in parallel (BPMN). The row locks make
+// a concurrent approval wait for the send. Returns the artists whose changes were sent.
+export async function sendReady(client, blockedArtistIds) {
+  const { rows } = await client.query(
+    `WITH pending AS (
+       SELECT c.id, c.coordinator_approved_at, c.sent_to_agent_at, st.artist_id
+       FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+       WHERE c.agent_approved_at IS NULL
+       FOR UPDATE OF c
+     ), ready AS (
+       SELECT artist_id FROM pending
+       WHERE NOT artist_id = ANY($1)
+       GROUP BY artist_id
+       HAVING bool_and(coordinator_approved_at IS NOT NULL) AND bool_or(sent_to_agent_at IS NULL)
+     )
+     UPDATE show_change c SET sent_to_agent_at = now()
+     FROM pending p JOIN ready r USING (artist_id)
+     WHERE c.id = p.id AND p.sent_to_agent_at IS NULL
+     RETURNING p.artist_id AS "artistId"`,
+    [blockedArtistIds],
+  );
+  return [...new Set(rows.map((r) => r.artistId))];
+}
+
 // An open check-up: changes sent to the agent and not yet approved by them (FR-018)
 export async function inCheckup(client, showId) {
   const { rows } = await client.query(

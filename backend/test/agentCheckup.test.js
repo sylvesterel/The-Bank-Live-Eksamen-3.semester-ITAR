@@ -57,9 +57,9 @@ const events = async (key) =>
   (await rows(`SELECT count(*)::int AS n FROM security_event e JOIN security_event_type t ON t.id = e.type_id
                WHERE t.key = $1 AND e.actor_user_id = $2`, [key, employee.id]))[0].n;
 const sentPerArtist = () =>
-  rows(`SELECT st.artist_id AS id, count(c.sent_to_agent_at)::int AS sent
-        FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
-        GROUP BY st.artist_id ORDER BY st.artist_id`);
+  rows(`SELECT a.id, count(c.sent_to_agent_at)::int AS sent
+        FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id JOIN artist a ON a.id = st.artist_id
+        GROUP BY a.id ORDER BY a.name`);
 const checkups = async () => (await asEmployee('/api/tasks')).body.filter((t) => t.type === 'checkup');
 const link = (artistId) => `${getConfig().frontendOrigin}/opgaver/tjek-up/${artistId}`;
 
@@ -95,7 +95,7 @@ test('"Send til agenter" giver 409 uden ansvarlig koordinator og ændrer intet',
   await clearMail();
   const res = await send();
   assert.equal(res.status, 409);
-  assert.deepEqual(await sentPerArtist(), [{ id: testartist, sent: 0 }, { id: anden, sent: 0 }]);
+  assert.deepEqual(await sentPerArtist(), [{ id: anden, sent: 0 }, { id: testartist, sent: 0 }]);
   assert.equal(await events('agents_notified'), 0);
   assert.equal(await latestMail(), null);
 });
@@ -113,7 +113,7 @@ test('"Send til agenter" sender kun klare artister og mailer agenten, ellers koo
   await clearMail();
 
   assert.deepEqual((await send()).body, { artists: [{ artistId: testartist, assigneeUserId: agent.id, missingAgent: false }] });
-  assert.deepEqual(await sentPerArtist(), [{ id: testartist, sent: 8 }, { id: anden, sent: 0 }]);
+  assert.deepEqual(await sentPerArtist(), [{ id: anden, sent: 0 }, { id: testartist, sent: 8 }]);
   assert.equal(await events('agents_notified'), 1);
   const [monday] = await rows('SELECT outcome, closed_by FROM monday_task');
   assert.deepEqual(monday, { outcome: 'sent', closed_by: employee.id });

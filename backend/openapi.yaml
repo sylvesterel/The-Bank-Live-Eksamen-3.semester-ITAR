@@ -636,6 +636,31 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /agent-checkups/send:
+    post:
+      summary: 'Send til agenter: alle klare artister får en tjek-up og en mail til agenten, ellers koordinatoren (interne). 409 uden ansvarlig koordinator.'
+      responses:
+        '200':
+          description: 'De sendte artister; en artist uden aktiv agent er hos koordinatoren med missingAgent'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [artists]
+                properties:
+                  artists:
+                    type: array
+                    items:
+                      type: object
+                      required: [artistId, assigneeUserId, missingAgent]
+                      properties:
+                        artistId: { type: integer, format: int64 }
+                        assigneeUserId: { type: integer, format: int64 }
+                        missingAgent: { type: boolean }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /tasks:
     get:
       summary: Alle åbne opgaver med ansvarlig og frist; mine markerer brugerens egne (interne)
