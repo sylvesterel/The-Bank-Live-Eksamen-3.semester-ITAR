@@ -42,10 +42,10 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
   - `notes`, `stage`, `breakeven` (string \| null), `currency`, `visibility`
   - `agent: {id,name} | null`
   - `members: [{ freelancerId, name, email, phone, relation }]`
-  - `changes: [{ id, kind, field, oldValue, newValue, step: 'coordinator'|'ready'|'sent'|'approved', coordinatorApprovedBy?, agentApprovedBy? }]`
+  - `changes: [{ id, kind, field, label, oldValue, newValue, step: 'coordinator'|'ready'|'sent'|'approved', coordinatorApprovedBy?, agentApprovedBy? }]`
   - `corrections: Correction[]`
 - Terminologi: UI-teksten for `resolution = done` er altid "Rettet i SystemOne". Trinnet `ready` betyder godkendt af koordinator, ikke sendt.
-- **Correction**: `id`, `showId`, `field`, `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `applied` (bool: showet har allerede værdien, dvs. en agentrettelse), `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
+- **Correction**: `id`, `showId`, `field`, `label` (dansk, fra `fields.js`), `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `applied` (bool: showet har allerede værdien, dvs. en agentrettelse), `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
 - **Row** (en række i filen): `{ row, systemoneName, startDate, endDate, timeText, venue, city, fee }`. `row` er rækkenummeret, hvor overskriften er række 1.
 - **ShowRef** (et eksisterende show): `{ id, systemoneName, startDate, endDate, timeText, venue, city, fee }`.
 - **ShowImportPreview**:

@@ -244,7 +244,7 @@ description: "Tasks for 002-shows"
 - [ ] T019 [US2] Opret `backend/src/shows/shows.service.js` og `backend/src/shows/shows.route.js` med `GET /api/shows?artistId=`, `GET /api/shows/{id}` (404 hvis ukendt) og `GET /api/freelancers/{id}/shows`, alle med `requireInternal`.
   - `artistId` konverteres i handleren, fordi Express 5 ikke konverterer query-typer.
   - Beskriv dem i `backend/openapi.yaml` (`ShowListItem`, `ShowDetail`, `Correction`), og tilføj stierne til `requireAuth` i `app.js`.
-- [ ] T020 [P] [US2] Opret `frontend/src/pages/ShowsPage.jsx` (`/shows`):
+- [X] T020 [P] [US2] Opret `frontend/src/pages/ShowsPage.jsx` (`/shows`):
   - Én lang tabel med DAG, DATO, TID, VENUE, BY, ARTIST, SETUP og STATUS samt badges (Ny, Ændret, Mangler, Tilbage, Aflyst).
   - Kun ét filter, et artistvalg fra `/api/artists`.
   - Knappen "Importér udtræk" går til `/shows/import`.
@@ -252,7 +252,7 @@ description: "Tasks for 002-shows"
   Opret `frontend/src/pages/ShowPage.jsx` (`/shows/:id`) med alle felter inkl. honorar via `format.js`, setup og setup-tekst, agent, freelancere med relation og mail, afventende ændringer (fra → til) og rettelser.
 
   Registrér `/shows` og `/shows/:id` i `frontend/src/main.jsx`, og peg menupunktet "Shows" på `/shows`.
-- [ ] T021 [US2] Opret `frontend/src/pages/FreelancerPage.jsx` (efter T020, fordi begge ændrer `main.jsx`) (`/freelancere/:id`) med navn, kontakt, setups og shows fra `/api/freelancers/{id}/shows`. Lad navnene i `frontend/src/pages/FreelancersPage.jsx` linke hertil, og tilføj routen i `main.jsx`.
+- [X] T021 [US2] Opret `frontend/src/pages/FreelancerPage.jsx` (efter T020, fordi begge ændrer `main.jsx`) (`/freelancere/:id`) med navn, kontakt, setups og shows fra `/api/freelancers/{id}/shows`. Lad navnene i `frontend/src/pages/FreelancersPage.jsx` linke hertil, og tilføj routen i `main.jsx`.
 
 **Checkpoint**: Overblikket over shows virker.
 
