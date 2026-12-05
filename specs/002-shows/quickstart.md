@@ -37,7 +37,7 @@ make test     # inkl. matchShows, showImport, showApproval, corrections, permiss
    - **Forventet:** Samme shows.
 4. **Koordinatorgodkendelse (US3)**
    - Indstillinger → vælg administratoren som ansvarlig koordinator.
-   - Opgaver → "Godkend ændringer" (eller mandagsopgaven).
+   - Ugens runde (`/runde`) → trin 2.
    - **Forventet:** Tourplanformat per artist med "Ny" og fremhævede felter. Godkend ét show, så én artist, så alle.
 5. **Rettelse (US4)**
    - Ret tidspunktet på et show i overblikket.
@@ -54,9 +54,11 @@ make test     # inkl. matchShows, showImport, showApproval, corrections, permiss
    - **Forventet:** Showet viser den rettede værdi med det samme, rettelsen står i "Ret i SystemOne", og showene er "Godkendt", selvom rettelsen ikke er udført endnu (BPMN parallelt).
    - Upload et udtræk, der stadig har den gamle værdi.
    - **Forventet:** Agentens værdi står, og der kommer ingen ændring for feltet.
-7. **Mandagsopgave (US6)**
-   - `make test` dækker oprettelsen med et simuleret tidspunkt.
-   - Manuelt: når der ingen åben mandagsopgave er, og det er mandag efter kl. 07, viser Opgaver én mandagsopgave. "Spring over" lukker den. Afventende ændringer ligger stadig under "Godkend ændringer".
+7. **Ugens runde (US6)**
+   - `make test` dækker åbningen med et simuleret tidspunkt.
+   - Manuelt: Overblik viser den aktive runde med seks trin, hvem der godkendte, og frister.
+   - Godkend trin for trin på `/runde`. Et trin kan ikke godkendes, før betingelsen er opfyldt, og blockeren vises.
+   - "Spring over" findes kun før trin 4.
 8. **Rettigheder (SC-007)**
    - Log ind som freelancer, og kald `GET /api/shows`.
    - **Forventet:** 403.

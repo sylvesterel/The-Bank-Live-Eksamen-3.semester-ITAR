@@ -84,7 +84,7 @@ kræver **ingen nye dependencies**. Her står kun de valg, der er nye i 002.
 - **Rationale**: Det er 3NF (FR-003 i 001), fordi en status ville være afledt af tidsstemplerne, og hvem og hvornår skal alligevel gemmes (FR-016). En partiel unik indeks sikrer én afventende ændring per felt.
 - **Alternatives**: En statuskolonne plus tidsstempler kan komme ud af trit med hinanden.
 
-## 7. Opgaver beregnes, kun mandagsopgaven gemmes
+## 7. Opgaver beregnes, kun mandagsopgaven gemmes (erstattet af §12)
 
 - **Decision**: "Godkend ændringer", "Ret i SystemOne" og "Tjek-up" per artist beregnes ved læsning ud fra ændringer, rettelser og agenter (data-model.md, "Afledte værdier"). Kun `monday_task` er en tabel, fordi "sprunget over" og "ajourført" er beslutninger, ikke data.
 
