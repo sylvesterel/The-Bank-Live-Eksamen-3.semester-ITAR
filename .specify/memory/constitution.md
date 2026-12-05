@@ -12,7 +12,8 @@
 - Mennesket MUST bevares: intet sendes fuldautomatisk til artister, musikere eller crew. En
   medarbejder godkender før udsendelse og kan tilføje sin egen personlige tekst.
 - Korrekthed går forud for hastighed. Dato, tid, sted og honorar i en udsendt tourplan MUST
-  stemme med seneste import. En faktuel fejl i en udsendt plan er en kritisk fejl.
+  stemme med seneste import eller med en rettelse, som koordinatoren har bekræftet udført i
+  SystemOne. En faktuel fejl i en udsendt plan er en kritisk fejl.
 - Hver modtager MUST kun se de datoer, der er udgivet til dem. Honorar MUST aldrig vises for
   band, crew eller produktion.
 - Processen må ikke hænge: alt, der venter, MUST have en synlig ansvarlig og en frist. En
@@ -155,4 +156,4 @@ MAJOR ved fjernede eller omdefinerede principper, MINOR ved nye principper eller
 PATCH ved præciseringer. Kompleksitet, der bryder et princip, MUST begrundes eksplicit i
 den pågældende plan.
 
-**Version**: 2.2.1 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
+**Version**: 2.2.2 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-05
