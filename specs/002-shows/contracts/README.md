@@ -24,7 +24,7 @@ Følgende gælder alle endpoints:
 | `POST /corrections/{id}/reject` | Interne | `{ reason: string 1–500 }` | 204 | FR-019 |
 | `POST /agent-checkups/send` | Interne | (tom). Kræver en aktiv runde med trin 3 godkendt og en valgt koordinator (ellers 409 `ErrorWithBlockers`). Godkender trin 4, også når ingen artister er klar | `{ artists: [{ artistId, assigneeUserId, missingAgent: bool }] }`. 409 uden ansvarlig koordinator | FR-024, FR-025 |
 | `GET /rounds/current` | Interne | | `{ active: Round \| null, followUp: Round[], latest: Round \| null }`. `active` er den åbne runde før trin 4, `followUp` er åbne runder på trin 5–6, og `latest` er den senest lukkede | FR-031, FR-032, FR-038 |
-| `POST /rounds/{id}/steps/{step}/approve` | Interne | `step`: `review`, `corrections`, `checkups` eller `agentCorrections`. Body `{ confirm?: bool }`, påkrævet for `corrections`, når artister udskydes | 204. 409 `ErrorWithBlockers`, hvis betingelsen ikke er opfyldt, det forrige trin mangler, eller bekræftelsen mangler. 404, hvis runden ikke er åben | FR-032 |
+| `POST /rounds/{id}/steps/{step}/approve` | Interne | `step`: `review`, `corrections`, `checkups` eller `agentCorrections`. Body `{ confirm?: bool }`, påkrævet for `corrections`, når der er åbne koordinatorrettelser | 204. 409 `ErrorWithBlockers`, hvis betingelsen ikke er opfyldt, det forrige trin mangler, eller bekræftelsen mangler. 404, hvis runden ikke er åben | FR-032 |
 | `POST /rounds/{id}/skip` | Interne | | 204. 409 efter trin 4 | FR-033 |
 | `GET /rounds` | Interne | | `[{ id, weekStart, openedAt, outcome, closedAt, activeStep, sentAt }]`, nyeste først | FR-047 |
 | `GET /rounds/{id}` | Interne | | `Round` (også lukkede, skrivebeskyttet). 404 hvis ukendt | FR-047 |
@@ -76,11 +76,11 @@ Interne må alt i tabellen undtagen `PUT /settings` (kun administratorer) og `PO
   - `steps: [{ key: 'upload'|'review'|'corrections'|'send'|'checkups'|'agentCorrections', label, status: 'done'|'active'|'locked', approvedBy: {id,name}|null, approvedAt, canApprove: bool, blockers: string[], dueAt, overdue }]`. Trin 5 og 6 har den tidligste frist blandt artister og rettelser. `next` er en kort tekst om næste skridt.
   - `artists[].counts` følger artistens `state`:
     - `pending`: kun ændringer, der afventer koordinatoren.
-    - `hasCorrections` og `approved`: koordinatorgodkendte, ikke sendte ændringer.
+    - `approved`: koordinatorgodkendte, ikke sendte ændringer.
     - `sent`, `checked` og `released`: ændringer sendt i runden.
 
     `corrections` er åbne koordinatorrettelser før afsendelse og rundens åbne agentrettelser efter.
-  - `artists`: rundens artister, dvs. dem med ændringer, der afventer koordinatoren, eller med ændringer sendt i runden. Status efter data-model.md. `[{ artistId, name, state: 'pending'|'hasCorrections'|'approved'|'sent'|'checked'|'released', counts: { new, changed, missing, returned, corrections }, agent: {id,name}|null, checkupDueAt, checkupOverdue, releasedAt, releasedBy: {id,name}|null }]`
+  - `artists`: rundens artister, dvs. dem med ændringer, der afventer koordinatoren, eller med ændringer sendt i runden. Status efter data-model.md. `[{ artistId, name, state: 'pending'|'approved'|'sent'|'checked'|'released', counts: { new, changed, missing, returned, corrections }, agent: {id,name}|null, checkupDueAt, checkupOverdue, releasedAt, releasedBy: {id,name}|null }]`
 - **Task**:
   - `type`: `round` \| `corrections` \| `checkup`. `round` har `round: { id, activeStep, followUp: bool }` og linker til `/runde`. `corrections` findes kun for rettelser, som ingen rundes aktive trin viser
   - `assignee: { kind: 'user', id, name } | { kind: 'role', role: 'admin', name: 'Administratorer' }` (aldrig null, constitution I), `dueAt`, `overdue`, `mine`

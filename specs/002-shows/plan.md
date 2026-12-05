@@ -10,9 +10,7 @@ Shows kommer ind fra SystemOnes udtræk (.xlsx eller .csv) gennem samme importm�
 
 - **Dublettjek**: Showene har intet id, så en ren funktion, `matchShows`, parrer rækker og eksisterende shows på setup, startdato, venue og by. Den arbejder i trin med gensidig entydighed, så resultatet ikke afhænger af rækkefølgen. Usikre par bliver mulige match, som koordinatoren afgør.
 - **Ændringer**: Hver forskel gemmes som en `show_change` med tidsstempler for koordinatorens godkendelse, afsendelse til agent og agentens godkendelse.
-- **Rettelser**: De gemmes som `correction` og følger BPMN TO-BE (constitution v2.3.0):
-  - Koordinatorens rettelser opdaterer showet ved "Rettet i SystemOne" + OK, uden ny import.
-  - Agentens rettelser opdaterer showet straks og går parallelt til koordinatoren, så produktionen ikke venter.
+- **Rettelser**: De gemmes som `correction` og følger BPMN TO-BE (constitution v3.0.0): alle rettelser opdaterer showet straks og går parallelt til koordinatoren, der retter SystemOne, så produktionen ikke venter. "Rettet i SystemOne" + OK lukker rettelsen uden ny import.
 - **Opgaver og runde**: Ugens runde (`review_round`, se "Udvidelse 2026-12-05 (2)") gemmer trinenes godkendelser. Tjek-up og "Ret i SystemOne" beregnes ud fra data. Runden åbner mandag kl. 07 ved første opslag eller ved import (ingen scheduler).
 - **Artist og indstillinger**: Artister får en agent, og administratorer vælger den ansvarlige koordinator.
 - **Afgrænsning**: Ingen nye dependencies, ingen scheduler og intet sendes til band eller crew.
@@ -92,10 +90,10 @@ Disse fjernes:
 
 | Princip | Hvordan planen overholder det | Status |
 |---------|-------------------------------|--------|
-| I. SystemOne er sandheden (v2.3.0) | Showdata kommer fra import. Back Office' kopi ændres kun ved en bekræftet koordinatorrettelse eller en agentrettelse i tjek-up (BPMN). Alle rettelser ender i "Ret i SystemOne". Back Office skriver aldrig til SystemOne og ændrer aldrig synlighed. | ✅ |
+| I. SystemOne er sandheden (v3.0.0) | Showdata kommer fra import. Back Office' kopi ændres kun ved import eller rettelse; en rettelse står på showet, så snart den er foreslået (BPMN). Alle rettelser ender i "Ret i SystemOne". Back Office skriver aldrig til SystemOne og ændrer aldrig synlighed. | ✅ |
 | I. Ét udskifteligt importmodul | Showimportens grænse er `shows/import/readShowRows.js`. Fil-læsningen deles med artistimporten via `backend/src/import/`. Et API kan erstatte `readShowRows` uden ændringer i matching, plan og godkendelse. | ✅ |
 | I. Mennesket bevares | Intet sendes til artister, band eller crew. Kun interne tjek-up-mails sendes, efter at koordinatoren har trykket "Send til agenter". | ✅ |
-| I. Korrekthed (v2.3.0) | Matching er deterministisk og testet. Showværdier ændres kun af import, af agentens rettelse eller af en rettelse bekræftet udført i SystemOne. En import overskriver ikke en åben agentrettelse med den gamle værdi. | ✅ |
+| I. Korrekthed (v3.0.0) | Matching er deterministisk og testet. Showværdier ændres kun af import eller rettelse. En import overskriver ikke en åben rettelse med den gamle værdi. | ✅ |
 | I. Honorar | Alle interne ser honorar (afklaret 2026-12-05). Freelancere får 403. Reglen om honorar i udsendte tourplaner hører til udsendelsesfeaturen. | ✅ |
 | I. Processen må ikke hænge | Alle opgaver har en ansvarlig og en frist (beregnet). Rettelser kan afvises. Afsendelse sker per artist, så én artist ikke blokerer resten. Kollegaer kan løse andres opgaver. | ✅ |
 | II. Genbrug og én kilde | Importen genbruger `readTable`, `limits`, `importBody`, `tokenFor` og låsen. Kolonner, labels og parsere for showfelter ligger kun i `shows/fields.js`. Frister ligger kun i `config/tasks.js`. Tourplanformatet ligger kun i `TourplanTable.jsx`, og formatering kun i `format.js`. | ✅ |

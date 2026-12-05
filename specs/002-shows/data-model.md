@@ -227,13 +227,12 @@ Hvert trin er en kolonne og ikke en række i en trintabel, fordi trinene er fast
 - `checked`: alle rundens sendte ændringer er agentgodkendt.
 - `sent`: har sendte, ikke godkendte ændringer.
 - `pending`: har ændringer, der afventer koordinatoren.
-- `hasCorrections`: godkendt, men har åbne koordinatorrettelser, som venter på SystemOne.
 - `approved`: koordinatorgodkendt, ikke sendt.
 
 | Trin | Kan godkendes, når |
 |------|--------------------|
 | 2 Gennemgå | Trin 1 er godkendt, og ingen artist er `pending`. En artist kan godkendes, selvom den har åbne rettelser |
-| 3 Ret i SystemOne | Trin 2 er godkendt, og ingen artist er `pending`. Der er ingen ny godkendelse af artisterne. Artister, der stadig har åbne koordinatorrettelser, udskydes til næste runde. Godkendelsen kræver en bekræftelse, når der er sådanne artister (analyse H2) |
+| 3 Ret i SystemOne | Trin 2 er godkendt, og ingen artist er `pending`. Der er ingen ny godkendelse af artisterne. Åbne koordinatorrettelser står allerede på showene og fortsætter i opgaven "Ret i SystemOne". Godkendelsen kræver en bekræftelse, når der er nogen |
 | 4 Send | Trin 3 er godkendt. Godkendes af "Send til agenter", som sætter `round_id` på de koordinatorgodkendte, ikke sendte ændringer. Er ingen artister klar, sættes trin 4 alligevel, og trin 5–6 er opfyldt med det samme (analyse L2) |
 | 5 Tjek-up | Trin 4 er godkendt, og ingen ændring med `round_id` = runden mangler agentgodkendelse. Koordinatoren kan sende en tjekket artist videre før det (`round_artist`). Godkendelsen sender resten af de tjekkede artister videre |
 | 6 Agentrettelser | Trin 5 er godkendt, trin 5's betingelse holder stadig, og ingen åben agentrettelse har `round_id` = runden. Godkendelse lukker runden med `done`. Listen i trin 6 kan bruges, så snart der er agentrettelser (BPMN parallelt, analyse M1) |
