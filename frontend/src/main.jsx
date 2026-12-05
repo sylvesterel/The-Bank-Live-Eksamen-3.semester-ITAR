@@ -12,12 +12,14 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import RequireUser from './auth/RequireUser.jsx';
 import Layout from './components/Layout.jsx';
+import ArtistEditPage from './pages/ArtistEditPage.jsx';
 import ArtistImportPage from './pages/ArtistImportPage.jsx';
 import ArtistPage from './pages/ArtistPage.jsx';
 import ArtistsPage from './pages/ArtistsPage.jsx';
 import CheckupPage from './pages/CheckupPage.jsx';
 import CorrectionsPage from './pages/CorrectionsPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
+import FreelancerEditPage from './pages/FreelancerEditPage.jsx';
 import FreelancerPage from './pages/FreelancerPage.jsx';
 import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -44,8 +46,10 @@ const router = createBrowserRouter([
           { path: 'artister', element: <ArtistsPage /> },
           { path: 'artister/import', element: <ArtistImportPage /> },
           { path: 'artister/:id', element: <ArtistPage /> },
+          { path: 'artister/:id/rediger', element: <ArtistEditPage /> },
           { path: 'freelancere', element: <FreelancersPage /> },
           { path: 'freelancere/:id', element: <FreelancerPage /> },
+          { path: 'freelancere/:id/rediger', element: <FreelancerEditPage /> },
           { path: 'shows', element: <ShowsPage /> },
           { path: 'shows/import', element: <ShowImportPage /> },
           { path: 'shows/:id', element: <ShowPage /> },
