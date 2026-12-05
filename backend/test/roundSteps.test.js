@@ -78,11 +78,15 @@ test('trin 3 kan godkendes med bekræftelse; artisten med rettelser udskydes, og
   await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
   const testartist = await artistId('Testartist');
   await approveArtist(call, testartist);
+  // Review comes first: an artist with changes to review blocks step 2, also with an open correction
+  assert.deepEqual(await states(), [['Anden Artist', 'pending'], ['Testartist', 'approved']]);
+  assert.deepEqual((await as.approveStep(roundId, 'review')).body.error.blockers, ['1 artist mangler gennemgang: Anden Artist']);
+  await approveArtist(call, await artistId('Anden Artist'));
   assert.deepEqual(await states(), [['Anden Artist', 'hasCorrections'], ['Testartist', 'approved']]);
 
   const early = await as.send();
   assert.equal(early.status, 409);
-  assert.match(blockers(early), /Ret i SystemOne og godkend/);
+  assert.match(blockers(early), /Ret i SystemOne/);
 
   assert.equal((await as.approveStep(roundId, 'review')).status, 204);
   const unconfirmed = await as.approveStep(roundId, 'corrections');
@@ -106,6 +110,7 @@ test('trin 3 kan godkendes med bekræftelse; artisten med rettelser udskydes, og
 test('afsendelse uden klare artister godkender trin 4, og trin 5-6 kan godkendes med det samme (L2)', async () => {
   await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
   await as.correct(await showId('Kornhuset'), 'venue', 'Kornhuset Vejle');
+  await approveAllArtists(call);
   await as.approveStep(roundId, 'review');
   await as.approveStep(roundId, 'corrections', { confirm: true });
   const res = await as.send();
@@ -159,9 +164,9 @@ test("en artists tal følger dens tilstand: kun det, der venter på trinet, ikke
   const approved = await Promise.all(['Engsalen', 'Kornhuset', 'Skovbrynet Festival', 'Kulturkajen', 'Lysgården', 'Mølleladen'].map(showId));
   await call('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator', artistId: testartist, showIds: approved } });
   await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
-  assert.deepEqual(await counts(), { 'Anden Artist': ['hasCorrections', 3, 1], Testartist: ['pending', 2, 0] });
+  assert.deepEqual(await counts(), { 'Anden Artist': ['pending', 3, 1], Testartist: ['pending', 2, 0] });
 
-  await approveArtist(call, testartist);
+  await approveAllArtists(call);
   assert.deepEqual(await counts(), { 'Anden Artist': ['hasCorrections', 3, 1], Testartist: ['approved', 8, 0] });
 
   await rows('UPDATE correction SET applied_at = now()');

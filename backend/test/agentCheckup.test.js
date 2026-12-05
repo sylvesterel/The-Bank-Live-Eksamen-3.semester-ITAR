@@ -6,7 +6,6 @@ import { query } from '../src/db/pool.js';
 import {
   api,
   approveAllArtists,
-  approveArtist,
   clearMail,
   createEmployee,
   createFreelancer,
@@ -165,7 +164,7 @@ test('en ny afsendelse tilføjer til den åbne tjek-up og beholder fristen; en a
 
   // New changes for both artists; Anden Artist waits for a correction, so only Testartist is sent
   await importFile(csv.replace(';Herning;', ';Ikast;').replace(';Aalborg;', ';Nørresundby;'));
-  await approveArtist(asEmployee, testartist);
+  await approveAll();
   await asEmployee(`/api/shows/${await showId('Bryghusscenen')}/corrections`, {
     method: 'POST',
     body: { field: 'city', value: 'Kolding C', checkup: false },

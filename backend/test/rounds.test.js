@@ -3,10 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { getPool, query } from '../src/db/pool.js';
 import { listTasks } from '../src/tasks/tasks.service.js';
-import { api, approveAllArtists, approveArtist, createEmployee, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
+import { api, approveAllArtists, createEmployee, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
 import {
   ADMINS,
-  artistId,
   events,
   FRIDAY,
   importAt,
@@ -192,7 +191,7 @@ test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som 
   });
   assert.deepEqual(await tasksAt(MONDAY), [['round', task.round]]);
 
-  await approveArtist(call, await artistId('Testartist'));
+  await approveAllArtists(call);
   await as.approveStep(active.id, 'review');
   await as.approveStep(active.id, 'corrections', { confirm: true });
   // After step 3 the coordinator's correction is no round's to show

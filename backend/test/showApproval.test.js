@@ -64,19 +64,19 @@ test('koordinatoren godkender de viste shows for én artist og registrerer hvem 
   assert.deepEqual(show.changes.map((c) => [c.kind, c.step]), [['new', 'ready']]);
 });
 
-test('en artist med en åben koordinatorrettelse kan ikke godkendes, før den er rettet i SystemOne', async () => {
+// One approval: the open correction waits for SystemOne in step 3, and "Send til agenter" holds the
+// artist back until then (FR-024)
+test('en artist med en åben koordinatorrettelse kan godkendes, men sendes ikke, før den er rettet i SystemOne', async () => {
   const anden = await artistNamed('Anden Artist');
-  const { body: correction } = await asEmployee(`/api/shows/${await showId('Strandhallen')}/corrections`, {
+  await asEmployee(`/api/shows/${await showId('Strandhallen')}/corrections`, {
     method: 'POST',
     body: { field: 'city', value: 'Nørresundby', checkup: false },
   });
-  const res = await approveArtist(asEmployee, anden);
-  assert.equal(res.status, 409);
-  assert.match(res.body.error.message, /rettelser/);
-  assert.equal(await awaiting(), 11);
-
-  await asEmployee('/api/corrections/done', { method: 'POST', body: { ids: [correction.id] } });
   assert.deepEqual((await approveArtist(asEmployee, anden)).body, { approved: 3 });
+  assert.equal(await awaiting(), 8);
+
+  const { body: rounds } = await asEmployee('/api/rounds/current');
+  assert.deepEqual(rounds.active.artists.map((a) => [a.name, a.state]), [['Anden Artist', 'hasCorrections'], ['Testartist', 'pending']]);
 });
 
 test('at godkende noget, der ikke afventer koordinatoren, ændrer intet', async () => {

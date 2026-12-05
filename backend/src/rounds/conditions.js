@@ -5,7 +5,7 @@ import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter, ROUND_WORKDAYS } from
 export const STEPS = [
   { key: 'upload', label: 'Upload udtræk', next: 'Upload ugens udtræk fra SystemOne' },
   { key: 'review', label: 'Gennemgå ændringer', next: 'Gennemgå ændringerne artist for artist' },
-  { key: 'corrections', label: 'Ret i SystemOne og godkend', next: 'Ret i SystemOne, og godkend artisterne' },
+  { key: 'corrections', label: 'Ret i SystemOne', next: 'Ret rettelserne i SystemOne' },
   { key: 'send', label: 'Send til agenter', next: 'Send til agenterne' },
   { key: 'checkups', label: 'Agenternes tjek-up', next: 'Følg agenternes tjek-up' },
   { key: 'agentCorrections', label: 'Agentrettelser i SystemOne', next: 'Ret agenternes rettelser i SystemOne' },
@@ -17,17 +17,18 @@ const CLOSED = {
   skipped: 'Runden blev sprunget over',
 };
 
-// The order is data-model.md's: the round's own sends decide before anything else
+// The round's own sends decide before anything else. Review comes before SystemOne: the coordinator
+// approves an artist with open corrections, which then only wait for SystemOne (step 3).
 function stateOf(a) {
   if (a.sent && !a.unchecked) return 'checked';
   if (a.unchecked) return 'sent';
-  if (a.coordinatorCorrections) return 'hasCorrections';
   if (a.pending) return 'pending';
+  if (a.coordinatorCorrections) return 'hasCorrections';
   return 'approved';
 }
 
 // Which of rounds.artists' kind counts an artist's state shows: the work that state stands for
-const STAGE = { pending: 'pending', hasCorrections: 'pending', approved: 'approved', sent: 'sent', checked: 'sent' };
+const STAGE = { pending: 'pending', hasCorrections: 'approved', approved: 'approved', sent: 'sent', checked: 'sent' };
 
 const iso = (date) => date?.toISOString() ?? null;
 const earliest = (dates) => dates.filter(Boolean).sort((a, b) => a - b)[0] ?? null;
