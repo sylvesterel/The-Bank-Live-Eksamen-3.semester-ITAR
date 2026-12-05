@@ -8,7 +8,7 @@ import './index.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import RequireUser from './auth/RequireUser.jsx';
 import Layout from './components/Layout.jsx';
@@ -23,7 +23,7 @@ import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MyShowsPage from './pages/MyShowsPage.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
-import ReviewPage from './pages/ReviewPage.jsx';
+import RoundPage from './pages/RoundPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import ShowImportPage from './pages/ShowImportPage.jsx';
 import ShowPage from './pages/ShowPage.jsx';
@@ -40,6 +40,7 @@ const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { index: true, element: <OverviewPage /> },
+          { path: 'runde', element: <RoundPage /> },
           { path: 'artister', element: <ArtistsPage /> },
           { path: 'artister/import', element: <ArtistImportPage /> },
           { path: 'artister/:id', element: <ArtistPage /> },
@@ -49,7 +50,7 @@ const router = createBrowserRouter([
           { path: 'shows/import', element: <ShowImportPage /> },
           { path: 'shows/:id', element: <ShowPage /> },
           { path: 'opgaver', element: <TasksPage /> },
-          { path: 'opgaver/godkend', element: <ReviewPage /> },
+          { path: 'opgaver/godkend', element: <Navigate to="/runde" replace /> },
           { path: 'opgaver/ret', element: <CorrectionsPage /> },
           { path: 'opgaver/tjek-up/:artistId', element: <CheckupPage /> },
           {
