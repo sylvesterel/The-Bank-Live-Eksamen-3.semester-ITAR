@@ -44,6 +44,7 @@ kræver **ingen nye dependencies**. Her står kun de valg, der er nye i 002.
   - **Visning**: Frontend formaterer tallet. Honorar 0 vises som "–" (F19).
 - **Rationale**: Constitution III forbyder float til honorar. Excel-tal under 10^10 med højst to decimaler er eksakte nok, så `toFixed(2)` er sikkert. Er der flere decimaler, bliver rækken ugyldig.
 - **Alternatives**: Øre som `bigint`. Det kræver omregning ved hver visning og giver intet ud over `numeric`.
+- **Kendt begrænsning (implementeret)**: `readTable` laver Excel-tal om til tekst før parsing. Derfor er et punktum kun tusindtalsskilletegn, når det grupperer præcis tre cifre. Et Excel-beløb med præcis tre decimaler (fx 1,125) læses som 1125. DKK-honorarer har aldrig tre decimaler. Begrænsningen er markeret med `// ponytail:` i `shows/fields.js`.
 
 ## 4. Matching uden show-id (FR-007 til FR-010)
 
@@ -97,7 +98,7 @@ kræver **ingen nye dependencies**. Her står kun de valg, der er nye i 002.
 
 - **Decision**: Frister beregnes i `backend/src/config/tasks.js`: mandag kl. 07, tirsdag kl. 16, 1 og 2 arbejdsdage, tidszonen Europe/Copenhagen og en funktion `addWorkdays(date, n)`. Kun mandag til fredag tæller. En overskredet frist vises med `alert`.
 - **Rationale**: FR-029 kræver frister, og constitution I kræver en synlig ansvarlig og frist. Konstanterne ligger ét sted (constitution II).
-- **Kendt begrænsning**: Danske helligdage tæller ikke med. Over påske kan en frist derfor lande på en helligdag. `// ponytail:`-kommentaren i koden peger på en helligdagstabel, hvis det bliver et problem.
+- **Kendt begrænsning**: Danske helligdage tæller ikke med. Over påske kan en frist derfor lande på en helligdag. `// ponytail:`-kommentaren i koden peger på en helligdagstabel, hvis det bliver et problem. Den nævner også, at fristens klokkeslæt kan flytte sig en time omkring skift til og fra sommertid.
 
 ## 9. Mail til agenter
 

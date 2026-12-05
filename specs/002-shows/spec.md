@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Vi skal lave næste feature med specify som er shows. Som medarbejder skal man kunne uploade en CSV/XSLX fil som en masse import. Det er vigtigt, at der ikke laver dubletter, men krydstjekkes på eksisterende shows på mere end et parameter. Det er nemlig ikke usandsynligt at et show skifter attributter i løbet af forskellige uploads. Shows skal være en lang liste med alle shows, man skal kunne åbne det enkelte show, se artist setup og hvilke freelancere som er knyttet til det show. Man skal i show listen kun filtrere på artist niveau, og på freelancer skal man kunne åbne freelanceren og se de shows som de er tilknyttet. Mellem hver upload/import sker der ændringer eller tilføjelser, de skal gemmes som nyt eller ændret. Når man har uploadet skal man trykke ok, og så skal der være en opgave fane, hvor man skal godkende tilføjelser eller ændringer, enten på en gang eller hver enkelt. Overblikket skal vise show data på en gang, ligesom tourplan-PDF'en. Hvis man vælger at ændre i nogen af dem, skal systemet huske ændringerne, og når man har godkendt alt, skal der komme en liste med alle ændringer, så man kan rette dem i SystemOne. De skal godkendes og derefter sendes videre til næste led. Om mandagen skal der være en opgave til en person (valgt i indstillinger): upload ny data, godkend, ret og godkend. Efter sidste godkendelsesrunde sendes tjek-ups til artisternes agenter (hver artist skal have en ansvarlig agent, som er en medarbejder), som skal godkende. De kan komme med rettelser direkte i systemet, og som før skal der være en liste til den ansvarlige koordinator med det, der skal rettes i SystemOne."
 

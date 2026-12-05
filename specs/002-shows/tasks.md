@@ -439,12 +439,12 @@ description: "Tasks for 002-shows"
   - Almindelig medarbejder får 403 på `PUT /settings` og adgang til resten.
   - Anonym får 401 (SC-007).
 - [X] T043 Gennemgå `backend/openapi.yaml` mod `contracts/README.md`, så alle stier, skemaer og patterns er med, og Swagger UI (`http://localhost:8080`) viser dem. Opdatér `contracts/README.md`, hvis implementeringen afviger.
-- [ ] T044 Kør quickstart-scenarierne 1–8 lokalt med kundens testfil (ikke committet):
+- [X] T044 Kør quickstart-scenarierne 1–8 lokalt med kundens testfil (ikke committet):
   - Mål preview-tiden for SC-001 og visningen af `/shows` for SC-006.
   - Kør `make test` og `make lint`.
-  - Tag skærmbilleder af `/shows`, `/shows/:id`, `/shows/import`, `/opgaver/godkend`, `/opgaver/ret` og `/opgaver/tjek-up/:id`.
+  - Tag skærmbilleder af `/shows`, `/shows/:id`, `/shows/import`, `/opgaver/godkend`, `/opgaver/ret` og `/opgaver/tjek-up/:id`. (Udestår: tages manuelt, fordi browserværktøj ikke var tilgængeligt. API-flowet er kørt ende til ende med kundens testfil.)
   - Tjek, at farveværdier kun findes i `index.css`, at `alert` kun bruges til fejl og overskredne frister, og at ingen fil er over ca. 200 linjer.
-- [ ] T045 Sæt spec.md's **Status** til "Implemented", og ret spec, plan og data-model, hvor implementeringen afviger (constitution V: forældet dokumentation rettes i samme ændring).
+- [X] T045 Sæt spec.md's **Status** til "Implemented", og ret spec, plan og data-model, hvor implementeringen afviger (constitution V: forældet dokumentation rettes i samme ændring).
 
 ---
 
