@@ -109,7 +109,7 @@ kræver **ingen nye dependencies**. Her står kun de valg, der er nye i 002.
 
 - **Decision**: Hvornår showet ændres, afhænger af, hvem der retter:
   - **Koordinatorens rettelse** ændrer showet ved "Rettet i SystemOne" + "OK" ("Ret SystemOne og Back Office").
-  - **Agentens rettelse** ændrer showet straks ("Lav rettelser i Back office"), og `applied_at` sættes. Om det er en agentrettelse, afgør serveren: showet har sendte, ikke agentgodkendte ændringer. Klienten bestemmer det ikke.
+  - **Agentens rettelse** ændrer showet straks ("Lav rettelser i Back office"), og `applied_at` sættes. Om det er en agentrettelse, afgøres af konteksten: rettelsen er sendt fra tjek-up-siden med `checkup: true`. Serveren verificerer, at showet er i en åben tjek-up (ellers 409). En koordinator, der retter et andet felt på samme show fra godkendelsessiden, laver derfor stadig en koordinatorrettelse (analyse C1).
 
   Begge rettelser parses med feltets parser fra `fields.js` og ændres under importlåsen. Ingen af dem laver en `show_change`.
 

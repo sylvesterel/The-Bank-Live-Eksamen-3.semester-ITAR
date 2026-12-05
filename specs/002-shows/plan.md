@@ -112,7 +112,8 @@ backend/
 │   │   │   ├── readShowRows.js        + fil → gyldige rækker + fejl (udskiftelig grænse)
 │   │   │   ├── matchShows.js          + ren matching (FR-007–FR-010)
 │   │   │   ├── planShowImport.js      + rækker + DB → forhåndsvisning + token
-│   │   │   ├── applyShowImport.js     + lås, genberegn, valg, skriv shows, ændringer, rettelser lukket af import
+│   │   │   ├── applyShowImport.js     + lås, genberegn, valg, skriv shows og ændringer
+│   │   │   ├── applyCorrections.js    + samspil med åbne rettelser ved import (holder applyShowImport < 200 linjer)
 │   │   │   └── showImport.route.js    + preview / apply
 │   │   ├── shows.route.js / shows.service.js       + liste, detalje, freelancerens shows
 │   │   ├── changes.route.js / changes.service.js   + godkend (koordinator, agent)
@@ -120,7 +121,8 @@ backend/
 │   │   └── checkups.route.js / checkups.service.js + send til agenter (+ mail efter commit)
 │   ├── tasks/
 │   │   ├── tasks.route.js             + GET /tasks, POST /tasks/monday/skip
-│   │   ├── tasks.service.js           + beregnede opgaver
+│   │   ├── tasks.service.js           + samler opgaver, ansvarlig og frister
+│   │   ├── derived.js                 + beregnede opgaver: review, corrections, checkup
 │   │   └── mondayTask.js              + ensureMondayTask(now), luk ved send, ajourført og spring over
 │   ├── settings/settings.route.js / settings.service.js  + GET/PUT /settings
 │   ├── repositories/                  + shows.js, showChanges.js, corrections.js, settings.js, mondayTasks.js
@@ -156,7 +158,9 @@ frontend/src/
 - **Valg af mulige match**: Valideres mod den genberegnede plan. Et `showId`, der ikke er kandidat, giver 400, ikke 404. Det må ikke afsløre, om showet findes.
 - **Lås**: Import, "rettelse udført" og "send til agenter" tager `imports.lock`. Godkendelser bruger rækkelåse (`FOR UPDATE`) på de berørte `show_change`.
 - **Afsendelse**: "Send til agenter" sætter `sent_to_agent_at` og lukker mandagsopgaven i én transaktion. Mails sendes bagefter, én per artist, og fejl logges uden at blive vist som 500.
-- **Rettelse oprettet**: Værdien parses med feltets parser og gemmes i normaliseret form. Ugyldig værdi giver 400 med feltets label. Serveren afgør, om det er en agentrettelse (showet er i en åben tjek-up). I så fald sættes showet straks under importlåsen.
+- **Rettelse oprettet**: Værdien parses med feltets parser og gemmes i normaliseret form. Ugyldig værdi giver 400 med feltets label. `checkup: true` er kun tilladt for shows i en åben tjek-up (ellers 409). Så sættes showet straks under importlåsen. En erstattet rettelse bevarer `systemone_value`.
+- **Ansvarlig**: En opgave står aldrig uden ansvarlig. Uden valgt koordinator er det rollen "Administratorer".
+- **Mandagsopgaven**: `ensureMondayTask` kaldes i `GET /tasks`, i `applyShowImport` og i "Send til agenter", så en import eller afsendelse om mandagen aldrig efterlader en hængende opgave.
 - **Rettigheder**: Freelancere afvises af `requireInternal` på alle nye routere. `PUT /settings` kræver også `requireAdmin`. Agentvalg og koordinatorvalg tjekker i service-laget, at brugeren er en aktiv medarbejder.
 
 ## Complexity Tracking

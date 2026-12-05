@@ -13,12 +13,12 @@ Følgende gælder alle endpoints:
 | Metode og sti | Adgang | Request | Svar | Krav |
 |---------------|--------|---------|------|------|
 | `POST /show-imports/preview` | Interne | Rå fil (csv/xlsx, ≤ 2 MB) | `ShowImportPreview` | FR-001–FR-012 |
-| `POST /show-imports/apply?token=&matches=` | Interne | Rå fil. `token`: `^[0-9a-f]{64}$`. `matches`: `^(\d+:(\d+\|new))(,\d+:(\d+\|new))*$` (valgfri) | `ShowImportSummary`. 409 ved ændret data | FR-006, FR-009 |
-| `GET /shows?artistId=` | Interne | `artistId` valgfri | `ShowListItem[]` i dato- og tidsorden | US2, FR-034 |
+| `POST /show-imports/apply?token=&matches=` | Interne | Rå fil. `token`: `^[0-9a-f]{64}$`. `matches`: `^(\d+:(\d+\|new))(,\d+:(\d+\|new))*$`, maxLength 4000 (valgfri) | `ShowImportSummary`. 409 ved ændret data | FR-006, FR-009 |
+| `GET /shows?artistId=` | Interne | `artistId` valgfri, pattern `^[1-9][0-9]{0,17}$` | `ShowListItem[]` i dato- og tidsorden | US2, FR-034 |
 | `GET /shows/{id}` | Interne | | `ShowDetail` | US2 |
 | `GET /freelancers/{id}/shows` | Interne | | `ShowListItem[]` | US2-4 |
-| `POST /show-changes/approve` | Interne | `{ stage: 'coordinator'\|'agent', showIds?: int[], artistId?: int }`. Uden `showIds` og `artistId` godkendes alt i trinnet | `{ approved: int }` | FR-015, FR-016 |
-| `POST /shows/{id}/corrections` | Interne | `{ field: ShowFieldKey, value: string }` | `Correction` (201). 400, hvis værdien ikke kan parses | FR-018, FR-019 |
+| `POST /show-changes/approve` | Interne | `oneOf`: `{ stage: 'coordinator', showIds?: int[], artistId?: int }` (uden begge godkendes alt, der afventer koordinatoren) eller `{ stage: 'agent', artistId: int, showIds?: int[] }` (`artistId` påkrævet, kun artistens tjek-up) | `{ approved: int }` | FR-015, FR-016 |
+| `POST /shows/{id}/corrections` | Interne | `{ field: ShowFieldKey, value: string (maxLength 2000), checkup: boolean }` | `Correction` (201). 400, hvis værdien ikke kan parses. 409, hvis `checkup: true` og showet ikke er i en åben tjek-up | FR-018, FR-019 |
 | `GET /corrections` | Interne | | Åbne `Correction[]` med show og artist | FR-020 |
 | `POST /corrections/done` | Interne | `{ ids: int[] }` (min 1) | `{ done: int }` | FR-020, FR-021 |
 | `POST /corrections/{id}/reject` | Interne | `{ reason: string 1–500 }` | 204 | FR-019 |
@@ -42,16 +42,17 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
   - `notes`, `stage`, `breakeven` (string \| null), `currency`, `visibility`
   - `agent: {id,name} | null`
   - `members: [{ freelancerId, name, email, phone, relation }]`
-  - `changes: [{ id, kind, field, oldValue, newValue, step: 'coordinator'|'agent'|'sent'|'approved', coordinatorApprovedBy?, agentApprovedBy? }]`
+  - `changes: [{ id, kind, field, oldValue, newValue, step: 'coordinator'|'ready'|'sent'|'approved', coordinatorApprovedBy?, agentApprovedBy? }]`
   - `corrections: Correction[]`
+- Terminologi: UI-teksten for `resolution = done` er altid "Rettet i SystemOne". Trinnet `ready` betyder godkendt af koordinator, ikke sendt.
 - **Correction**: `id`, `showId`, `field`, `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `applied` (bool: showet har allerede værdien, dvs. en agentrettelse), `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
 - **ShowImportPreview**: `token`, `summary { new, changed, missing, returned, possible, newSetups }`, `changes { new: Row[], changed: [{ row, showId, fields: [{ field, from, to }] }], missing: ShowRef[], returned: ShowRef[], newSetups: string[] }`, `possible: [{ row, candidates: ShowRef[] }]`, `warnings: string[]` (FR-005, partial export), `errors: [{ row, message }]`.
 - **ShowImportSummary**: `summary` som ovenfor og `upToDate: bool` (FR-032).
 - **Task**:
   - `type`: `monday` \| `review` \| `corrections` \| `checkup`
-  - `assignee: {id,name} | null`, `dueAt`, `overdue`, `mine`
+  - `assignee: { kind: 'user', id, name } | { kind: 'role', role: 'admin', name: 'Administratorer' }` (aldrig null, constitution I), `dueAt`, `overdue`, `mine`
   - `artist?: {id,name}` og `missingAgent?: bool` for checkup
-  - `steps?: {upload,review,corrections,send: bool}` for monday
+  - `steps?: {upload,review,corrections,send: bool}` og `overdueCheckups?: [{artistId, artistName, dueAt}]` for monday
   - `counts: { changes?, corrections? }`
 
 ## Frontend-routes (UI-kontrakt)

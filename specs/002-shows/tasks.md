@@ -65,7 +65,7 @@ description: "Tasks for 002-shows"
 
   Advisory-låsen flyttes fra `repositories/artists.js` (`lockImports`) til `backend/src/repositories/imports.js` som `lock(client)` med én fast nøgle (`hashtext('import')`).
 
-  Opdatér alle kaldere: `artists/import/*.js`, `backend/src/app.js:8` og `backend/test/permissions.test.js:3`. Kør `artistImport.test.js` og `permissions.test.js`. De skal være grønne uden ændringer i testene.
+  Opdatér alle kaldere: `artists/import/*.js` og `backend/src/app.js:8`. `backend/test/permissions.test.js:3` importerer `previewImport` fra `artists/import/planImport.js`, som bliver liggende. Tjek den, men den skal normalt ikke ændres. Kør `artistImport.test.js` og `permissions.test.js`. De skal være grønne uden ændringer i testene.
 - [ ] T002 Udvid `readTable` i `backend/src/import/readTable.js`, så en `Date`-celle fra `read-excel-file` bliver til `YYYY-MM-DD` (UTC-komponenter) før `String(...)`. Andre celler er uændrede. Artistimporten påvirkes ikke, fordi den ikke har datoer.
 - [ ] T003 [P] Opret syntetiske fixtures i `backend/test/fixtures/` uden rigtige persondata. Brug kolonnerne fra FR-001 og artisterne "Testartist - Band", "Testartist - Duo" og "Anden Artist - Band":
   - `shows.csv` (UTF-8, `;`, BOM), ca. 12 rækker, alle med datoer i 2030. Skal indeholde:
@@ -76,7 +76,7 @@ description: "Tasks for 002-shows"
     - Slut Dato tom
     - en tom sidste række
   - `shows.xlsx` med samme indhold, hvor Start Dato og Slut Dato er rigtige datoceller i én række og Excel-serienumre uden datoformat i en anden. Generér den med `write-excel-file` i en midlertidig container (`docker run --rm node:26-alpine …`). Den må ikke blive en dependency, og kun filen committes.
-  - `shows-invalid.csv` med: manglende Artist, Artist uden " - ", "ugyldig" som Start Dato, Slut Dato før Start Dato, Honorar "abc" og Artist "testartist - band", der kun afviger i store og små bogstaver.
+  - `shows-invalid.csv` med: manglende Artist, Artist uden " - ", "ugyldig" som Start Dato, Slut Dato før Start Dato, Honorar "abc" Artist "testartist - band" (afviger kun i store og små bogstaver fra et SystemOne-navn) og "TESTARTIST - Trio" (nyt setup, men artistnavnet afviger kun i store og små bogstaver).
 
 **Checkpoint**: Artistimporten virker uændret, og showimporten har sine byggesten.
 
@@ -119,7 +119,7 @@ description: "Tasks for 002-shows"
   - mandagsopgave kl. 07, frist tirsdag kl. 16
   - `REVIEW_WORKDAYS = 1`, `CORRECTIONS_WORKDAYS = 1`, `CHECKUP_WORKDAYS = 2`
   - `addWorkdays(date, n)` (kun mandag til fredag) med en `// ponytail:`-kommentar om, at danske helligdage ikke tælles (research.md §8).
-- [ ] T006 [P] Opret `backend/src/shows/fields.js`, feltregistret og den eneste kilde til showfelter. Hvert felt har `key` (= `show_field.key`), `column` (kolonne på `show`), `header` (kolonnenavn i filen), `label` (dansk), `parse(text) → { value } | { error }` og `display(value) → string`. Parsere:
+- [ ] T006 Opret `backend/src/shows/fields.js` (efter T004, fordi længdegrænserne skal stemme med migrationen), feltregistret og den eneste kilde til showfelter. Hvert felt har `key` (= `show_field.key`), `column` (kolonne på `show`), `header` (kolonnenavn i filen), `label` (dansk), `parse(text) → { value } | { error }` og `display(value) → string`. Parsere:
   - **Dato**: `YYYY-MM-DD`, `D.M.YYYY` (også `-` og `/`) og Excel-serienumre (heltal 20000–80000, dag 0 = 1899-12-30).
   - **Beløb**: tusindtalspunktum fjernes, og komma bliver punktum. Regex `^\d{1,10}(\.\d{1,2})?$`. Resultatet er en tekst som "42500.00", aldrig float. Tom honorar = "0.00", tom breakeven = null.
   - **Tekst**: trim, tom → null, og længdegrænserne fra T004.
@@ -162,7 +162,10 @@ description: "Tasks for 002-shows"
   - Preview af `shows.csv` og `shows.xlsx` giver samme plan, og databasen er uændret.
   - Apply med token opretter shows, setups for ukendte SystemOne-navne og `new`-ændringer. Samme fil igen giver 0 ændringer og `upToDate`.
   - En fil med flyttet dato og ændret tidspunkt giver `changed` med felter og gammel og ny værdi. Ændres feltet igen før godkendelse, er der stadig én ændring med oprindelig `old_value`. Ændres det tilbage, forsvinder ændringen.
-  - Et kommende show, der mangler i filen, bliver `presence = 'missing'` med en `missing`-ændring. Shows i fortiden markeres ikke.
+  - Et kommende show, der mangler i filen, bliver `presence = 'missing'` med en `missing`-ændring. Shows i fortiden og aflyste shows markeres ikke.
+  - Matches et `missing`-show igen før agentgodkendelse, slettes ændringen, og `presence = 'present'`. Matches et aflyst show, giver det `returned` og `presence = 'present'`.
+  - Et show med afventende `new` og ændrede felter i næste import får ingen `changed`-rækker (FR-014).
+  - Venue- og setup-skift giver `changed` og ingen dubletter (SC-002).
   - Mere end 10 % manglende giver en advarsel i `warnings`.
   - Mulige match kræver `matches`: uden giver 400, et show, der ikke er kandidat, giver 400, og et gyldigt valg virker.
   - `shows-invalid.csv` giver `errors` med rækkenumre og grunde, og apply giver 400.
@@ -192,13 +195,13 @@ description: "Tasks for 002-shows"
   - `upsertChanged(client, { showId, importId, field, oldValue, newValue })`. Opdaterer en afventende række (`agent_approved_at IS NULL`) og nulstiller `coordinator_approved_*` og `sent_to_agent_at` (FR-014).
   - `deletePending(client, showId, kind, field)`, `insertKind(client, …)` til new, missing og returned, og `pendingFor(client, showIds)`.
 
-  Udvid `backend/src/repositories/setups.js` med `findBySystemoneNames` og brug eksisterende `insert`, hvis den findes.
+  Udvid `backend/src/repositories/setups.js` med `findBySystemoneNames(client, names)`, der matcher på `lower(systemone_name)` og returnerer det gemte navn, og `backend/src/repositories/artists.js` med `findByNamesInsensitive` (`lower(name)`). Brug eksisterende `insert`.
 - [ ] T014 [US1] Opret `backend/src/shows/import/planShowImport.js` med `readShowPlan(client, buffer, today)`, som returnerer `{ token, summary, changes, possible, warnings, errors }` efter `ShowImportPreview`:
   - `readShowRows` → kandidater → `matchShows` → diff per felt med `fields.js` (`display` til `from` og `to`).
   - Det, der matcher den afventende ændrings `old_value`, giver ingen ændring.
   - Nye setups, missing og returned beregnes.
   - Advarsel ved > 10 % manglende kommende shows (FR-005).
-  - En Artist, der kun i store og små bogstaver afviger fra et eksisterende SystemOne-navn, giver en fejlrække (FR-004).
+  - Et SystemOne-navn eller artistnavn, der kun i store og små bogstaver afviger fra et eksisterende, giver en fejlrække (FR-004).
   - Token = `tokenFor` af planen med sorterede lister.
 
   Funktionen ændrer intet. Eksportér `previewShowImport(buffer)`.
@@ -207,7 +210,7 @@ description: "Tasks for 002-shows"
   2. `readShowPlan` igen. Fejl giver 400, og et andet token giver 409.
   3. Parse og validér `matches` mod `possible`: præcis dækning, kandidat og intet show to gange. Ellers 400 uden at afsløre, om et show findes.
   4. Opret `show_import`, nye setups og artister (som artistimporten), nye shows med `new`.
-  5. Opdatér matchede felter med `upsertChanged`/`deletePending`. Sæt `missing`/`returned`, og slet en afventende `missing`, hvis showet matches igen.
+  5. Opdatér matchede felter med `upsertChanged`/`deletePending`. Et show med afventende `new` eller `returned` får ingen `changed` (FR-014). Umatchede kommende shows, der ikke er aflyst, bliver `missing`. Et matchet `missing`-show uden agentgodkendelse: slet ændringen og sæt `presence = 'present'`. Et matchet aflyst show: `returned` og `presence = 'present'`.
   6. Log `shows_imported`.
 
   Returnér `{ summary, upToDate }`. Brug `rethrowConflict` som artistimporten.
@@ -248,8 +251,8 @@ description: "Tasks for 002-shows"
 
   Opret `frontend/src/pages/ShowPage.jsx` (`/shows/:id`) med alle felter inkl. honorar via `format.js`, setup og setup-tekst, agent, freelancere med relation og mail, afventende ændringer (fra → til) og rettelser.
 
-  Peg menupunktet "Shows" på `/shows`.
-- [ ] T021 [P] [US2] Opret `frontend/src/pages/FreelancerPage.jsx` (`/freelancere/:id`) med navn, kontakt, setups og shows fra `/api/freelancers/{id}/shows`. Lad navnene i `frontend/src/pages/FreelancersPage.jsx` linke hertil, og tilføj routen i `main.jsx`.
+  Registrér `/shows` og `/shows/:id` i `frontend/src/main.jsx`, og peg menupunktet "Shows" på `/shows`.
+- [ ] T021 [US2] Opret `frontend/src/pages/FreelancerPage.jsx` (efter T020, fordi begge ændrer `main.jsx`) (`/freelancere/:id`) med navn, kontakt, setups og shows fra `/api/freelancers/{id}/shows`. Lad navnene i `frontend/src/pages/FreelancersPage.jsx` linke hertil, og tilføj routen i `main.jsx`.
 
 **Checkpoint**: Overblikket over shows virker.
 
@@ -265,18 +268,19 @@ description: "Tasks for 002-shows"
   - Godkend ét show, én artist og alle med `stage: 'coordinator'`. `coordinator_approved_by` og `_at` sættes, og `show_changes_approved` logges.
   - At godkende noget, der ikke afventer koordinatoren, ændrer intet.
   - En ny import, der ændrer et godkendt felt igen, giver "afventer koordinator" igen.
-  - `GET /api/tasks` viser én `review`-opgave med frist (ældste import + 1 arbejdsdag), så længe der er afventende ændringer, og ingen, når alt er godkendt.
+  - `GET /api/tasks` viser én `review`-opgave med frist (ældste import + 1 arbejdsdag), så længe der er afventende ændringer, og ingen, når alt er godkendt. Testen kører **uden** valgt koordinator, så ingen mandagsopgave skjuler `review`, uanset ugedag. Ansvarlig er `{ kind: 'role', role: 'admin' }` (C2).
 - [ ] T023 [US3] Udvid `backend/src/repositories/showChanges.js` med `approve(client, { stage, showIds, artistId, actorUserId })`:
   - Låser med `FOR UPDATE`.
   - Trinnet `coordinator` gælder kun rækker uden `coordinator_approved_at`. Trinnet `agent` gælder kun sendte rækker uden `agent_approved_at`.
   - Returnerer de godkendte rækker.
 
-  Opret `backend/src/shows/changes.service.js` og `backend/src/shows/changes.route.js` (`POST /api/show-changes/approve`, `requireInternal`) og log `show_changes_approved`. Agenttrinnet bruges først i US5, men endpointet dækker begge. Beskriv det i `openapi.yaml`.
-- [ ] T024 [US3] Opret `backend/src/tasks/tasks.service.js` og `backend/src/tasks/tasks.route.js` (`GET /api/tasks`, `requireInternal`):
-  - Beregn opgaven `review` (ansvarlig = `app_setting`-koordinatoren eller null, frist via `config/tasks.js`, `overdue`, `mine`, `counts.changes`).
+  Opret `backend/src/shows/changes.service.js` og `backend/src/shows/changes.route.js` (`POST /api/show-changes/approve`, `requireInternal`) og log `show_changes_approved`. Agenttrinnet bruges først i US5, men endpointet dækker begge. Skemaet i `openapi.yaml` er `oneOf`, så `artistId` er påkrævet ved `stage: 'agent'` (kun artistens tjek-up).
+- [ ] T024 [US3] Opret `backend/src/tasks/tasks.service.js` (`listTasks(client, user, now)`: samler opgaver, ansvarlig og frister), `backend/src/tasks/derived.js` (forespørgsler for de beregnede opgaver) og `backend/src/tasks/tasks.route.js` (`GET /api/tasks`, `requireInternal`, kalder `listTasks` med `new Date()`):
+  - Beregn opgaven `review` (frist via `config/tasks.js`, `overdue`, `mine`, `counts.changes`).
+  - Ansvarlig er `app_setting`-koordinatoren som `{ kind: 'user', id, name }`. Uden koordinator er det `{ kind: 'role', role: 'admin', name: 'Administratorer' }`, aldrig null (constitution I). `mine` er sand for brugeren selv eller for en administrator ved rolle-ansvar.
   - Opret `backend/src/repositories/settings.js` med `get(client)` (kun læsning her).
 
-  Beskriv `Task` i `openapi.yaml`.
+  Beskriv `Task` i `openapi.yaml` efter `contracts/README.md`.
 - [ ] T025 [P] [US3] Opret `frontend/src/components/TourplanTable.jsx`, tourplanformatet fra FR-017:
   - Kolonner: DAG, DATO, TID, VENUE, BY, SETUP (setlængde – setup-tekst), NOTER (noter og scene), STATUS og HONORAR (`feeText`).
   - "Ny" er et mint-mærke. Ændrede felter vises fremhævet med den gamle værdi under. Rød bruges ikke, for det er ikke en fejl.
@@ -305,17 +309,20 @@ description: "Tasks for 002-shows"
   - En import med den rettede værdi giver 0 ændringer. En import med en anden værdi giver én ændring.
   - En import med den rettede værdi, før rettelsen er udført, lukker den med `import`.
   - Afvis kræver en begrundelse og lukker med `rejected`.
-  - En åben rettelse blokerer artisten (bruges i US5).
+  - En åben koordinatorrettelse (`applied_at IS NULL`) blokerer artisten. En åben agentrettelse gør ikke (bruges i US5).
+  - En erstattet rettelse bevarer `systemone_value` (den senest importerede værdi).
+  - `checkup: true` på et show uden åben tjek-up giver 409.
 - [ ] T028 [US4] Opret `backend/src/repositories/corrections.js` med:
-  - `upsertOpen(client, { showId, field, systemoneValue, correctedValue, createdBy, applied })`
+  - `upsertOpen(client, { showId, field, systemoneValue, correctedValue, createdBy, applied })`. Ved konflikt på den åbne række opdateres kun `corrected_value`, `created_by`, `created_at` og `applied_at`, og `systemone_value` bevares.
   - `listOpen(client)` med show og artist
   - `resolve(client, ids, resolution, actorUserId, reason?)`
   - `openForShows(client, showIds)`
   - `updateSystemoneValue(client, id, value)`
 - [ ] T029 [US4] Opret `backend/src/shows/corrections.service.js`. Alt ændres under `imports.lock` og logges med `correction_created` eller `correction_resolved`.
-  - **create**:
-    - Parser værdien med `fields.js`.
-    - Er showet i en åben tjek-up (sendte, ikke agentgodkendte ændringer), er det en agentrettelse. Showets felt sættes straks, og `applied_at` sættes. Ellers er det en koordinatorrettelse, og showet er uændret.
+  - **create** (`{ field, value, checkup }`):
+    - Parser værdien med `fields.js`. `systemone_value` er showets nuværende værdi for en ny rettelse.
+    - `checkup: true` er en agentrettelse. Showet skal have sendte, ikke agentgodkendte ændringer, ellers 409. Showets felt og `applied_at` sættes straks.
+    - `checkup: false` er en koordinatorrettelse, og showet er uændret. Konteksten afgør typen, ikke showets tilstand (analyse C1).
   - **done**: sætter feltet, hvis `applied_at` er NULL, og lukker med `done`.
   - **reject**: sætter `systemone_value` tilbage, hvis rettelsen var anvendt.
   - **list**.
@@ -327,16 +334,16 @@ description: "Tasks for 002-shows"
   - `POST /api/corrections/{id}/reject`
 
   Alle med `requireInternal`. Beskriv dem i `openapi.yaml`.
-- [ ] T030 [US4] Udvid `backend/src/shows/import/planShowImport.js` og `applyShowImport.js` med åbne rettelser efter data-model.md ("Import og åben rettelse på feltet"):
+- [ ] T030 [US4] Opret `backend/src/shows/import/applyCorrections.js` og kald den fra `planShowImport.js` og `applyShowImport.js` (holder dem under ca. 200 linjer). Åbne rettelser håndteres efter data-model.md ("Import og åben rettelse på feltet"):
   - Importens værdi = `corrected_value` → luk med `import`, og der kommer ingen ændring.
   - Importens værdi = `systemone_value` og `applied_at` sat → ingen ændring (agentens værdi står).
-  - Ellers → almindelig ændring og `updateSystemoneValue`.
-- [ ] T031 [US4] Udvid `backend/src/tasks/tasks.service.js` med opgaven `corrections` (ansvarlig = koordinatoren fra indstillinger, frist = ældste åbne + 1 arbejdsdag, `counts.corrections`).
+  - Ellers (tredje værdi) → almindelig ændring. `systemone_value` sættes til importens værdi, og `applied_at` nulstilles, så "Rettet i SystemOne" sætter feltet igen (analyse H4).
+- [ ] T031 [US4] Udvid `backend/src/tasks/derived.js` og `tasks.service.js` med opgaven `corrections` (ansvarlig som i T024, frist = ældste åbne + 1 arbejdsdag, `counts.corrections`).
 - [ ] T032 [P] [US4] Udvid `frontend/src/components/TourplanTable.jsx` med inline-rettelse: uncontrolled input, gem ved blur, Enter blurer, tom værdi fortryder, som i `ArtistPage.jsx`. Den kalder `onCorrect`, og en åben rettelse vises ved siden af værdien fra SystemOne.
 
-  Opret `frontend/src/pages/CorrectionsPage.jsx` (`/opgaver/ret`): listen (show, felt, SystemOne-værdi, rettet værdi, hvem), afkrydsning af én eller alle, "OK" (`/corrections/done`) og "Afvis" med begrundelse.
+  Opret `frontend/src/pages/CorrectionsPage.jsx` (`/opgaver/ret`, registreres i `main.jsx`): listen (show, felt, SystemOne-værdi, rettet værdi, hvem), afkrydsning af én eller alle, knappen "Rettet i SystemOne" + "OK" (`/corrections/done`) og "Afvis" med begrundelse.
 
-  Kobl `ReviewPage` til `POST /api/shows/{id}/corrections`.
+  Kobl `ReviewPage` til `POST /api/shows/{id}/corrections` med `checkup: false`.
 
 **Checkpoint**: Fejl rettes ét sted og huskes uden ny upload.
 
@@ -351,14 +358,16 @@ description: "Tasks for 002-shows"
 - [ ] T033 [P] [US5] Udvid `backend/test/showApproval.test.js` med agentdelen (tests først). Den skal dække:
   - `PUT /artists/{id}/agent` virker kun med en aktiv medarbejder og logger `artist_agent_changed`.
   - "Send til agenter":
-    - sender kun klare artister (en artist med afventende koordinatorændring eller åben rettelse venter)
+    - sender kun klare artister (en artist med afventende koordinatorændring eller åben koordinatorrettelse venter, mens en åben agentrettelse ikke blokerer)
     - giver 409 uden ansvarlig koordinator
     - sætter `sent_to_agent_at` og logger `agents_notified`
     - sender én mail per artist til agenten i Mailpit med link `/opgaver/tjek-up/:artistId`
     - lægger en artist uden agent hos koordinatoren med `missingAgent`
   - En ny afsendelse med åben tjek-up tilføjer til den, og fristen beholdes.
   - Agentgodkendelse giver showet `state = 'approved'`, også med en åben agentrettelse.
-  - En agentrettelse ændrer showet straks, og en import med den gamle værdi ændrer det ikke.
+  - En agentrettelse (`checkup: true`) ændrer showet straks, og en import med den gamle værdi ændrer det ikke. En import med en tredje værdi nulstiller `applied_at`.
+  - En koordinatorrettelse på et andet felt af et show i tjek-up ændrer ikke showet (C1).
+  - `stage: 'agent'` uden `artistId` giver 400.
   - En godkendt `missing` giver `presence = 'cancelled'` og aldrig "Godkendt".
   - En ny import på et felt, der afventer agenten, sender det tilbage til koordinatoren og fjerner det fra tjek-up'en.
 - [ ] T034 [US5] Udvid `backend/src/repositories/artists.js` med `setAgent(client, artistId, userId)` og agent (id, navn, aktiv) i detaljen.
@@ -371,16 +380,16 @@ description: "Tasks for 002-shows"
   Opret `backend/src/shows/checkups.service.js` og `checkups.route.js` (`POST /api/agent-checkups/send`, `requireInternal`). I én transaktion under `imports.lock`:
   - Find klare artister efter FR-024.
   - Sæt `sent_to_agent_at` på deres koordinatorgodkendte, ikke sendte ændringer.
-  - Luk en åben mandagsopgave med `sent` (`backend/src/repositories/mondayTasks.js`, `closeOpen(client, outcome, actor)`).
+  - Luk en åben mandagsopgave med `sent`. Denne opgave **opretter** `backend/src/repositories/mondayTasks.js` med `closeOpen(client, outcome, actor)`, og T039 udvider den.
   - Log `agents_notified`.
 
   Efter commit sendes én mail per artist til agenten eller koordinatoren med `sendMail` (link = `FRONTEND_ORIGIN` + `/opgaver/tjek-up/:artistId`). Fejl logges uden at give 500.
 - [ ] T036 [US5] Udvid `backend/src/shows/changes.service.js`: når agenttrinnet godkender en `missing`-ændring, sættes `presence = 'cancelled'`.
 
-  Udvid `backend/src/tasks/tasks.service.js` med `checkup`-opgaver per artist (ansvarlig = aktiv agent, ellers koordinatoren med `missingAgent`, frist = ældste `sent_to_agent_at` + 2 arbejdsdage).
+  Udvid `backend/src/tasks/derived.js` og `tasks.service.js` med `checkup`-opgaver per artist (ansvarlig = aktiv agent, ellers som i T024 med `missingAgent`, frist = ældste ikke-agentgodkendte `sent_to_agent_at` + 2 arbejdsdage).
 - [ ] T037 [P] [US5] Udvid `frontend/src/pages/ArtistPage.jsx` med et agentvalg (`/api/employee-options`, "Ingen agent" tilladt).
 
-  Opret `frontend/src/pages/CheckupPage.jsx` (`/opgaver/tjek-up/:artistId`) med `TourplanTable` for artistens sendte shows, "Godkend show", "Godkend alle" og inline-rettelse.
+  Opret `frontend/src/pages/CheckupPage.jsx` (`/opgaver/tjek-up/:artistId`, registreres i `main.jsx`) med `TourplanTable` for artistens sendte shows, "Godkend show", "Godkend alle" (`stage: 'agent'`, `artistId`) og inline-rettelse med `checkup: true`.
 
   Tilføj knappen "Send til agenter" på `ReviewPage.jsx`. Den viser resultatet per artist og markerer "mangler agent". Opgavekort for tjek-up på `TasksPage.jsx`.
 
@@ -394,7 +403,7 @@ description: "Tasks for 002-shows"
 
 **Independent Test**: Quickstart-scenarie 7.
 
-- [ ] T038 [P] [US6] Skriv `backend/test/mondayTask.test.js` (tests først) med et simuleret tidspunkt. Den skal dække:
+- [ ] T038 [P] [US6] Skriv `backend/test/mondayTask.test.js` (tests først) med et simuleret tidspunkt: kald `ensureMondayTask(client, now)` og `listTasks(client, user, now)` direkte. Den skal dække:
   - Før mandag kl. 07 er der ingen opgave. Efter er der én. Næste mandag med åben opgave er der stadig kun én, med den oprindelige frist og overskredet.
   - Uden koordinator er der ingen opgave.
   - "Spring over" giver `skipped`, og afventende ændringer findes stadig (opgaven `review`).
@@ -405,17 +414,19 @@ description: "Tasks for 002-shows"
 - [ ] T039 [US6] Opret `backend/src/tasks/mondayTask.js` med `ensureMondayTask(client, now)` (`INSERT … ON CONFLICT DO NOTHING` efter research.md §7), `skip(client, actor)` og `closeUpToDate(client, actor)`.
   - Udvid `backend/src/repositories/mondayTasks.js`.
   - Kald `ensureMondayTask` først i `GET /api/tasks`.
+  - Kald `ensureMondayTask(client, new Date())` i `applyShowImport` og i "Send til agenter" (T035) i samme transaktion, før opgaven eventuelt lukkes (analyse M2).
   - Kald `closeUpToDate` i `applyShowImport`, når importen gav 0 ændringer, og intet afventer.
   - Tilføj `POST /api/tasks/monday/skip` (404 uden åben opgave) i `tasks.route.js`.
 - [ ] T040 [US6] Udvid `backend/src/tasks/tasks.service.js` med opgaven `monday`:
   - ansvarlig fra indstillinger, frist tirsdag kl. 16 i ugen, `overdue`
   - `steps { upload, review, corrections, send }` beregnet ud fra ugens import, afventende ændringer og åbne rettelser
+  - `overdueCheckups` (artist og frist) for tjek-ups, hvis frist er overskredet (FR-032)
   - skjul `review`, mens mandagsopgaven er åben.
 
   Opret `backend/src/settings/settings.service.js` og `settings.route.js` (`GET /api/settings` interne, `PUT /api/settings` `requireAdmin`, kun aktiv medarbejder, ellers 400, log `settings_changed`). Udvid `repositories/settings.js` med `setCoordinator`. Beskriv det i `openapi.yaml`.
 - [ ] T041 [P] [US6] Opret `frontend/src/pages/SettingsPage.jsx` (`/indstillinger`) med et valg af ansvarlig koordinator fra `/api/employee-options`. Tilføj menupunktet "Indstillinger" med `role: 'admin'` og routen under admin-gruppen i `main.jsx`.
 
-  Udvid `TasksPage.jsx` med mandagsopgaven: trin som afkrydsning, frist, links til import, godkend og ret, og "Spring over". Uden koordinator vises en advarsel til administratorer.
+  Udvid `TasksPage.jsx` med mandagsopgaven: trin som afkrydsning, frist, overskredne tjek-ups (i `alert`), links til import, godkend og ret, og "Spring over". Uden koordinator vises en advarsel til administratorer.
 
 **Checkpoint**: Mandagsrutinen fra BPMN TO-BE starter processen.
 
@@ -442,19 +453,21 @@ description: "Tasks for 002-shows"
 ### Phase Dependencies
 
 - **Phase 1**: T001 først, derefter T002. T003 kan køre parallelt med T001–T002.
-- **Phase 2**: Kræver T001. T004–T008 kan køre parallelt. T006 bruger grænserne fra T004.
+- **Phase 2**: Kræver T001. T004, T005, T007 og T008 kan køre parallelt. T006 kommer efter T004.
 - **Phase 3 (US1)**:
   - Kræver Phase 2. T009 og T010 først (tests).
   - Derefter T011 og T012 parallelt → T013 → T014 → T015 → T016.
   - T017 kan køre parallelt med backend.
-- **Phase 4 (US2)**: Kræver US1 (shows skal findes). T018 → T019. T020 og T021 kan køre parallelt.
+- **Phase 4 (US2)**: Kræver US1 (shows skal findes). T018 → T019. T020 → T021 (begge ændrer `main.jsx`).
 - **Phase 5 (US3)**: Kræver US1. T022 først. T023 og T024 kan køre parallelt. T025 og T026 kan køre parallelt.
 - **Phase 6 (US4)**: Kræver US3 (rettelser laves fra overblikket). T027 først → T028 → T029 → T030. T031 kan køre parallelt med T030. T032 kan køre parallelt med backend.
 - **Phase 7 (US5)**: Kræver US3 og US4 (afsendelse kræver, at koordinatorens rettelser er lukket). T033 først. T034 og T035 kan køre parallelt → T036. T037 kan køre parallelt med backend.
-- **Phase 8 (US6)**: Kræver US3. Mandagsopgaven lukkes af US5's afsendelse, men kan bygges før, fordi `closeOpen` findes fra T035 eller oprettes i T039. T038 først → T039 → T040. T041 kan køre parallelt.
+- **Phase 8 (US6)**: Kræver US3 og US5 (T035 opretter `repositories/mondayTasks.js`). T038 først → T039 → T040. T041 kan køre parallelt.
 - **Phase 9**: Kræver de leverede historier.
 
-**Delte filer (sekventielt)**: `backend/src/app.js`, `backend/openapi.yaml`, `frontend/src/main.jsx`, `frontend/src/components/Layout.jsx`, `backend/src/tasks/tasks.service.js`, `backend/src/shows/import/applyShowImport.js` og `backend/test/showApproval.test.js`.
+**Delte filer (sekventielt)**: `backend/src/app.js`, `backend/openapi.yaml`, `frontend/src/main.jsx`, `frontend/src/components/Layout.jsx`, `backend/src/tasks/tasks.service.js`, `backend/src/tasks/derived.js`, `backend/src/shows/import/applyShowImport.js` og `backend/test/showApproval.test.js`.
+
+**Backend-tests**: Alle tests deler testdatabasen. Kun én agent ad gangen må køre `make test` (eller `docker compose exec -T backend npm test`). Agenter, der arbejder parallelt, stager kun deres egne filer (`git add <stier>`, aldrig `-A`).
 
 ### Within Each User Story
 
@@ -464,9 +477,9 @@ Tests skrives først og fejler. Derefter repository → service → route og `op
 
 ```text
 Phase 1:  agent A: T001 → T002        agent B: T003 (fixtures)
-Phase 2:  agent A: T004 (migration)   agent B: T005 + T006   agent C: T007   agent D: T008
+Phase 2:  agent A: T004 → T006        agent B: T005   agent C: T007   agent D: T008
 US1:      agent A: T009 → T011         agent B: T010 → T012 → T013 → T014 → T015 → T016   agent C: T017
-US2:      agent A: T018 → T019         agent B: T020 + T021
+US2:      agent A: T018 → T019         agent B: T020 → T021
 US3:      agent A: T022 → T023         agent B: T024             agent C: T025 → T026
 US4:      agent A: T027 → T028 → T029 → T030   agent B: T031   agent C: T032
 US5:      agent A: T033 → T034          agent B: T035 → T036      agent C: T037

@@ -101,7 +101,7 @@ Værdierne gemmes som tekst, fordi de kun bruges til visning (gammel → ny). De
 | `id` | `bigint` PK identity | |
 | `show_id` | `bigint` | NOT NULL FK → `show(id)` ON DELETE CASCADE |
 | `field_key` | `text` | NOT NULL FK → `show_field(key)` |
-| `systemone_value` | `text` | NULL. Værdien på showet, da rettelsen blev lavet |
+| `systemone_value` | `text` | NULL. Den senest importerede værdi fra SystemOne. Bevares, når en åben rettelse erstattes, og opdateres kun af import |
 | `corrected_value` | `text` | NOT NULL. Valideret med feltets parser fra `fields.js` |
 | `created_by` / `created_at` | `bigint` FK `app_user` SET NULL / `timestamptz` | |
 | `applied_at` | `timestamptz` | NULL. Hvornår showet fik den rettede værdi: ved oprettelsen for en agentrettelse (showet er i en åben tjek-up), ved "udført" for en koordinatorrettelse |
@@ -150,11 +150,12 @@ Nye nøgler: `shows_imported`, `show_changes_approved`, `correction_created`, `c
 |-------|-----------|
 | Ændringens trin | `coordinator_approved_at IS NULL` → afventer koordinator. Ellers `agent_approved_at IS NULL` → afventer agent (sendt, hvis `sent_to_agent_at` er sat). Ellers godkendt |
 | Showets status | `presence = 'cancelled'` → Aflyst. En ændring, der ikke er agentgodkendt → afventer. Ellers Godkendt (FR-027). Åbne agentrettelser blokerer ikke (BPMN, parallelt) |
-| Artist klar til agent | Ingen ændringer, der afventer koordinator, og ingen åbne rettelser på artistens shows (FR-024) |
-| Agentrettelse | En rettelse oprettet, mens showet har sendte, ikke agentgodkendte ændringer. Afgøres af serveren, ikke af klienten |
+| Artist klar til agent | Ingen ændringer, der afventer koordinator, og ingen åbne koordinatorrettelser (`applied_at IS NULL`) på artistens shows. Åbne agentrettelser blokerer ikke (FR-024) |
+| Agentrettelse | En rettelse oprettet fra en tjek-up (`checkup: true`). Serveren afviser den med 409, hvis showet ikke har sendte, ikke agentgodkendte ændringer. Alle andre er koordinatorrettelser |
+| Ansvarlig | Agent eller koordinator fra `app_setting`. Er ingen koordinator valgt, er ansvarlig "Administratorer" (rollen), så intet står uden ansvarlig (constitution I) |
 | Opgave "Godkend ændringer" | Findes, når der er ændringer, der afventer koordinator, og ingen åben mandagsopgave. Frist: ældste `import.imported_at` + 1 arbejdsdag |
 | Opgave "Ret i SystemOne" | Findes, når der er åbne rettelser. Frist: ældste `created_at` + 1 arbejdsdag |
-| Opgave "Tjek-up" per artist | Findes, når der er sendte, ikke agentgodkendte ændringer. Ansvarlig er artistens aktive agent, ellers den ansvarlige koordinator. Frist: ældste `sent_to_agent_at` + 2 arbejdsdage |
+| Opgave "Tjek-up" per artist | Findes, når der er sendte, ikke agentgodkendte ændringer. Ansvarlig er artistens aktive agent, ellers den ansvarlige koordinator. Frist: ældste ikke-agentgodkendte `sent_to_agent_at` + 2 arbejdsdage (nye afsendelser forlænger den ikke) |
 | Arbejdsdag | Mandag til fredag. Helligdage tælles ikke med (se research.md) |
 
 ## Tilstandsovergange
@@ -168,8 +169,10 @@ show_change (per show, felt):
 
 show.presence:
   present ──umatchet kommende show──▶ missing ──godkendt af agent──▶ cancelled
-     ▲                                  │ matches igen (før godkendt): slet "missing"-ændringen
-     └──── matches igen efter godkendelse: "returned"-ændring ◀────────┘
+     ▲                                  │ matches igen (før godkendt): slet "missing", presence = present
+     └──── matches igen efter godkendelse: "returned"-ændring, presence = present ◀──┘
+  cancelled markeres aldrig "missing" igen.
+  Afventende "new" eller "returned" absorberer feltændringer: ingen "changed" for samme show (FR-014).
 
 correction (koordinator):  åben ──"Rettet i SystemOne" + OK──▶ done (show sættes, applied_at)
 correction (agent):        åben + applied_at (show sat straks) ──OK──▶ done (intet at sætte)
@@ -185,11 +188,11 @@ monday_task:
 ## Invarianter i service-laget (én transaktion)
 
 - **Import (FR-006, FR-010)**: Hele importen kører under samme advisory lock som artistimporten, fordi den kan oprette setups. Planen beregnes igen under låsen, og tokenet sammenlignes.
-- **Rettelse oprettet (FR-018)**: Har showet sendte, ikke agentgodkendte ændringer, er det en agentrettelse. Showets kolonne sættes straks, og `applied_at` sættes, alt under importlåsen.
+- **Rettelse oprettet (FR-018)**: `checkup: true` kræver, at showet har sendte, ikke agentgodkendte ændringer, ellers 409. Så sættes showets kolonne straks, og `applied_at` sættes, alt under importlåsen. En ny rettelse af samme felt opdaterer `corrected_value` og bevarer `systemone_value`.
 - **Rettelse udført (FR-021)**: Er `applied_at` NULL, sættes showets kolonne til den parsede `corrected_value`. Rettelsen lukkes med `done`. Der laves ingen `show_change`.
 - **Afvist agentrettelse (FR-019)**: Showets kolonne sættes tilbage til `systemone_value`.
 - **Import og åben rettelse på feltet**:
   - Er importens værdi lig med `corrected_value`, lukkes rettelsen med `import`.
   - Er den lig med `systemone_value`, og rettelsen er anvendt (`applied_at`), er det ingen ændring. Agentens værdi står (FR-021, BPMN parallelt).
-  - Ellers bliver det en almindelig ændring, og `systemone_value` opdateres. Rettelsen forbliver åben.
-- **Send til agenter (FR-024, FR-025)**: Rækkerne for klare artister låses med `FOR UPDATE`, `sent_to_agent_at` sættes, og en åben mandagsopgave lukkes med `sent`. Mails sendes efter commit, så en mailfejl ikke ruller godkendelser tilbage. Fejl logges.
+  - Ellers (en tredje værdi) bliver det en almindelig ændring. Showet får importens værdi, `systemone_value` opdateres, og `applied_at` nulstilles. Rettelsen forbliver åben som en koordinatorrettelse, der ikke er anvendt, så "Rettet i SystemOne" sætter feltet igen.
+- **Send til agenter (FR-024, FR-025)**: Rækkerne for klare artister låses med `FOR UPDATE`, `sent_to_agent_at` sættes, og ugens mandagsopgave sikres (`ensureMondayTask`) og lukkes med `sent`. Mails sendes efter commit, så en mailfejl ikke ruller godkendelser tilbage. Fejl logges.

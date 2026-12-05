@@ -119,7 +119,7 @@ Koordinatoren retter i SystemOne, markerer rettelsen (eller alle) som rettet og 
 
 **Acceptance Scenarios**:
 
-1. **Given** et show i overblikket, **When** koordinatoren eller agenten retter et felt, **Then** gemmes en rettelse, showets data er uændret, og den ansvarlige koordinator har en åben "Ret i SystemOne"-opgave med rettelsen.
+1. **Given** et show i koordinatorens overblik, **When** koordinatoren retter et felt, **Then** gemmes en rettelse, showets data er uændret, og den ansvarlige koordinator har en åben "Ret i SystemOne"-opgave med rettelsen. En agentrettelse i tjek-up opdaterer derimod showet straks (FR-018, US5).
 2. **Given** åbne rettelser, **When** koordinatoren åbner "Ret i SystemOne", **Then** vises listen med show, felt, værdi i SystemOne, rettet værdi og hvem der rettede.
 3. **Given** en åben rettelse, **When** koordinatoren markerer den som rettet i SystemOne og trykker "OK", **Then** opdateres showet til den rettede værdi, rettelsen lukkes, og der kræves ingen ny upload.
 4. **Given** en lukket rettelse, **When** en senere import indeholder den rettede værdi, **Then** giver det ingen ændring. Indeholder importen en anden værdi, vises den som en ændring, der afventer koordinatoren.
@@ -140,7 +140,7 @@ Agentens rettelser opdaterer showet i Back Office med det samme og havner i den 
 
 **Why this priority**: Agentens tjek er det sidste kvalitetstjek før udsendelse, men kræver US1–US4.
 
-**Independent Test**: Sæt en agent på "Ella August". Importér, godkend alt som koordinator, og send. Bekræft, at agenten har én opgave for Ella August og en mail. Log ind som agent, ret ét felt og godkend alt. Bekræft, at koordinatorens "Ret i SystemOne"-opgave har rettelsen, og at showene er "Godkendt", når den er markeret som rettet.
+**Independent Test**: Sæt en agent på "Ella August". Importér, godkend alt som koordinator, og send. Bekræft, at agenten har én opgave for Ella August og en mail. Log ind som agent, ret ét felt og godkend alt. Bekræft, at koordinatorens "Ret i SystemOne"-opgave har rettelsen, og at showene er "Godkendt", før rettelsen er markeret som rettet.
 
 **Acceptance Scenarios**:
 
@@ -211,7 +211,7 @@ Har koordinatoren ikke tid, kan opgaven springes over. Ændringerne venter så o
 - **FR-001**: Interne MUST kunne uploade ét udtræk af shows som .xlsx eller .csv på højst 2 MB med kolonnerne Venue, By, Start Dato, Slut Dato, Tidspunkt, Setlængde, Artist, Setup, Noter, Scene, Status, Honorar, Breakeven, Valuta og Synlighed. Rækkefølge og store og små bogstaver i kolonnenavne er ligegyldige. Filtypen MUST kontrolleres ud fra indholdet.
 - **FR-002**: Showimporten MUST ligge i samme udskiftelige importmodul som resten af showdata, så upload senere kan erstattes af SystemOnes API uden ændringer i resten af systemet (constitution I).
 - **FR-003**: En række MUST være ugyldig, hvis Artist mangler eller ikke har formen "Artist - Setup", Start Dato mangler eller ikke er en dato, Slut Dato er før Start Dato, eller Honorar eller Breakeven ikke er et ikke-negativt tal. Tal accepteres i dansk format (fx "42.500" eller "42500,00"), og en tom celle betyder 0. Tomme rækker MUST ignoreres.
-- **FR-004**: Artist-kolonnen MUST matches mod setuppets SystemOne-navn præcis som i feature 001 (FR-030: kun mellemrum før og efter fjernes). Afviger navnet kun i store og små bogstaver fra et eksisterende SystemOne-navn, MUST rækken være ugyldig. Ellers MUST ukendte SystemOne-navne oprette artist og setup ved "OK" og vises som nye i forhåndsvisningen.
+- **FR-004**: Artist-kolonnen MUST matches mod setuppets SystemOne-navn præcis som i feature 001 (FR-030: kun mellemrum før og efter fjernes). Afviger SystemOne-navnet eller artistnavnet kun i store og små bogstaver fra et eksisterende, MUST rækken være ugyldig, så der ikke opstår dubletter. Ellers MUST ukendte SystemOne-navne oprette artist og setup ved "OK" og vises som nye i forhåndsvisningen.
 - **FR-005**: Upload MUST først give en forhåndsvisning uden at ændre data. Den viser nye shows, ændrede shows med ændrede felter (gammel og ny værdi), shows der mangler i SystemOne, shows der er tilbage i SystemOne, mulige match og ugyldige rækker med rækkenummer og grund. Ville mere end 10 % af de kommende shows blive markeret som manglende, MUST forhåndsvisningen advare om, at udtrækket måske ikke er fuldt.
 - **FR-006**: "OK" MUST kun være muligt uden ugyldige rækker og uden uafgjorte mulige match. Hele importen MUST gennemføres i én transaktion. Har data ændret sig siden forhåndsvisningen, MUST "OK" afvises.
 
@@ -222,39 +222,39 @@ Har koordinatoren ikke tid, kan opgaven springes over. Ændringerne venter så o
 - **FR-009**: Efter den automatiske matching MUST en umatchet række og et umatchet kandidatshow med mindst 2 af de 4 parametre ens vises som "muligt match". Koordinatoren MUST for hver række vælge ét af de foreslåede shows eller "nyt show".
 - **FR-010**: Et eksisterende show MUST højst matches af én række per import. Importen MUST aldrig oprette to shows for samme række.
 - **FR-011**: Et matchet show, hvor mindst ét felt er ændret, MUST opdateres med de nye værdier og have en afventende ændring per ændret felt med gammel og ny værdi. Et uændret show MUST ikke give en ændring.
-- **FR-012**: Et show med startdato i dag eller senere, som ikke matches af nogen række, MUST markeres "Mangler i SystemOne" som en afventende ændring. Et show, der er markeret "Mangler i SystemOne" eller "Aflyst" og matches igen, MUST få ændringen "Tilbage i SystemOne". Shows MUST aldrig slettes af importen.
+- **FR-012**: Et kommende show (startdato i dag eller senere), som ikke matches af nogen række, MUST markeres "Mangler i SystemOne" som en afventende ændring. Aflyste shows markeres ikke igen. Matches et show med en ikke-agentgodkendt "Mangler", slettes ændringen, og showet er til stede igen. Matches et aflyst show, MUST det få ændringen "Tilbage i SystemOne". Shows MUST aldrig slettes af importen.
 
 **Ændringer og godkendelse**
 
 - **FR-013**: Hver ændring MUST have en type (Ny, Ændret, Mangler i SystemOne eller Tilbage i SystemOne) og en status. Status går fra "afventer koordinator" til "afventer agent", når koordinatoren godkender, og til "godkendt", når agenten godkender.
-- **FR-014**: Ændres et felt igen før endelig godkendelse, MUST der fortsat kun være én ændring for feltet, med den senest godkendte værdi som gammel. Ændringen MUST sættes tilbage til "afventer koordinator", også hvis den afventede agenten, og fjernes fra agentens åbne tjek-up. Ændres feltet tilbage til den godkendte værdi, MUST ændringen forsvinde.
+- **FR-014**: Ændres et felt igen før endelig godkendelse, MUST der fortsat kun være én ændring for feltet, med den senest godkendte værdi som gammel. Ændringen MUST sættes tilbage til "afventer koordinator", også hvis den afventede agenten, og fjernes fra agentens åbne tjek-up. Ændres feltet tilbage til den godkendte værdi, MUST ændringen forsvinde. Har showet en afventende "Ny" eller "Tilbage i SystemOne", indgår feltændringer i den og giver ingen særskilt ændring.
 - **FR-015**: Koordinatoren MUST kunne godkende ændringer for ét show, for én artist eller alle på én gang. Agenten MUST kunne godkende ét show eller alle i sin opgave.
 - **FR-016**: Hver godkendelse MUST registreres med hvem og hvornår.
 - **FR-017**: Overblikket i opgaverne MUST vise shows grupperet per artist i tourplanformatet: DAG (ugedag eller "Flere dage"), DATO (dato eller interval), TID, VENUE, BY, SETUP (setlængde og setup-tekst), NOTER (noter og scene), STATUS og HONORAR (en streg i stedet for 0, jf. ClickUp F19), med "Ny" og fremhævede ændrede felter med gammel værdi.
 
 **Rettelser til SystemOne**
 
-- **FR-018**: Koordinatoren og agenten MUST kunne rette ethvert felt på et show i overblikket. Det gemmes som en rettelse med show, felt, værdi i SystemOne, rettet værdi, hvem og hvornår. Er showet i en åben tjek-up, er det en agentrettelse, og showet MUST opdateres med det samme (BPMN "Lav rettelser i Back office"). Ellers er det en koordinatorrettelse, og showet MUST ikke ændres, før den er udført i SystemOne (FR-021). Constitution I (v2.3.0).
+- **FR-018**: Koordinatoren og agenten MUST kunne rette ethvert felt på et show. Det gemmes som en rettelse med show, felt, seneste værdi fra SystemOne, rettet værdi, hvem og hvornår. En rettelse lavet i en tjek-up er en agentrettelse. Serveren MUST afvise den, hvis showet ikke er i en åben tjek-up, og showet MUST opdateres med det samme (BPMN "Lav rettelser i Back office"). Alle andre rettelser er koordinatorrettelser, og showet MUST ikke ændres, før de er udført i SystemOne (FR-021). Constitution I (v2.3.0).
 - **FR-019**: Der MUST højst være én åben rettelse per show og felt. En ny rettelse af samme felt erstatter den gamle. Interne MUST kunne afvise en rettelse med en begrundelse, fx hvis den er forkert eller agenten og koordinatoren er uenige. En afvist rettelse lukkes, og en afvist agentrettelse sætter showet tilbage til værdien fra SystemOne.
 - **FR-020**: Alle åbne rettelser fra koordinator og agenter MUST samles i én opgave "Ret i SystemOne" hos den ansvarlige koordinator. Der er højst én åben opgave af den type, og nye rettelser tilføjes den. Koordinatoren MUST kunne markere én eller alle som "Rettet i SystemOne" og bekræfte med "OK".
-- **FR-021**: Når koordinatoren bekræfter, at en rettelse er udført i SystemOne, MUST showet i Back Office have den rettede værdi, og rettelsen lukkes uden ny import. Opdateringen giver ikke en ny ændring til godkendelse. Mens en agentrettelse er åben, MUST en import med den gamle værdi fra SystemOne ikke ændre feltet. Indeholder en import den rettede værdi, MUST rettelsen lukkes. Indeholder en senere import en anden værdi, MUST det behandles som en almindelig ændring (FR-011).
+- **FR-021**: Når koordinatoren bekræfter "Rettet i SystemOne", MUST showet i Back Office have den rettede værdi, og rettelsen lukkes uden ny import. Opdateringen giver ikke en ny ændring til godkendelse. Mens en agentrettelse er åben, MUST en import med den seneste værdi fra SystemOne ikke ændre feltet. Indeholder en import den rettede værdi, MUST rettelsen lukkes. Indeholder en import en tredje værdi, MUST det behandles som en almindelig ændring (FR-011). Rettelsen forbliver åben som en koordinatorrettelse, der ikke er anvendt, så agenten ser feltet igen i næste tjek-up.
 - **FR-022**: Åbne rettelser MUST vises ved siden af værdien fra SystemOne på showet. For koordinatorens rettelser gælder værdien fra SystemOne, indtil rettelsen er udført. For agentens rettelser gælder den rettede værdi.
 
 **Agenter og tjek-up**
 
 - **FR-023**: Hver artist MUST kunne have højst én ansvarlig agent, som er en aktiv medarbejder. Interne MUST kunne vælge og skifte agent på artistsiden.
-- **FR-024**: En artist MUST være klar til agenten, når ingen af artistens ændringer afventer koordinatoren, og ingen rettelser på artistens shows er åbne. "Send til agenter" MUST sende for alle klare artister. Artister, der ikke er klar, venter uden at blokere de andre (ClickUp F14). "Send til agenter" MUST afvises, når der ikke er valgt en ansvarlig koordinator.
-- **FR-025**: "Send til agenter" MUST give hver klar artist én åben tjek-up-opgave hos artistens agent og sende agenten én mail med link. Har artisten allerede en åben tjek-up, tilføjes de nye ændringer til den, og den beholder sin frist. Artister uden agent MUST få opgaven tildelt den ansvarlige koordinator med en tydelig markering.
+- **FR-024**: En artist MUST være klar til agenten, når ingen af artistens ændringer afventer koordinatoren, og ingen af koordinatorens rettelser (dem, der ikke er anvendt på showet) er åbne. Åbne agentrettelser blokerer ikke (BPMN parallelt). "Send til agenter" MUST sende for alle klare artister. Artister, der ikke er klar, venter uden at blokere de andre (ClickUp F14). "Send til agenter" MUST afvises, når der ikke er valgt en ansvarlig koordinator.
+- **FR-025**: "Send til agenter" MUST give hver klar artist én åben tjek-up-opgave hos artistens agent og sende agenten én mail med link. Har artisten allerede en åben tjek-up, tilføjes de nye ændringer til den. Fristen regnes fra den ældste afsendelse, der endnu ikke er agentgodkendt, så nye ændringer forlænger den ikke. Artister uden agent MUST få opgaven tildelt den ansvarlige koordinator med en tydelig markering.
 - **FR-026**: En tjek-up MUST være afsluttet, når alle dens ændringer er godkendt af agenten. Agentens rettelser tilføjes "Ret i SystemOne"-opgaven (FR-020).
 - **FR-027**: Et show MUST være "Godkendt" (klar til næste led), når alle dets ændringer er godkendt af agenten. Åbne rettelser fra agenten blokerer ikke, fordi koordinatoren retter SystemOne parallelt (BPMN). En godkendt "Mangler i SystemOne" MUST give status "Aflyst", aldrig "Godkendt".
 
 **Opgaver, frister og indstillinger**
 
 - **FR-028**: Interne MUST have en fane "Opgaver" med deres egne åbne opgaver og, for alle interne, alle åbne opgaver, så en kollega kan overtage (ClickUp F12, F14).
-- **FR-029**: Hver opgave MUST have en ansvarlig og en frist (constitution I). Frister: mandagsopgaven tirsdag kl. 16, "Godkend ændringer" (når der ikke er en åben mandagsopgave) 1 arbejdsdag efter importen, tjek-up 2 arbejdsdage efter afsendelse, "Ret i SystemOne" 1 arbejdsdag efter den ældste åbne rettelse. Overskredne opgaver MUST markeres med alert-farven.
+- **FR-029**: Hver opgave MUST have en ansvarlig og en frist (constitution I). Frister: mandagsopgaven tirsdag kl. 16, "Godkend ændringer" (når der ikke er en åben mandagsopgave) 1 arbejdsdag efter importen, tjek-up 2 arbejdsdage efter afsendelse, "Ret i SystemOne" 1 arbejdsdag efter den ældste åbne rettelse. Er der ikke valgt en ansvarlig koordinator, er administratorerne ansvarlige for de opgaver, der ellers ville gå til koordinatoren. Overskredne opgaver MUST markeres med alert-farven.
 - **FR-030**: Administratorer MUST kunne vælge den ansvarlige koordinator under "Indstillinger". Det MUST være en aktiv medarbejder.
 - **FR-031**: Hver mandag kl. 07 (dansk tid) MUST systemet oprette en mandagsopgave til den ansvarlige koordinator, medmindre der allerede er en åben. Så fortsætter den åbne opgave med sin oprindelige frist og vises som overskredet.
-- **FR-032**: Mandagsopgaven MUST vise sine trin: upload, godkend ændringer, ret i SystemOne, send til agenter. Den MUST vise overskredne tjek-ups. Den MUST lukkes, når alle klare artister er sendt til agenterne, eller som "Ajourført", når en import giver 0 ændringer, og der ikke er afventende ændringer eller åbne rettelser.
+- **FR-032**: Mandagsopgaven MUST vise sine trin: upload, godkend ændringer, ret i SystemOne, send til agenter. Den MUST vise overskredne tjek-ups. Mandagsopgaven MUST også oprettes, før den lukkes af en import eller en afsendelse samme uge, så den aldrig bliver hængende. Den MUST lukkes, når alle klare artister er sendt til agenterne, eller som "Ajourført", når en import giver 0 ændringer, og der ikke er afventende ændringer eller åbne rettelser.
 - **FR-033**: Koordinatoren MUST kunne springe en mandagsopgave over. Afventende ændringer MUST så blive og indgå i næste runde (ClickUp F7).
 
 **Adgang og sikkerhed**
@@ -282,7 +282,7 @@ Har koordinatoren ikke tid, kan opgaven springes over. Ændringerne venter så o
 - **Import**: Én godkendt upload: hvem, hvornår, og hvor mange nye, ændrede og manglende shows den gav.
 - **Ændring**: En afventende eller godkendt forskel på et show: type (Ny, Ændret, Mangler i SystemOne, Tilbage i SystemOne), felt, gammel og ny værdi, status (afventer koordinator, afventer agent, godkendt) og hvem der godkendte hvornår.
 - **Rettelse**: Et forslag til et felt på et show, som skal rettes i SystemOne: værdi i SystemOne, rettet værdi, hvem der rettede (koordinator eller agent), status (åben, udført i SystemOne, lukket af import, afvist med begrundelse) og tidspunkter.
-- **Opgave**: Noget en medarbejder skal gøre: type (mandagsopgave, tjek-up, ret i SystemOne), ansvarlig, frist, status (åben, løst, sprunget over, ajourført) og for tjek-up den artist, den gælder.
+- **Opgave**: Noget en medarbejder skal gøre: type (mandagsopgave, godkend ændringer, ret i SystemOne, tjek-up), ansvarlig (en medarbejder, eller administratorerne når ingen koordinator er valgt), frist og for tjek-up den artist, den gælder. Kun mandagsopgaven har en gemt afslutning (sendt, sprunget over, ajourført). De andre findes, så længe der er noget at gøre.
 - **Artist** (udvidet): Har nu højst én ansvarlig agent (medarbejder).
 - **Indstilling**: Den ansvarlige koordinator. Findes præcis ét sted.
 
