@@ -114,6 +114,7 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
     openedAt: iso(round.openedAt),
     outcome: round.outcome,
     closedAt: iso(round.closedAt),
+    closedBy: round.closedBy,
     assignee,
     next: open ? STEPS[activeIndex].next : CLOSED[round.outcome],
     steps,

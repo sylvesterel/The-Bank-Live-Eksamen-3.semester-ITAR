@@ -22,7 +22,9 @@ function toRound(row) {
   );
   // Skipped and up to date also close the round, without step 6 being approved
   if (row.outcome !== 'done') approvals.agentCorrections = { at: null, by: null };
-  return { id: row.id, weekStart: row.week, openedAt: row.opened_at, outcome: row.outcome, closedAt: row.closed_at, approvals };
+  return {
+    id: row.id, weekStart: row.week, openedAt: row.opened_at, outcome: row.outcome, closedAt: row.closed_at, closedBy: by(row.closed_by), approvals,
+  };
 }
 
 const WEEK = `SELECT date_trunc('week', $1::timestamptz AT TIME ZONE $2)::date AS week_start,
