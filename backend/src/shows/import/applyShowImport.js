@@ -7,6 +7,7 @@ import * as securityEvents from '../../repositories/securityEvents.js';
 import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
 import * as shows from '../../repositories/shows.js';
+import { applyCorrections, correctPairs } from './applyCorrections.js';
 import { missingOf, readShowPlan } from './planShowImport.js';
 import { describe, diffPair, summarize } from './showDiff.js';
 
@@ -40,10 +41,12 @@ function resolveChoices({ pairs, possible, unmatchedRows, unmatchedShows }, matc
 
 // The extract is SystemOne's truth, so the show takes the new values at once; the change rows are
 // what the coordinator and agent approve afterwards (FR-011, FR-014)
-async function applyPair(client, { row, show }, pending, values, importId) {
+async function applyPair(client, { row, show, quiet }, pending, values, importId) {
   const showId = show.id;
-  const { diffs, absorbedBy } = diffPair(row, show, pending);
-  if (diffs.length) await shows.updateFields(client, showId, values);
+  const { diffs: all, absorbedBy } = diffPair(row, show, pending, quiet);
+  if (all.length) await shows.updateFields(client, showId, values);
+  // A quiet field that reverts still removes the change it makes stale
+  const diffs = all.filter((d) => d.revert || !d.quiet);
   if (show.presence !== 'present') {
     if (show.presence === 'missing') await showChanges.deletePending(client, showId, 'missing');
     await shows.setPresence(client, showId, 'present');
@@ -61,6 +64,8 @@ async function applyPair(client, { row, show }, pending, values, importId) {
 async function execute(client, resolved, work, actorUserId) {
   const importId = await shows.insertImport(client, actorUserId);
   const setupIds = new Map(work.setupIds);
+  // An agent's setup that the import keeps (applyCorrections.js) need not be in the file
+  for (const { show } of resolved.pairs) setupIds.set(show.setup, show.setupId);
   for (const systemoneName of work.newSetups) {
     const { artistName, setupName } = parseSystemoneName(systemoneName);
     const artistId = await artists.findOrCreateByName(client, artistName);
@@ -75,6 +80,7 @@ async function execute(client, resolved, work, actorUserId) {
   for (const pair of resolved.pairs) {
     await applyPair(client, pair, work.pendingByShow.get(pair.show.id), values(pair.row), importId);
   }
+  await applyCorrections(client, resolved.pairs, actorUserId);
   for (const { id } of resolved.missing) {
     await showChanges.upsertKind(client, { showId: id, importId, kind: 'missing' });
     await shows.setPresence(client, id, 'missing');
@@ -88,7 +94,8 @@ export function applyShowImport(buffer, token, matches, actorUserId) {
     const { token: current, errors, possible, work } = await readShowPlan(client, buffer);
     if (errors.length) throw new HttpError(400, 'bad_request', 'Filen har ugyldige rækker. Ret dem, og upload igen.');
     if (current !== token) throw new HttpError(409, 'conflict', CHANGED);
-    const resolved = resolveChoices(work.match, matches, work.today);
+    const chosen = resolveChoices(work.match, matches, work.today);
+    const resolved = { ...chosen, pairs: correctPairs(chosen.pairs, work.openByShow) };
     // A manual change committed after the plan was read can still collide with it
     await execute(client, resolved, work, actorUserId).catch(rethrowConflict(CHANGED));
     await securityEvents.record(client, 'shows_imported', { actorUserId });

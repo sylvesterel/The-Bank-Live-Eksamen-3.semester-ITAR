@@ -5,6 +5,7 @@ import * as artists from '../../repositories/artists.js';
 import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
 import * as shows from '../../repositories/shows.js';
+import { correctPairs, openCorrections } from './applyCorrections.js';
 import { matchShows } from './matchShows.js';
 import { readShowRows } from './readShowRows.js';
 import { describe, rowRef, showRef, summarize } from './showDiff.js';
@@ -73,11 +74,13 @@ export async function readShowPlan(client, buffer, today = localToday()) {
   const possibleShows = new Set(match.possible.flatMap((p) => p.candidates));
   const touched = [...match.pairs.map((p) => p.show), ...possibleShows].map((s) => s.id);
   const pendingByShow = groupByShow(await showChanges.pendingFor(client, touched));
+  const openByShow = await openCorrections(client, touched);
   // A possible match's candidates are only missing if the coordinator picks "new" (see apply)
   const missing = missingOf(match.unmatchedShows.filter((s) => !possibleShows.has(s)), today);
   const newSetups = sorted(rows.map((r) => r.setup)).filter((name) => !setupIds.has(name));
 
-  const changes = describe({ pairs: match.pairs, newRows: match.unmatchedRows, missing }, pendingByShow, newSetups);
+  const pairs = correctPairs(match.pairs, openByShow);
+  const changes = describe({ pairs, newRows: match.unmatchedRows, missing }, pendingByShow, newSetups);
   const possible = match.possible.map((p) => ({ ...rowRef(p.row), candidates: p.candidates.map(showRef) }));
   const plan = {
     summary: summarize(changes, possible.length),
@@ -86,7 +89,10 @@ export async function readShowPlan(client, buffer, today = localToday()) {
     warnings: missingWarning(missing, candidates, today),
     errors: errors.sort(byKeys('row', 'message')),
   };
-  return { token: tokenFor(plan), ...plan, work: { match, pendingByShow, setupIds, newSetups, today } };
+  // A correction that changes between preview and apply can change the outcome without changing
+  // the plan's text, so the token covers the open corrections too
+  const token = tokenFor({ ...plan, corrections: [...openByShow.values()].flat() });
+  return { token, ...plan, work: { match, pendingByShow, openByShow, setupIds, newSetups, today } };
 }
 
 export async function previewShowImport(buffer) {

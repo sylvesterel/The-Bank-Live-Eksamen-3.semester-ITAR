@@ -16,7 +16,8 @@ export const showRef = (show) => ({ id: show.id, ...ref(show) });
 // Compared as display text, which is what show_change stores. pending is the show's changes the
 // agent has not approved. A pending "new" or "returned" covers the whole show, so field changes go
 // into it instead of their own rows (FR-014); a cancelled show that is matched becomes "returned".
-export function diffPair(row, show, pending = []) {
+// A quiet field takes the new value without a change of its own (applyCorrections.js).
+export function diffPair(row, show, pending = [], quiet = []) {
   const absorbedBy =
     show.presence === 'cancelled' ? 'returned' : (['new', 'returned'].find((k) => pending.some((c) => c.kind === k)) ?? null);
   const oldValues = new Map(pending.filter((c) => c.kind === 'changed').map((c) => [c.field, c.oldValue]));
@@ -25,7 +26,8 @@ export function diffPair(row, show, pending = []) {
     const { label, display } = FIELDS[key];
     const [from, to] = [display(show[key]), display(row[key])];
     // Back at the last approved value: the pending change goes away instead of being shown
-    if (from !== to) diffs.push({ field: key, label, from, to, revert: !absorbedBy && oldValues.get(key) === to });
+    const revert = !absorbedBy && oldValues.get(key) === to;
+    if (from !== to) diffs.push({ field: key, label, from, to, revert, quiet: quiet.includes(key) });
   }
   return { diffs, absorbedBy };
 }
@@ -33,13 +35,13 @@ export function diffPair(row, show, pending = []) {
 export function describe({ pairs, newRows, missing }, pendingByShow, newSetups) {
   const changed = [];
   const returned = [];
-  for (const { row, show } of [...pairs].sort((a, b) => a.row.row - b.row.row)) {
+  for (const { row, show, quiet } of [...pairs].sort((a, b) => a.row.row - b.row.row)) {
     if (show.presence === 'cancelled') {
       returned.push({ row: row.row, show: showRef(show) });
       continue;
     }
-    const fields = diffPair(row, show, pendingByShow.get(show.id))
-      .diffs.filter((d) => !d.revert)
+    const fields = diffPair(row, show, pendingByShow.get(show.id), quiet)
+      .diffs.filter((d) => !d.revert && !d.quiet)
       .map(({ field, label, from, to }) => ({ field, label, from, to }));
     if (fields.length) changed.push({ row: row.row, showId: show.id, show: showRef(show), fields });
   }

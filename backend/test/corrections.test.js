@@ -151,9 +151,13 @@ test('"Rettet i SystemOne" sætter feltet uden ændring, og en senere import fan
 
 test('en import med den rettede værdi lukker rettelsen, før den er udført', async () => {
   const kornhuset = await showId('Kornhuset');
-  await correct(kornhuset, 'time_text', '22.00');
   const file = csv.replace(';21.30;', ';22.00;');
-  assert.equal((await preview(file)).summary.changed, 0);
+  const before = await preview(file);
+  await correct(kornhuset, 'time_text', '22.00');
+  const after = await preview(file);
+  // A preview made before the correction is stale
+  assert.notEqual(after.token, before.token);
+  assert.equal(after.summary.changed, 0);
   assert.equal((await importFile(file)).changed, 0);
   const [row] = await correctionRows(kornhuset);
   assert.equal(row.resolution, 'import');
