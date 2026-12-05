@@ -280,7 +280,9 @@ Showets egen kopi af setuppets freelancere. Samme form, CHECK og kaskade som `se
 | Hændelse | Showets freelancere |
 |----------|---------------------|
 | Import opretter showet | Kopieres fra setuppet |
-| Showet skifter setup (import, agentrettelse eller rettelse udført i SystemOne) | Kopieres fra det nye setup, og låsen nulstilles |
+| Showet skifter setup (import, agentrettelse eller rettelse udført i SystemOne) | Kopieres fra det nye setup, og låsen og den manuelle markering nulstilles |
 | Artist-/freelancerimport | Uændret. Afvigelsen fra setuppet vises på showet og som `showsOutOfSync` på artisten |
-| "Opdatér freelancere" per show eller per artist (kommende shows) | Kopieres fra setuppet, og låsen nulstilles. Et show, der allerede er som setuppet, røres ikke |
+| Manuel tilføjelse eller fjernelse på showet | Ændres, og showet markeres (`show.freelancers_edited_at/_by`, migration `007_show_freelancers_edited.sql`) |
+| "Opdatér freelancere" per artist (kommende shows) | Kopieres fra setuppet, og låsen nulstilles. Manuelt ændrede shows og shows, der allerede er som setuppet, røres ikke |
+| "Opdatér freelancere" per show | Kopieres fra setuppet, og låsen og den manuelle markering nulstilles (bekræftes, når showet er manuelt ændret) |
 | "Send til agenter" | Showene med ændringer sendt i runden låses (`show.freelancers_locked_at/_by`). Listen ændres ikke |

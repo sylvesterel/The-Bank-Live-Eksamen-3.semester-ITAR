@@ -55,6 +55,7 @@
 - Q: Hvem får tjek-up'en, når artisten ikke har en agent? → A: Ingen. Den står "uden agent", og koordinatoren har opgaven "Vælg agent". Når en agent vælges, får agenten mailen (FR-025).
 - Q: Skal én agent, der ikke svarer, holde de andre artister tilbage? → A: Nej. Koordinatoren kan sende en tjekket artist videre alene (FR-049).
 - Q: Kan agenten se og rette sine godkendelser? → A: Ja, indtil koordinatoren har sendt artisten videre (FR-050).
+- Q: Kan man ændre freelancerne på et enkelt show? → A: Ja, tilføje og fjerne. Et manuelt ændret show må ikke masseopdateres fra artisten; artistsiden viser antallet med et link til et filter på showlisten (FR-054).
 - Q: Hvordan skal gennemgang, rettelser og tjek-up fokuseres? → A: Listen viser kun det, der er ændret, panelet viser resten, artist og setup vælges i en dropdown, og agenten ser sin fremdrift (FR-051, FR-052). Menuen grupperes i Arbejde, Data og Administration (FR-053).
 
 ## User Scenarios & Testing *(mandatory)*
@@ -330,7 +331,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 **Brugerflade (oprydning)**
 
 - **FR-038**: Overblik MUST vise opgaverne, der kræver brugeren, og den åbne runde: trin, hvem der godkendte hvert trin og hvornår, frister og hvad der er næste skridt. Status per artist står i runden, ikke på Overblik. Er der ingen åben runde, vises den seneste rundes udfald.
-- **FR-039**: Showlisten MUST vise ét show per linje, grupperet per måned med antal, med kolonneoverskrifter, der bliver stående ved rulning. Status vises som et lille mærke. Et klik på linjen åbner showet. Artist er stadig eneste filter.
+- **FR-039**: Showlisten MUST vise ét show per linje, grupperet per måned med antal, med kolonneoverskrifter, der bliver stående ved rulning. Status vises som et lille mærke. Et klik på linjen åbner showet. Listen kan filtreres på artist og på shows med manuelt ændrede freelancere (FR-054).
 - **FR-040**: Showsiden MUST gruppere felterne i "Hvornår og hvor", "Optræden", "Økonomi" og "SystemOne", vise freelancere kompakt og kun vise ændringer og rettelser, når der er nogen.
 - **FR-041**: Rettelser MUST laves i et panel per show, ét felt ad gangen, med værdien fra SystemOne ved siden af. Rækker i tabeller MUST ikke folde sig ud til redigering.
 - **FR-042**: Importens forhåndsvisning MUST vise tællere og ændringerne grupperet per artist, sammenfoldet som standard. Efter "OK" MUST siden føre videre til rundens næste trin.
@@ -358,6 +359,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - **FR-050**: Agenten MUST kunne se sine godkendte tjek-ups ("Godkendt af mig" under Opgaver og på tjek-up-siden) og rette shows i dem, indtil koordinatoren har sendt artisten videre. En rettelse efter godkendelsen er en agentrettelse og MUST mailes til koordinatoren med det samme. Efter afsendelsen MUST serveren afvise rettelser fra tjek-up'en.
 - **FR-051**: Gennemgang og tjek-up MUST vise ændringerne, ikke hele tourplanen: dato, venue og by, type og hvad der er ændret ("felt: gammel → ny"). Alle felter står i rettelsespanelet, som er grupperet som showsiden og viser, hvad der er ændret og rettet. Listen MUST kunne rulles og må ikke dækkes af panelet. Feltet "Artist og setup" MUST vælges i en liste over eksisterende setups, ikke skrives som tekst.
 - **FR-052**: Agentens tjek-up MUST vise fremdriften over agentens tjek-ups i de åbne runder ("2 af 5 godkendt") med tekst og form, så den kan læses uden farvesyn. "Godkend og næste" bevares.
+- **FR-054**: Interne MUST kunne tilføje en aktiv freelancer (med relation) til et enkelt show og fjerne en freelancer fra det. Showet markeres så som manuelt ændret med hvem og hvornår. Artistens masseopdatering MUST springe manuelt ændrede shows over. Artistsiden viser, hvor mange kommende shows der er manuelt ændret, med et link til showlisten filtreret på dem. Showets egen opdatering til setuppet er tilladt, men kræver en bekræftelse og fjerner markeringen. Det gør et skift af setup også.
 - **FR-053**: Hovedmenuen MUST være grupperet i Arbejde (Overblik, Opgaver, Ugens runde), Data (Shows, Artister, Freelancere) og Administration (kun administratorer). Opgaver viser antallet af brugerens åbne opgaver og markerer med alert-farven, når en af dem er overskredet.
 
 **Adgang og sikkerhed**

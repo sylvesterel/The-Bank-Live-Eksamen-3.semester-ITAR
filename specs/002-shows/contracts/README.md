@@ -14,7 +14,7 @@ Følgende gælder alle endpoints:
 |---------------|--------|---------|------|------|
 | `POST /show-imports/preview` | Interne | Rå fil (csv/xlsx, ≤ 2 MB) | `ShowImportPreview` | FR-001–FR-012 |
 | `POST /show-imports/apply?token=&matches=` | Interne | Rå fil. `token`: `^[0-9a-f]{64}$`. `matches`: `^(\d+:(\d+\|new))(,\d+:(\d+\|new))*$`, maxLength 4000 (valgfri) | `ShowImportSummary`. 409 ved ændret data | FR-006, FR-009 |
-| `GET /shows?artistId=` | Interne | `artistId` valgfri, pattern `^[1-9][0-9]{0,17}$` | `ShowListItem[]` i dato- og tidsorden | US2, FR-034 |
+| `GET /shows?artistId=&freelancersEdited=` | Interne | `artistId` valgfri, pattern `^[1-9][0-9]{0,17}$`. `freelancersEdited=true` valgfri: kun manuelt ændrede | `ShowListItem[]` i dato- og tidsorden | US2, FR-034 |
 | `GET /shows/{id}` | Interne | | `ShowDetail` | US2 |
 | `GET /freelancers/{id}/shows` | Interne | | `ShowListItem[]` | US2-4 |
 | `POST /show-changes/approve` | Interne | `oneOf`: `{ stage: 'coordinator', artistId: int, showIds: int[] }` (én artist ad gangen, kun de viste) eller `{ stage: 'agent', artistId: int, showIds?: int[] }` | `{ approved: int }`. 409, hvis artisten har åbne koordinatorrettelser (stage coordinator) | FR-015, FR-016 |
@@ -30,14 +30,16 @@ Følgende gælder alle endpoints:
 | `GET /rounds/{id}` | Interne | | `Round` (også lukkede, skrivebeskyttet). 404 hvis ukendt | FR-047 |
 | `POST /rounds/{id}/artists/{artistId}/release` | Interne | | 204. 409 med blockers, hvis artisten ikke er `checked` i en åben, sendt runde | FR-049 |
 | `POST /shows/{id}/freelancers/sync` | Interne | | `{ added, removed }` | FR-048 |
-| `POST /artists/{id}/freelancers/sync` | Interne | | `{ shows }` (kommende shows opdateret) | FR-048 |
+| `POST /artists/{id}/freelancers/sync` | Interne | | `{ shows }` (kommende shows opdateret; manuelt ændrede springes over) | FR-048, FR-054 |
+| `POST /shows/{id}/freelancers` | Interne | `{ freelancerId: int, relation: Relation }` | `Member` (201). 400 for en ukendt eller deaktiveret freelancer, 409 hvis den allerede er på showet | FR-054 |
+| `DELETE /shows/{id}/freelancers/{freelancerId}` | Interne | | 204. 404 hvis ikke på showet | FR-054 |
 | `GET /tasks` | Interne | | `Task[]` (alle åbne, `mine: bool` per opgave) | FR-028–FR-032 |
 | `GET /employee-options` | Interne | | `[{ id, name }]`: aktive medarbejdere til valg af agent og koordinator (`GET /employees` er kun for administratorer) | FR-023, FR-030 |
 | `PUT /artists/{id}/agent` | Interne | `{ userId: int \| null }` | 204. 400 hvis ikke aktiv medarbejder | FR-023 |
 | `GET /settings` | Interne | | `{ responsibleCoordinator: {id,name} \| null }` | FR-030 |
 | `PUT /settings` | Administrator | `{ responsibleCoordinatorUserId: int \| null }` | 204 | FR-030 |
 
-`GET /artists/{id}` udvides med `agent: {id, name, active} | null` og `showsOutOfSync` (FR-048). I `POST /agent-checkups/send` er `assigneeUserId` `null` for artister uden agent (FR-025). Koordinatorens godkendelse giver ikke længere 409 for åbne rettelser (FR-015).
+`GET /artists/{id}` udvides med `agent: {id, name, active} | null`, `showsOutOfSync` og `showsFreelancersEdited` (FR-048, FR-054). `ShowListItem` har `freelancersEdited`, og `ShowDetail` har `freelancersEditedAt` og `freelancersEditedBy`. I `POST /agent-checkups/send` er `assigneeUserId` `null` for artister uden agent (FR-025). Koordinatorens godkendelse giver ikke længere 409 for åbne rettelser (FR-015).
 
 Interne må alt i tabellen undtagen `PUT /settings` (kun administratorer) og `POST /corrections/done` og `POST /corrections/{id}/reject` (kun den ansvarlige koordinator og administratorer, ellers 403, FR-020). Freelancere får 403 på alt. `permissions.test.js` udvides tabeldrevet med de nye rækker (SC-007).
 
