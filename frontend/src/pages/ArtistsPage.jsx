@@ -21,7 +21,7 @@ export default function ArtistsPage() {
 
   return (
     <>
-      <PageHead title="Artister" num="/02" />
+      <PageHead title="Artister" />
       <ErrorText>{error}</ErrorText>
 
       <Section title="Nyt setup">
@@ -50,8 +50,8 @@ export default function ArtistsPage() {
           <Table label="Artister" headers={['Artist', 'Setups']}>
             {list.map((artist) => (
               <tr key={artist.id}>
-                <td className="font-display text-lg font-semibold normal-case">
-                  <Link to={`/artister/${artist.id}`} className="underline underline-offset-4 hover:bg-mint">
+                <td className="font-medium whitespace-nowrap normal-case">
+                  <Link to={`/artister/${artist.id}`} className="hover:bg-mint">
                     {artist.name}
                   </Link>
                 </td>

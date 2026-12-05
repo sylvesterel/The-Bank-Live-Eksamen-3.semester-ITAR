@@ -1,7 +1,6 @@
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
-import EmployeeSelect from '../components/EmployeeSelect.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
@@ -10,8 +9,11 @@ import Section from '../components/Section.jsx';
 import Table, { Status } from '../components/Table.jsx';
 import useList from '../useList.js';
 
+const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
+
 export default function ArtistPage() {
   const { id } = useParams();
+  const notice = useLocation().state?.notice;
   const { list: artist, error, run } = useList(`/api/artists/${id}`);
 
   const member = (setupId, freelancerId, method, body) =>
@@ -33,32 +35,49 @@ export default function ArtistPage() {
 
   return (
     <>
-      <Link to="/artister" className="self-start text-muted hover:text-ink">
-        <span aria-hidden="true">← </span>Artister
-      </Link>
-      <PageHead title={artist?.name ?? 'Artist'} num="/02" />
-      <ErrorText>{error}</ErrorText>
-
-      {artist && (
-        <Section title="Agent">
-          <EmployeeSelect
-            label="Ansvarlig agent"
-            empty="Ingen agent"
-            value={artist.agent?.id}
-            onChange={(userId) => run(() => api(`/api/artists/${id}/agent`, { method: 'PUT', body: { userId } }))}
-          />
-        </Section>
+      <div className="flex flex-col gap-3">
+        <Link to="/artister" className="self-start text-label text-muted hover:text-ink">
+          <span aria-hidden="true">← </span>Artister
+        </Link>
+        <PageHead
+          title={artist?.name ?? 'Artist'}
+          action={
+            artist && (
+              <Button as={Link} to={`/artister/${id}/rediger`} variant="ghost">
+                Rediger <span aria-hidden="true">→</span>
+              </Button>
+            )
+          }
+        />
+        {artist && (
+          <p className="text-[15px] normal-case">
+            <span className="text-label text-muted uppercase">Agent </span>
+            {artist.agent?.name ?? 'Ingen agent'}
+            <span className="text-muted"> · {artist.setups.length} {artist.setups.length === 1 ? 'setup' : 'setups'}</span>
+          </p>
+        )}
+      </div>
+      {notice && (
+        <p role="status" className="self-start bg-mint px-2 py-1 normal-case">
+          {notice}
+        </p>
       )}
+      <ErrorText>{error}</ErrorText>
+      {!artist && !error && <p className="text-muted normal-case">Henter artist …</p>}
 
       {artist?.setups.map((setup) => (
         <Section key={setup.id} title={setup.systemoneName}>
           {setup.members.length === 0 && <EmptyState>Der er ingen personer i setuppet endnu.</EmptyState>}
           {setup.members.length > 0 && (
-            <Table label={`Personer i ${setup.systemoneName}`} headers={['Navn', 'Mail', 'Telefon', 'Relation', 'Status', 'Handling']}>
+            <Table label={`Personer i ${setup.systemoneName}`} headers={['Navn', 'Mail', 'Telefon', 'Relation', 'Status', '']}>
               {setup.members.map((m) => (
-                <tr key={m.freelancerId}>
-                  <td className="font-display text-lg font-semibold normal-case">{m.name}</td>
-                  <td className="normal-case">{m.email}</td>
+                <tr key={m.freelancerId} className="normal-case">
+                  <td className="font-medium whitespace-nowrap">
+                    <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
+                      {m.name}
+                    </Link>
+                  </td>
+                  <td>{m.email}</td>
                   <td className="whitespace-nowrap">{m.phone}</td>
                   <td>
                     {/* key genskaber feltet med serverens værdi efter hver gemning. */}
@@ -70,31 +89,36 @@ export default function ArtistPage() {
                       maxLength={100}
                       onBlur={(event) => saveRelation(event, setup.id, m)}
                       onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-                      className="w-full min-w-32 border-0 border-b border-ink bg-transparent py-1"
+                      className="w-full min-w-32 border-0 border-b border-soft bg-transparent py-1 focus:border-ink"
                     />
                   </td>
                   <td>
                     <Status active={m.isActive} />
                   </td>
-                  <td>
-                    <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => member(setup.id, m.freelancerId, 'DELETE')}>
+                  <td className="text-right whitespace-nowrap">
+                    <button type="button" className={textLink} onClick={() => member(setup.id, m.freelancerId, 'DELETE')}>
                       Fjern fra setup
-                    </Button>
+                    </button>
                   </td>
                 </tr>
               ))}
             </Table>
           )}
 
-          <form onSubmit={(event) => add(event, setup.id)} className="grid items-end gap-5 border-t border-soft pt-5 md:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-            <Field label="Navn" name="name" autoComplete="off" required maxLength={200} />
-            <Field label="Mail" name="email" type="email" autoComplete="off" required maxLength={254} />
-            <Field label="Telefon" name="phone" type="tel" autoComplete="off" required maxLength={30} />
-            <Field label="Relation" name="relation" placeholder="Trommeslager" autoComplete="off" required maxLength={100} />
-            <Button type="submit">
+          <details className="group">
+            <summary className="inline-flex cursor-pointer items-center gap-4 border border-current px-3 py-1.5 uppercase hover:border-mint hover:bg-mint group-open:mb-5 [&::-webkit-details-marker]:hidden">
               Tilføj person <span aria-hidden="true">+</span>
-            </Button>
-          </form>
+            </summary>
+            <form onSubmit={(event) => add(event, setup.id)} className="grid items-end gap-5 md:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+              <Field label="Navn" name="name" autoComplete="off" required maxLength={200} />
+              <Field label="Mail" name="email" type="email" autoComplete="off" required maxLength={254} />
+              <Field label="Telefon" name="phone" type="tel" autoComplete="off" required maxLength={30} />
+              <Field label="Relation" name="relation" placeholder="Trommeslager" autoComplete="off" required maxLength={100} />
+              <Button type="submit" variant="ghost">
+                Tilføj <span aria-hidden="true">+</span>
+              </Button>
+            </form>
+          </details>
         </Section>
       ))}
     </>
