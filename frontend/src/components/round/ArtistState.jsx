@@ -5,7 +5,7 @@ import { dueText } from '../../format.js';
 // Ingen status er alert, fordi en ventende artist ikke er en fejl.
 const states = {
   pending: { label: 'Afventer', glyph: '○', className: 'border border-dashed border-ink' },
-  hasCorrections: { label: 'Har rettelser', glyph: '□', className: 'border border-ink' },
+  hasCorrections: { label: 'Venter på SystemOne', glyph: '□', className: 'border border-ink' },
   approved: { label: 'Godkendt', glyph: '■', className: 'bg-mint' },
   sent: { label: 'Sendt', glyph: '○', className: 'border border-dashed border-ink' },
   checked: { label: 'Tjekket', glyph: '■', className: 'bg-mint' },

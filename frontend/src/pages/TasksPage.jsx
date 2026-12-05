@@ -7,10 +7,9 @@ import PageHead from '../components/PageHead.jsx';
 import { MiniPipeline, weekText } from '../components/RoundPipeline.jsx';
 import Table from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
-import { dueText } from '../format.js';
+import { dueText, plural } from '../format.js';
 import useList from '../useList.js';
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const taskTypes = {
   round: {
