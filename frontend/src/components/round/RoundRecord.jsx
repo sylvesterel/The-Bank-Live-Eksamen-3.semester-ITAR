@@ -24,7 +24,7 @@ export default function RoundRecord({ id }) {
       />
       <NavigationNotice />
       <ErrorText>{error}</ErrorText>
-      {!round && !error && <p className="text-muted">Henter runden …</p>}
+      {!round && !error && <p className="text-muted normal-case">Henter runden …</p>}
       {round && (
         <>
           <RoundPipeline round={round} />

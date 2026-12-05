@@ -139,7 +139,7 @@ export default function TasksPage() {
         </p>
       )}
       <Tabs label="Opgaver" tabs={tabs} value={tab} onChange={(id) => setParams(id === 'alle' ? { vis: 'alle' } : {})} />
-      {tasks === null && !error && <p className="text-muted">Henter opgaver …</p>}
+      {tasks === null && !error && <p className="text-muted normal-case">Henter opgaver …</p>}
       {shown?.length === 0 && (
         <EmptyState>{tab === 'alle' ? 'Der er ingen åbne opgaver.' : 'Du har ingen åbne opgaver.'}</EmptyState>
       )}

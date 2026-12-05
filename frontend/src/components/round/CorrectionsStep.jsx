@@ -26,7 +26,7 @@ export default function CorrectionsStep({ round, onChanged }) {
         </p>
       )}
       <ErrorText>{error}</ErrorText>
-      {list === null && !error && <p className="text-muted">Henter rettelser …</p>}
+      {list === null && !error && <p className="text-muted normal-case">Henter rettelser …</p>}
       {corrections?.length === 0 && <p className={muted}>Der er ingen åbne rettelser at rette i SystemOne.</p>}
       {corrections?.length > 0 && (
         <Section label="Rettelser til SystemOne">

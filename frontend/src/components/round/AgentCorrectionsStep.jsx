@@ -11,7 +11,7 @@ export default function AgentCorrectionsStep({ round, onChanged }) {
   return (
     <>
       <ErrorText>{error}</ErrorText>
-      {list === null && !error && <p className="text-muted">Henter agentrettelser …</p>}
+      {list === null && !error && <p className="text-muted normal-case">Henter agentrettelser …</p>}
       {corrections?.length === 0 && (
         <p className="max-w-prose leading-relaxed text-muted normal-case">Agenterne har ingen åbne rettelser i runden.</p>
       )}

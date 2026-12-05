@@ -53,7 +53,7 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
           )}
         </header>
         <ErrorText>{error}</ErrorText>
-        {!loaded && !error && <p className="text-muted">Henter ændringer …</p>}
+        {!loaded && !error && <p className="text-muted normal-case">Henter ændringer …</p>}
         {loaded && pending.length === 0 && (
           <p className="max-w-prose leading-relaxed text-muted normal-case">Ingen ændringer for {artist.name} venter på dig.</p>
         )}

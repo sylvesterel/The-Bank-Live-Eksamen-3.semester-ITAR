@@ -121,7 +121,7 @@ export default function RoundPage() {
       />
       <NavigationNotice />
       <ErrorText>{error}</ErrorText>
-      {data === null && !error && <p className="text-muted">Henter runden …</p>}
+      {data === null && !error && <p className="text-muted normal-case">Henter runden …</p>}
 
       {data && !round && (
         <EmptyState>

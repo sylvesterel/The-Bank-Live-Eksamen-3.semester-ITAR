@@ -5,7 +5,7 @@ import Field from './Field.jsx';
 // Valg af en aktiv medarbejder (agent eller koordinator). value er id'et eller null; onChange får det samme.
 export default function EmployeeSelect({ label, empty, value, onChange }) {
   const { list: options, error } = useList('/api/employee-options');
-  if (!options) return error ? <ErrorText>{error}</ErrorText> : <p className="text-muted">Henter medarbejdere …</p>;
+  if (!options) return error ? <ErrorText>{error}</ErrorText> : <p className="text-muted normal-case">Henter medarbejdere …</p>;
 
   return (
     <Field

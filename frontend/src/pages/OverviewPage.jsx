@@ -68,12 +68,12 @@ export default function OverviewPage() {
       <ErrorText>{error || taskError}</ErrorText>
 
       <Block title="Kræver dig">
-        {tasks === null && !taskError && <p className="text-muted">Henter opgaver …</p>}
+        {tasks === null && !taskError && <p className="text-muted normal-case">Henter opgaver …</p>}
         {tasks && <NeedsYou tasks={tasks.filter((t) => t.mine)} />}
       </Block>
 
       <Block title="Ugens runde">
-        {data === null && !error && <p className="text-muted">Henter runden …</p>}
+        {data === null && !error && <p className="text-muted normal-case">Henter runden …</p>}
         {rounds.map((round) => (
           <RoundSummary key={round.id} round={round} label={round === data.active ? 'Aktiv' : 'Opfølgning'} />
         ))}

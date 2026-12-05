@@ -15,7 +15,7 @@ export default function SettingsPage() {
     <>
       <PageHead title="Indstillinger" />
       <ErrorText>{error}</ErrorText>
-      {!settings && !error && <p className="text-muted">Henter indstillinger …</p>}
+      {!settings && !error && <p className="text-muted normal-case">Henter indstillinger …</p>}
 
       {settings && (
         <Section title="Ansvarlig koordinator">
