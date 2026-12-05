@@ -5,6 +5,7 @@ import { getConfig } from '../src/config/env.js';
 import { query } from '../src/db/pool.js';
 import {
   api,
+  approveAllArtists,
   approveArtist,
   clearMail,
   createEmployee,
@@ -51,7 +52,7 @@ async function importFile(body) {
 
 const rows = async (sql, params) => (await query(sql, params)).rows;
 const showId = async (venue) => (await rows('SELECT id FROM show WHERE venue = $1', [venue]))[0].id;
-const approveAll = () => asEmployee('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator' } });
+const approveAll = () => approveAllArtists(asEmployee);
 const send = () => asEmployee('/api/agent-checkups/send', { method: 'POST' });
 // Sending is step 4 of the active round; artists with open corrections wait for the next one (H2)
 async function sendRound() {

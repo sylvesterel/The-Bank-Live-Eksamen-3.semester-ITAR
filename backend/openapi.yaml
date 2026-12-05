@@ -517,7 +517,7 @@ paths:
 
   /show-changes/approve:
     post:
-      summary: 'Godkend afventende ændringer. Koordinatoren: valgte shows, én artist eller alt. Agenten: sendte ændringer i én artists tjek-up (interne).'
+      summary: 'Godkend afventende ændringer for én artist. Koordinatoren: de viste shows, når artisten ikke har åbne koordinatorrettelser. Agenten: sendte ændringer i artistens tjek-up (interne).'
       requestBody:
         required: true
         content:
@@ -539,6 +539,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /shows/{id}/corrections:
     parameters:
@@ -1289,8 +1290,8 @@ components:
     CoordinatorApproval:
       type: object
       additionalProperties: false
-      required: [stage]
-      description: Uden showIds og artistId godkendes alt, der afventer koordinatoren
+      required: [stage, artistId, showIds]
+      description: 'Én artist ad gangen, kun de viste shows (FR-015). 409, hvis artisten har åbne koordinatorrettelser.'
       properties:
         stage: { type: string, enum: [coordinator] }
         showIds: { $ref: '#/components/schemas/ShowIds' }

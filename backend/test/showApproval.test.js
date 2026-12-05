@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { query } from '../src/db/pool.js';
-import { api, createEmployee, createFreelancer, resetDb, sessionFor, startTestApp } from './helpers.js';
+import { api, approveAllArtists, approveArtist, createEmployee, createFreelancer, resetDb, sessionFor, startTestApp } from './helpers.js';
 
 let app;
 let csv;
@@ -35,9 +35,13 @@ const approvals = () =>
   rows(`SELECT count(*)::int AS n FROM security_event e JOIN security_event_type t ON t.id = e.type_id
         WHERE t.key = 'show_changes_approved' AND e.actor_user_id = $1`, [employee.id]);
 
-test('godkend ét show, én artist og alle registrerer hvem og hvornår', async () => {
+const artistNamed = async (name) => (await rows('SELECT id FROM artist WHERE name = $1', [name]))[0].id;
+
+test('koordinatoren godkender de viste shows for én artist og registrerer hvem og hvornår (FR-015)', async () => {
   const engsalen = await showId('Engsalen');
-  const one = await approve({ showIds: [engsalen] });
+  const testartist = await artistNamed('Testartist');
+  const anden = await artistNamed('Anden Artist');
+  const one = await approve({ artistId: testartist, showIds: [engsalen] });
   assert.deepEqual(one.body, { approved: 1 });
   const [change] = await rows('SELECT * FROM show_change WHERE show_id = $1', [engsalen]);
   assert.equal(change.coordinator_approved_by, employee.id);
@@ -46,9 +50,12 @@ test('godkend ét show, én artist og alle registrerer hvem og hvornår', async 
   assert.equal(await awaiting(), 10);
   assert.deepEqual(await approvals(), [{ n: 1 }]);
 
-  const { id: artistId } = (await rows("SELECT id FROM artist WHERE name = 'Anden Artist'"))[0];
-  assert.deepEqual((await approve({ artistId })).body, { approved: 3 });
-  assert.deepEqual((await approve({})).body, { approved: 7 });
+  // Only the artist's own shows, and never without both
+  assert.deepEqual((await approve({ artistId: testartist, showIds: [await showId('Strandhallen')] })).body, { approved: 0 });
+  assert.equal((await approve({ showIds: [engsalen] })).status, 400);
+  assert.equal((await approve({ artistId: testartist })).status, 400);
+  assert.deepEqual((await approveArtist(asEmployee, anden)).body, { approved: 3 });
+  assert.deepEqual((await approveArtist(asEmployee, testartist)).body, { approved: 7 });
   assert.equal(await awaiting(), 0);
   assert.deepEqual(await approvals(), [{ n: 3 }]);
 
@@ -57,22 +64,38 @@ test('godkend ét show, én artist og alle registrerer hvem og hvornår', async 
   assert.deepEqual(show.changes.map((c) => [c.kind, c.step]), [['new', 'ready']]);
 });
 
+test('en artist med en åben koordinatorrettelse kan ikke godkendes, før den er rettet i SystemOne', async () => {
+  const anden = await artistNamed('Anden Artist');
+  const { body: correction } = await asEmployee(`/api/shows/${await showId('Strandhallen')}/corrections`, {
+    method: 'POST',
+    body: { field: 'city', value: 'Nørresundby', checkup: false },
+  });
+  const res = await approveArtist(asEmployee, anden);
+  assert.equal(res.status, 409);
+  assert.match(res.body.error.message, /rettelser/);
+  assert.equal(await awaiting(), 11);
+
+  await asEmployee('/api/corrections/done', { method: 'POST', body: { ids: [correction.id] } });
+  assert.deepEqual((await approveArtist(asEmployee, anden)).body, { approved: 3 });
+});
+
 test('at godkende noget, der ikke afventer koordinatoren, ændrer intet', async () => {
   const engsalen = await showId('Engsalen');
-  await approve({ showIds: [engsalen] });
+  const artistId = await artistNamed('Testartist');
+  await approve({ artistId, showIds: [engsalen] });
   const before = await rows('SELECT * FROM show_change ORDER BY id');
-  assert.deepEqual((await approve({ showIds: [engsalen] })).body, { approved: 0 });
-  assert.deepEqual((await approve({ showIds: [999999] })).body, { approved: 0 });
+  assert.deepEqual((await approve({ artistId, showIds: [engsalen] })).body, { approved: 0 });
+  assert.deepEqual((await approve({ artistId, showIds: [999999] })).body, { approved: 0 });
   assert.deepEqual(await rows('SELECT * FROM show_change ORDER BY id'), before);
   assert.deepEqual(await approvals(), [{ n: 1 }]);
 });
 
 test('en ny import, der ændrer et godkendt felt igen, afventer koordinatoren igen', async () => {
-  await approve({});
+  await approveAllArtists(asEmployee);
   // Fully approved, so the next change of the field is a "changed" of its own
   await query('UPDATE show_change SET sent_to_agent_at = now(), agent_approved_at = now()');
   await importFile(csv.replace(';21.30;', ';22.00;'));
-  await approve({});
+  await approveAllArtists(asEmployee);
   await importFile(csv.replace(';21.30;', ';23.00;'));
 
   const { body: show } = await asEmployee(`/api/shows/${await showId('Kornhuset')}`);
@@ -88,7 +111,7 @@ const approveAgent = (body) => asEmployee('/api/show-changes/approve', { method:
 const artistOf = async (id) => (await rows('SELECT st.artist_id AS id FROM show s JOIN setup st ON st.id = s.setup_id WHERE s.id = $1', [id]))[0].id;
 // Approved by the coordinator and sent, so every show is in an open check-up
 const sendAll = async () => {
-  await approve({});
+  await approveAllArtists(asEmployee);
   await query('UPDATE show_change SET sent_to_agent_at = now()');
 };
 
@@ -141,7 +164,7 @@ test('en ny import på et felt, der afventer agenten, sender det tilbage til koo
 
 test('freelancere har ikke adgang', async () => {
   const asFreelancer = api(app.baseUrl, await sessionFor((await createFreelancer()).id));
-  assert.equal((await asFreelancer('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator' } })).status, 403);
+  assert.equal((await asFreelancer('/api/show-changes/approve', { method: 'POST', body: { stage: 'coordinator', artistId: 1, showIds: [] } })).status, 403);
   assert.equal((await asFreelancer('/api/tasks')).status, 403);
   assert.equal(await awaiting(), 11);
 });
