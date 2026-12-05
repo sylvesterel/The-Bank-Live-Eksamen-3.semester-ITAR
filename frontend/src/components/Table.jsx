@@ -1,8 +1,9 @@
 // overflow-x-auto kun på små skærme: på desktop ville den bryde position: sticky på overskrifterne.
+// wide er tabeller, der er bredere end deres plads (tourplanen); de ruller vandret og opgiver sticky.
 // border-separate, fordi en sticky celle mister sin kant med border-collapse.
-export default function Table({ label, headers, children }) {
+export default function Table({ label, headers, wide = false, children }) {
   return (
-    <div className="overflow-x-auto lg:overflow-visible">
+    <div className={wide ? 'overflow-x-auto' : 'overflow-x-auto lg:overflow-visible'}>
       <table className="w-full border-separate border-spacing-0 [&_td]:border-b [&_td]:border-soft [&_td]:py-2 [&_td]:pr-3.5 [&_td]:whitespace-nowrap">
         <caption className="sr-only">{label}</caption>
         <thead>
