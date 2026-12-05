@@ -1,0 +1,13 @@
+import { Router } from 'express';
+import { requireInternal } from '../http/authorize.js';
+import * as artists from './artists.service.js';
+
+export const artistsRouter = Router();
+
+artistsRouter.get('/api/artists', requireInternal, async (req, res) => {
+  res.json(await artists.list());
+});
+
+artistsRouter.get('/api/artists/:id', requireInternal, async (req, res) => {
+  res.json(await artists.detail(Number(req.params.id)));
+});

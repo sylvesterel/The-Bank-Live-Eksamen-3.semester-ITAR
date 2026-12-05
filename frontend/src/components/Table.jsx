@@ -1,0 +1,36 @@
+export default function Table({ label, headers, children }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse [&_td]:border-b [&_td]:border-soft [&_td]:py-3.5 [&_td]:pr-3.5">
+        <caption className="sr-only">{label}</caption>
+        <thead>
+          <tr>
+            {headers.map((header) => (
+              <th
+                key={header}
+                scope="col"
+                className="border-b border-ink py-2.5 pr-3.5 text-left text-[11px] font-normal whitespace-nowrap text-muted"
+              >
+                {header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+// Form og tekst, ikke kun farve, så status kan læses uden farvesyn. Deaktiveret kræver ingen handling og er derfor ikke rød.
+export function Status({ active }) {
+  return active ? (
+    <span className="bg-mint px-1.5 py-0.5 whitespace-nowrap">
+      <span aria-hidden="true">■ </span>Aktiv
+    </span>
+  ) : (
+    <span className="border border-dashed border-muted px-1.5 py-0.5 whitespace-nowrap text-muted">
+      <span aria-hidden="true">○ </span>Deaktiveret
+    </span>
+  );
+}

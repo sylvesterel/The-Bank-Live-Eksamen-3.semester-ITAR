@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="34" fill="#000"/>
+  <rect y="38" width="44" height="26" fill="#b9fbc0"/>
+  <text x="6" y="28" font-family="Inter Tight, Arial Black, Arial, sans-serif" font-weight="800" font-size="26" fill="#fffdf7">TB</text>
+  <text x="6" y="60" font-family="Inter Tight, Arial Black, Arial, sans-serif" font-weight="800" font-size="22" fill="#000">O</text>
+</svg>

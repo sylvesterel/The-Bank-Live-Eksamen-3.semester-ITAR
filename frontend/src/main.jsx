@@ -1,0 +1,60 @@
+import '@fontsource/dm-mono/400.css';
+import '@fontsource/dm-mono/500.css';
+import '@fontsource/inter-tight/500.css';
+import '@fontsource/inter-tight/600.css';
+import '@fontsource/inter-tight/700.css';
+import '@fontsource/inter-tight/800.css';
+import './index.css';
+
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import RequireUser from './auth/RequireUser.jsx';
+import Layout from './components/Layout.jsx';
+import ArtistImportPage from './pages/ArtistImportPage.jsx';
+import ArtistPage from './pages/ArtistPage.jsx';
+import ArtistsPage from './pages/ArtistsPage.jsx';
+import EmployeesPage from './pages/EmployeesPage.jsx';
+import FreelancersPage from './pages/FreelancersPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import MyShowsPage from './pages/MyShowsPage.jsx';
+import OverviewPage from './pages/OverviewPage.jsx';
+
+const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  {
+    element: <RequireUser kind="employee" />,
+    children: [
+      {
+        path: '/',
+        element: <Layout />,
+        children: [
+          { index: true, element: <OverviewPage /> },
+          { path: 'artister', element: <ArtistsPage /> },
+          { path: 'artister/import', element: <ArtistImportPage /> },
+          { path: 'artister/:id', element: <ArtistPage /> },
+          { path: 'freelancere', element: <FreelancersPage /> },
+          {
+            element: <RequireUser kind="employee" role="admin" />,
+            children: [
+              { path: 'medarbejdere', element: <EmployeesPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    element: <RequireUser kind="freelancer" />,
+    children: [
+      { path: '/mine-shows', element: <MyShowsPage /> },
+    ],
+  },
+]);
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <RouterProvider router={router} />
+  </StrictMode>,
+);

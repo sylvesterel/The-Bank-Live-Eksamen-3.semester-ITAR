@@ -1,0 +1,2 @@
+# Testfiler skal gemmes byte for byte (CRLF, BOM), ellers tester de ikke det, de skal
+backend/test/fixtures/** -text

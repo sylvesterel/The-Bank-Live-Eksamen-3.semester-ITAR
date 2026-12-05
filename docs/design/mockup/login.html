@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log ind — The Back Office™</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="login">
+    <section class="login-hero">
+      <video src="media/login.mp4" poster="media/login-poster.jpg" autoplay muted loop playsinline aria-hidden="true"></video>
+      <div class="row">
+        <span>The Bank™ — Intern adgang</span>
+        <span class="label">[•] [•] [•]</span>
+      </div>
+      <div>
+        <p class="label" style="margin-bottom:20px">Iiiinternal since forever</p>
+        <p class="logo" role="img" aria-label="The Back Office"><span class="bar-ink">The Back<sup>™</sup></span><span class="bar-mint">Office</span></p>
+      </div>
+      <footer>
+        <span class="label">/00 — Medarbejdere &amp; freelancere</span>
+        <span class="label">[ 04.12.2026 ]</span>
+      </footer>
+    </section>
+
+    <div class="login-form">
+      <div>
+        <p class="label">/01 Log ind</p>
+        <h1 class="display" style="margin-top:12px">Godmorgen.</h1>
+      </div>
+
+      <!-- Role switch: radio + :has, no JS -->
+      <div class="who" role="radiogroup" aria-label="Log ind som">
+        <input type="radio" name="who" id="who-staff" checked><label for="who-staff">Medarbejder</label>
+        <input type="radio" name="who" id="who-free"><label for="who-free">Freelancer</label>
+      </div>
+
+      <!-- Staff → Microsoft. Mock: real version links to the Entra ID redirect. -->
+      <div class="panel panel-staff">
+        <p class="lede">Brug den samme konto som til Outlook og Teams.</p>
+        <a class="sso" href="index.html">
+          <svg class="ms" viewBox="0 0 21 21" aria-hidden="true">
+            <rect width="10" height="10" fill="#f25022"/><rect x="11" width="10" height="10" fill="#7fba00"/>
+            <rect y="11" width="10" height="10" fill="#00a4ef"/><rect x="11" y="11" width="10" height="10" fill="#ffb900"/>
+          </svg>
+          <span>Log ind med Microsoft</span>
+          <span class="go" aria-hidden="true">→</span>
+        </a>
+      </div>
+
+      <!-- Freelancer → magic link. Mock: no name attribute, so nothing ends up in the URL. -->
+      <form class="panel panel-free" action="index.html">
+        <p class="lede">Ingen kode at huske. Vi sender et login-link til din mail.</p>
+        <div class="field">
+          <label class="label" for="email">Din e-mail</label>
+          <input id="email" type="email" autocomplete="email" placeholder="navn@mail.dk" required>
+        </div>
+        <button class="sso" type="submit"><span class="mail" aria-hidden="true">@</span><span>Send login-link</span><span class="go" aria-hidden="true">→</span></button>
+        <ul class="notes label">
+          <li>[•] Linket virker i 15 minutter</li>
+          <li>[•] Du ser kun de shows, du er booket på</li>
+        </ul>
+      </form>
+
+      <p class="label help">
+        <span class="for-free">Ikke på listen? <a href="#">Kontakt din produktionsleder +</a></span>
+      </p>
+    </div>
+  </div>
+</body>
+</html>

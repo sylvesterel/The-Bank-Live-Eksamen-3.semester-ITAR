@@ -1,0 +1,624 @@
+openapi: 3.0.3
+info:
+  title: The Back Office API
+  version: 0.1.0
+  description: >
+    Fundament: login, sessioner, brugerhåndtering. Denne fil er eneste kilde til
+    request-validering og Swagger UI. Ved implementering flyttes den til backend/openapi.yaml.
+    Rettigheder: se spec.md "Rettigheder". Alle fejl har formen Error.
+    Swagger UI er kun dokumentation; "Try it out" virker ikke på tværs af origin (CORS kun for frontend).
+servers:
+  - url: /api
+security:
+  - session: []
+
+paths:
+  /health:
+    get:
+      summary: Liveness og databaseforbindelse
+      security: []
+      responses:
+        '200': { description: OK }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /auth/dev-login:
+    post:
+      summary: Lokal udviklings-login for medarbejdere (findes kun når AUTH_DEV_LOGIN=true og ikke i produktion)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { $ref: '#/components/schemas/Email' }
+      responses:
+        '204': { $ref: '#/components/responses/SessionCreated' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/freelancer/code:
+    post:
+      summary: Send engangskode til freelancerens mail. Svarer altid 202 (afslører ikke om mailen findes).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { $ref: '#/components/schemas/Email' }
+      responses:
+        '202': { description: 'Hvis mailen er registreret, er der sendt en kode' }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/freelancer/verify:
+    post:
+      summary: Log ind med mail og engangskode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, code]
+              properties:
+                email: { $ref: '#/components/schemas/Email' }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '204': { $ref: '#/components/responses/SessionCreated' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      summary: Afslut sessionen
+      responses:
+        '204': { description: 'Logget ud, cookie ryddet' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /me:
+    get:
+      summary: Den indloggede bruger
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /employees:
+    get:
+      summary: Liste over medarbejdere (kun administrator)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Employee' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Registrér medarbejder (kun administrator)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeCreate' }
+      responses:
+        '201':
+          description: Oprettet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Employee' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /employees/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      summary: Ret navn, rolle eller aktiv-status (kun administrator). Afviser 409 hvis sidste aktive administrator ville forsvinde.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Employee' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /freelancers:
+    get:
+      summary: Liste over freelancere med deres setups (administrator og medarbejder). Freelancere oprettes under et setup.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Freelancer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /freelancers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      summary: Ret oplysninger eller aktiv-status (administrator og medarbejder)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreelancerUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Freelancer' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Slet freelancer permanent (kun administrator, GDPR)
+      responses:
+        '204': { description: Slettet }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /artists:
+    get:
+      summary: Artister med setups (interne)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ArtistSummary' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /artists/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: En artist med setups og tilknyttede freelancere (interne)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArtistDetail' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /setups:
+    post:
+      summary: Opret setup ud fra SystemOne-navn "Artist - Setup"; artisten oprettes hvis den ikke findes (interne)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [systemoneName]
+              properties:
+                systemoneName: { $ref: '#/components/schemas/SystemoneName' }
+      responses:
+        '201':
+          description: Oprettet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setup' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /setups/{id}/members:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: Tilføj person til setup; eksisterende freelancer genbruges ud fra mail, ellers oprettes en (interne)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberInput' }
+      responses:
+        '201':
+          description: Tilknyttet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /setups/{id}/members/{freelancerId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: freelancerId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    patch:
+      summary: Ret relation (interne)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [relation]
+              properties:
+                relation: { $ref: '#/components/schemas/Relation' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Fjern person fra setup; freelanceren slettes ikke (interne)
+      responses:
+        '204': { description: Fjernet }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /artist-imports/preview:
+    post:
+      summary: 'Læs et artistudtræk (.xlsx eller .csv, maks 2 MB) og vis hvad en import vil ændre. Ændrer intet (interne).'
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+          application/vnd.ms-excel:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Forhåndsvisning
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+
+  /artist-imports/apply:
+    post:
+      summary: 'Gennemfør importen af samme fil, hvis planen stadig har samme token som forhåndsvisningen (interne).'
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+          application/vnd.ms-excel:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Importeret
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportSummary' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: bo_session
+      description: >
+        HttpOnly, Secure (undtagen lokalt), SameSite=Strict. Opakt token; serveren gemmer kun SHA-256.
+        Kun dokumentation: håndhæves af backendens requireAuth, ikke af validatoren (validateSecurity: false).
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+
+  responses:
+    SessionCreated:
+      description: Session oprettet
+      headers:
+        Set-Cookie:
+          schema: { type: string }
+    Error:
+      description: Fejl
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    Phone:
+      type: string
+      pattern: '^\+?[0-9 ]{6,30}$'
+    RoleKey:
+      type: string
+      enum: [admin, employee]
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [bad_request, unauthorized, forbidden, not_found, conflict, too_many_requests, internal]
+            message: { type: string, description: 'Dansk, brugervenlig. Ingen interne detaljer.' }
+
+    Me:
+      type: object
+      required: [id, kind, name, email]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [employee, freelancer] }
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        role:
+          allOf: [{ $ref: '#/components/schemas/RoleKey' }]
+          description: Kun for kind=employee
+        roleName: { type: string, description: 'Visningsnavn fra role.name, kun for kind=employee' }
+
+    Employee:
+      type: object
+      required: [id, name, email, role, roleName, isActive, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        role: { $ref: '#/components/schemas/RoleKey' }
+        roleName: { type: string }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    EmployeeCreate:
+      type: object
+      additionalProperties: false
+      required: [name, email, role]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        role: { $ref: '#/components/schemas/RoleKey' }
+    EmployeeUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        role: { $ref: '#/components/schemas/RoleKey' }
+        isActive: { type: boolean }
+
+    Freelancer:
+      type: object
+      required: [id, name, email, phone, isActive, createdAt, setups]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        phone: { $ref: '#/components/schemas/Phone' }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        setups:
+          type: array
+          items:
+            type: object
+            required: [setupId, artistId, systemoneName, relation]
+            properties:
+              setupId: { type: integer, format: int64 }
+              artistId: { type: integer, format: int64 }
+              systemoneName: { $ref: '#/components/schemas/SystemoneName' }
+              relation: { $ref: '#/components/schemas/Relation' }
+
+    SystemoneName:
+      type: string
+      minLength: 5
+      maxLength: 300
+      description: 'Artistnavn fra SystemOne på formen "Artist - Setup", fx "Ella August - Band". Gemmes uændret.'
+    Relation:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: 'Personens rolle i setuppet, fx "Trommeslager"'
+    Setup:
+      type: object
+      required: [id, artistId, artistName, name, systemoneName]
+      properties:
+        id: { type: integer, format: int64 }
+        artistId: { type: integer, format: int64 }
+        artistName: { type: string }
+        name: { type: string }
+        systemoneName: { $ref: '#/components/schemas/SystemoneName' }
+    ArtistSummary:
+      type: object
+      required: [id, name, setups]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        setups:
+          type: array
+          items:
+            type: object
+            required: [id, name, systemoneName, memberCount]
+            properties:
+              id: { type: integer, format: int64 }
+              name: { type: string }
+              systemoneName: { $ref: '#/components/schemas/SystemoneName' }
+              memberCount: { type: integer }
+    ArtistDetail:
+      type: object
+      required: [id, name, setups]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        setups:
+          type: array
+          items:
+            type: object
+            required: [id, name, systemoneName, members]
+            properties:
+              id: { type: integer, format: int64 }
+              name: { type: string }
+              systemoneName: { $ref: '#/components/schemas/SystemoneName' }
+              members:
+                type: array
+                items: { $ref: '#/components/schemas/Member' }
+    Member:
+      type: object
+      required: [freelancerId, name, email, phone, relation, isActive]
+      properties:
+        freelancerId: { type: integer, format: int64 }
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        phone: { $ref: '#/components/schemas/Phone' }
+        relation: { $ref: '#/components/schemas/Relation' }
+        isActive: { type: boolean }
+    ImportSummary:
+      type: object
+      required: [newArtists, newSetups, newFreelancers, updatedFreelancers, addedMembers, changedRelations, removedMembers]
+      properties:
+        newArtists: { type: integer }
+        newSetups: { type: integer }
+        newFreelancers: { type: integer }
+        updatedFreelancers: { type: integer }
+        addedMembers: { type: integer }
+        changedRelations: { type: integer }
+        removedMembers: { type: integer }
+    ImportPreview:
+      type: object
+      required: [token, summary, changes, errors]
+      properties:
+        token: { type: string, description: 'SHA-256 af planen; sendes med til apply' }
+        summary: { $ref: '#/components/schemas/ImportSummary' }
+        changes:
+          type: object
+          required: [newArtists, newSetups, newFreelancers, updatedFreelancers, addedMembers, changedRelations, removedMembers]
+          properties:
+            newArtists: { type: array, items: { type: string } }
+            newSetups: { type: array, items: { type: string, description: SystemOne-navn } }
+            newFreelancers:
+              type: array
+              items: { type: object, required: [name, email, phone], properties: { name: { type: string }, email: { type: string }, phone: { type: string } } }
+            updatedFreelancers:
+              type: array
+              items:
+                type: object
+                required: [email]
+                properties:
+                  email: { type: string }
+                  name: { type: object, properties: { from: { type: string }, to: { type: string } } }
+                  phone: { type: object, properties: { from: { type: string }, to: { type: string } } }
+            addedMembers: { type: array, items: { $ref: '#/components/schemas/ImportMember' } }
+            changedRelations:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/ImportMember'
+                  - type: object
+                    properties: { fromRelation: { type: string } }
+            removedMembers: { type: array, items: { $ref: '#/components/schemas/ImportMember' } }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [row, message]
+            properties:
+              row: { type: integer, description: 'Rækkenummer i filen (overskrift = 1)' }
+              message: { type: string }
+    ImportMember:
+      type: object
+      required: [systemoneName, email, name, relation]
+      properties:
+        systemoneName: { type: string }
+        email: { type: string }
+        name: { type: string }
+        relation: { type: string }
+    MemberInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, phone, relation]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        phone: { $ref: '#/components/schemas/Phone' }
+        relation: { $ref: '#/components/schemas/Relation' }
+    FreelancerUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        phone: { $ref: '#/components/schemas/Phone' }
+        isActive: { type: boolean }

@@ -1,0 +1,75 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 2s
+      retries: 15
+    volumes:
+      # Fra PostgreSQL 18 ligger data under /var/lib/postgresql, ikke .../data
+      - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+  backend:
+    build: ./backend
+    command: npm run dev
+    env_file: .env
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      AUTH_DEV_LOGIN: "true"
+      TRUST_PROXY: 1
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      TEST_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/backoffice_test
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      MAIL_FROM: "The Back Office <no-reply@thebackoffice.local>"
+      FRONTEND_ORIGIN: http://localhost:5173
+      MAILPIT_API_URL: http://mailpit:8025
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    # Kun kildemapper mountes, så imagets node_modules ikke skjules
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/migrations:/app/migrations
+      - ./backend/test:/app/test
+      - ./backend/openapi.yaml:/app/openapi.yaml
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - ./frontend/index.html:/app/index.html
+      - ./frontend/vite.config.js:/app/vite.config.js
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  swagger:
+    image: swaggerapi/swagger-ui
+    environment:
+      SWAGGER_JSON: /spec/openapi.yaml
+    volumes:
+      - ./backend/openapi.yaml:/spec/openapi.yaml:ro
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
