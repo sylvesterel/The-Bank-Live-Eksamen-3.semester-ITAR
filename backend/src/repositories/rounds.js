@@ -67,6 +67,17 @@ export async function latest(client) {
   return toRound(rows[0]);
 }
 
+// Newest first, open or closed, for the round history
+export async function list(client) {
+  const { rows } = await client.query(`${SELECT} ORDER BY r.opened_at DESC, r.id DESC`);
+  return rows.map(toRound);
+}
+
+export async function findById(client, id) {
+  const { rows } = await client.query(`${SELECT} WHERE r.id = $1`, [id]);
+  return toRound(rows[0]);
+}
+
 export async function findOpen(client, id) {
   const { rows } = await client.query(`${SELECT} WHERE r.id = $1 AND r.outcome IS NULL FOR UPDATE OF r`, [id]);
   return toRound(rows[0]);
@@ -81,6 +92,15 @@ export async function close(client, id, outcome, actorUserId) {
   await client.query(
     'UPDATE review_round SET outcome = $2, closed_at = now(), closed_by = $3 WHERE id = $1 AND outcome IS NULL',
     [id, outcome, actorUserId],
+  );
+}
+
+// A repeated release keeps the first one's who and when
+export async function release(client, roundId, artistIds, actorUserId) {
+  await client.query(
+    `INSERT INTO round_artist (round_id, artist_id, released_by)
+     SELECT $1, unnest($2::bigint[]), $3 ON CONFLICT DO NOTHING`,
+    [roundId, artistIds, actorUserId],
   );
 }
 
@@ -113,12 +133,16 @@ export async function artists(client, roundId, sent) {
             count(*) FILTER (WHERE ch.round_id = $1 AND ch.checked IS NULL)::int AS unchecked,
             min(ch.sent) FILTER (WHERE ch.round_id = $1 AND ch.checked IS NULL) AS "oldestSentAt",
             COALESCE(co.coordinator, 0) AS "coordinatorCorrections", COALESCE(co.agent, 0) AS "agentCorrections",
-            CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent
+            CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent,
+            ra.released_at AS "releasedAt",
+            CASE WHEN rb.id IS NULL THEN NULL ELSE json_build_object('id', rb.id, 'name', rb.name) END AS "releasedBy"
      FROM ch
      JOIN artist a ON a.id = ch.artist_id
      LEFT JOIN co ON co.artist_id = a.id
      LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active
-     GROUP BY a.id, co.coordinator, co.agent, ag.id
+     LEFT JOIN round_artist ra ON ra.round_id = $1 AND ra.artist_id = a.id
+     LEFT JOIN app_user rb ON rb.id = ra.released_by
+     GROUP BY a.id, co.coordinator, co.agent, ag.id, ra.released_at, rb.id
      ORDER BY a.name, a.id`,
     [roundId, sent],
   );

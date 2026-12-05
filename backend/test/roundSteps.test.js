@@ -135,10 +135,40 @@ test('runden lukker ikke, før agenterne har godkendt og trin 6 er godkendt', as
   await as.approveAgent(await artistId('Anden Artist'));
   assert.equal((await as.approveStep(roundId, 'checkups')).status, 204);
   assert.equal((await round()).outcome, null);
+  // Step 5 sends on every checked artist
+  assert.deepEqual(await states(), [['Anden Artist', 'released'], ['Testartist', 'released']]);
   assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 204);
   const done = await round();
   assert.deepEqual([done.outcome, step(done, 'agentCorrections').status], ['done', 'done']);
   assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 404);
+
+  // The history keeps the closed round with what was sent in it, also after a later import
+  await importAt(csv.replace(';21.30;', ';22.00;'), employee.id, TUESDAY);
+  const { body: history } = await call('/api/rounds');
+  assert.deepEqual(history.map((r) => [r.outcome, r.activeStep, r.sentAt !== null]), [[null, 'review', false], ['done', null, true]]);
+  const { body: closed } = await call(`/api/rounds/${roundId}`);
+  assert.deepEqual([closed.outcome, closed.artists.map((a) => [a.name, a.state])], ['done', [['Anden Artist', 'released'], ['Testartist', 'released']]]);
+  assert.equal((await call('/api/rounds/999999')).status, 404);
+});
+
+test('koordinatoren sender en tjekket artist videre uden at vente på de andre agenter', async () => {
+  await sendAll();
+  const testartist = await artistId('Testartist');
+  const release = () => call(`/api/rounds/${roundId}/artists/${testartist}/release`, { method: 'POST' });
+  const early = await release();
+  assert.equal(early.status, 409);
+  assert.deepEqual(early.body.error.blockers, ['1 artist mangler agentens tjek-up: Testartist']);
+
+  await as.approveAgent(testartist);
+  assert.equal((await release()).status, 204);
+  assert.deepEqual(await states(), [['Anden Artist', 'sent'], ['Testartist', 'released']]);
+  const [released] = (await round()).artists.filter((a) => a.state === 'released');
+  assert.deepEqual(released.releasedBy, { id: employee.id, name: employee.name });
+  assert.equal(await events('round_artist_released', employee.id), 1);
+  assert.match((await release()).body.error.blockers.join(), /allerede sendt videre/);
+  assert.equal((await call(`/api/rounds/${roundId}/artists/999999/release`, { method: 'POST' })).status, 409);
+  // Step 5's condition is unchanged: every artist checked
+  assert.equal((await as.approveStep(roundId, 'checkups')).status, 409);
 });
 
 test('en import efter trin 4 indgår i en ny runde, og en ændret sendt ændring blokerer ikke trin 5 (C2)', async () => {

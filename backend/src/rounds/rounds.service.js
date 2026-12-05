@@ -5,7 +5,7 @@ import * as imports from '../repositories/imports.js';
 import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
-import { artistsBlocker, evaluate } from './conditions.js';
+import { artistsBlocker, evaluate, STEPS } from './conditions.js';
 
 // Nothing may wait without someone answering for it (constitution I, analyse M8)
 export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
@@ -21,11 +21,12 @@ export async function assigneeOf(client) {
   return c ? { kind: 'user', id: c.id, name: c.name } : ADMINS;
 }
 
+// A closed round shows only what was sent in it, so its history never takes in later changes
 export async function view(client, round, now, assignee) {
   if (!round) return null;
   return evaluate({
     round,
-    artists: await rounds.artists(client, round.id, round.approvals.send.at !== null),
+    artists: await rounds.artists(client, round.id, round.outcome !== null || round.approvals.send.at !== null),
     agentCorrections: await rounds.openAgentCorrections(client, round.id),
     assignee,
     hasCoordinator: assignee.kind === 'user',
@@ -40,6 +41,25 @@ export async function current(client, now) {
   const followUp = [];
   for (const round of await rounds.followUp(client)) followUp.push(await show(round));
   return { active: await show(await rounds.active(client)), followUp, latest: await show(await rounds.latest(client)) };
+}
+
+// The history's row per round; the full view is one round at a time (byId)
+export async function list(client) {
+  return (await rounds.list(client)).map((r) => ({
+    id: r.id,
+    weekStart: r.weekStart,
+    openedAt: r.openedAt,
+    outcome: r.outcome,
+    closedAt: r.closedAt,
+    activeStep: r.outcome === null ? STEPS.find((s) => !r.approvals[s.key].at).key : null,
+    sentAt: r.approvals.send.at,
+  }));
+}
+
+export async function byId(client, id, now) {
+  const round = await rounds.findById(client, id);
+  if (!round) throw new HttpError(404, 'not_found', 'Runden findes ikke');
+  return view(client, round, now, await assigneeOf(client));
 }
 
 // FR-031, analyse C1: an import opens a round when none is active and approves step 1. Without
@@ -85,9 +105,31 @@ export function approveStep(roundId, key, { confirm = false }, actorUserId, now 
         artistsBlocker(deferred, 'har åbne rettelser'),
       );
     }
+    // Step 5 sends on every checked artist the coordinator has not already sent on one by one
+    if (key === 'checkups') await rounds.release(client, roundId, artists.filter((a) => a.state === 'checked').map((a) => a.artistId), actorUserId);
     if (key === 'agentCorrections') await rounds.close(client, roundId, 'done', actorUserId);
     else await rounds.setStep(client, roundId, key, actorUserId);
     await securityEvents.record(client, 'round_step_approved', { actorUserId });
+  });
+}
+
+const NOT_RELEASABLE = { sent: 'mangler agentens tjek-up', released: 'er allerede sendt videre' };
+
+// Step 5 per artist: a checked artist goes on without waiting for the other agents. Under the import
+// lock like the steps, so the artist's state cannot change between the check and the release.
+export function releaseArtist(roundId, artistId, actorUserId, now = new Date()) {
+  return withTransaction(async (client) => {
+    await imports.lock(client);
+    const round = await rounds.findOpen(client, roundId);
+    if (!round) throw notOpen();
+    const { artists } = await view(client, round, now, await assigneeOf(client));
+    const artist = artists.find((a) => a.artistId === artistId);
+    if (artist?.state !== 'checked') {
+      const reason = NOT_RELEASABLE[artist?.state];
+      throw conflict('Artisten kan ikke sendes videre', reason ? artistsBlocker([artist], reason) : ['Artisten er ikke sendt til agenten i runden']);
+    }
+    await rounds.release(client, roundId, [artistId], actorUserId);
+    await securityEvents.record(client, 'round_artist_released', { actorUserId });
   });
 }
 

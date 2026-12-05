@@ -20,7 +20,7 @@ const CLOSED = {
 // The round's own sends decide before anything else. Review comes before SystemOne: the coordinator
 // approves an artist with open corrections, which then only wait for SystemOne (step 3).
 function stateOf(a) {
-  if (a.sent && !a.unchecked) return 'checked';
+  if (a.sent && !a.unchecked) return a.releasedAt ? 'released' : 'checked';
   if (a.unchecked) return 'sent';
   if (a.pending) return 'pending';
   if (a.coordinatorCorrections) return 'hasCorrections';
@@ -28,7 +28,7 @@ function stateOf(a) {
 }
 
 // Which of rounds.artists' kind counts an artist's state shows: the work that state stands for
-const STAGE = { pending: 'pending', hasCorrections: 'approved', approved: 'approved', sent: 'sent', checked: 'sent' };
+const STAGE = { pending: 'pending', hasCorrections: 'approved', approved: 'approved', sent: 'sent', checked: 'sent', released: 'sent' };
 
 const iso = (date) => date?.toISOString() ?? null;
 const earliest = (dates) => dates.filter(Boolean).sort((a, b) => a - b)[0] ?? null;
@@ -124,6 +124,8 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
       // Before sending, the coordinator's corrections hold the artist; after, the agent's are the work
       counts: { ...a.kinds[STAGE[a.state]], corrections: STAGE[a.state] === 'sent' ? a.agentCorrections : a.coordinatorCorrections },
       agent: a.agent,
+      releasedAt: iso(a.releasedAt),
+      releasedBy: a.releasedBy,
       checkupDueAt: iso(a.checkupDueAt),
       checkupOverdue: a.checkupDueAt !== null && now > a.checkupDueAt,
     })),

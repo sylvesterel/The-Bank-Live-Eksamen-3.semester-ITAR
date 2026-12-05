@@ -716,6 +716,66 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /rounds:
+    get:
+      summary: 'Alle runder, nyeste først, til historikken (interne)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, weekStart, openedAt, outcome, closedAt, activeStep, sentAt]
+                  properties:
+                    id: { type: integer, format: int64 }
+                    weekStart: { type: string, format: date }
+                    openedAt: { type: string, format: date-time }
+                    outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
+                    closedAt: { type: string, format: date-time, nullable: true }
+                    activeStep:
+                      allOf: [{ $ref: '#/components/schemas/RoundStepKey' }]
+                      nullable: true
+                      description: Kun for åbne runder
+                    sentAt: { type: string, format: date-time, nullable: true }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /rounds/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: 'Én runde, også en lukket. For en lukket runde er artists dem, der fik ændringer sendt i den (interne).'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Round' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /rounds/{id}/artists/{artistId}/release:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: artistId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    post:
+      summary: 'Send en tjekket artist videre i en åben, sendt runde uden at vente på de andre agenter. Godkendelse af trin 5 sender alle tjekkede artister videre (interne).'
+      responses:
+        '204': { description: Sendt videre }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+
   /rounds/current:
     get:
       summary: 'Ugens runde: active er den åbne runde før trin 4, followUp de åbne runder på trin 5-6, latest den senest lukkede. Mandagens runde åbner ved første opslag efter kl. 07 (interne).'
@@ -749,7 +809,7 @@ paths:
         description: 'Trin 1 godkendes af importen og trin 4 af "Send til agenter"'
         schema: { type: string, enum: [review, corrections, checkups, agentCorrections] }
     post:
-      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. agentCorrections lukker runden (interne).'
+      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. checkups sender alle tjekkede artister videre; agentCorrections lukker runden (interne).'
       requestBody:
         required: false
         content:
@@ -1457,11 +1517,14 @@ components:
           description: 'Før afsendelse: artister med ændringer, der ikke er sendt. Efter: artister med ændringer sendt i runden.'
           items:
             type: object
-            required: [artistId, name, state, counts, agent, checkupDueAt, checkupOverdue]
+            required: [artistId, name, state, counts, agent, releasedAt, releasedBy, checkupDueAt, checkupOverdue]
             properties:
               artistId: { type: integer, format: int64 }
               name: { type: string }
-              state: { type: string, enum: [pending, hasCorrections, approved, sent, checked] }
+              state:
+                type: string
+                enum: [pending, hasCorrections, approved, sent, checked, released]
+                description: 'pending vinder over hasCorrections (godkendt, venter på SystemOne). checked = agenten har godkendt; released = koordinatoren har sendt artisten videre.'
               counts:
                 type: object
                 required: [new, changed, missing, returned, corrections]
@@ -1472,5 +1535,7 @@ components:
                   returned: { type: integer }
                   corrections: { type: integer, description: 'Før afsendelse koordinatorens åbne rettelser, efter agentens' }
               agent: { $ref: '#/components/schemas/UserRef' }
+              releasedAt: { type: string, format: date-time, nullable: true }
+              releasedBy: { $ref: '#/components/schemas/UserRef' }
               checkupDueAt: { type: string, format: date-time, nullable: true }
               checkupOverdue: { type: boolean }
