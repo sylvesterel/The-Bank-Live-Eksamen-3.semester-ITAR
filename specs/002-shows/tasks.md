@@ -577,6 +577,28 @@ description: "Tasks for 002-shows"
 - [X] T063 Kør hele backend-suiten og lint. Tag skærmbilleder med Playwright-containeren (som i analysen) af `/`, `/runde` på hvert trin, `/shows`, `/shows/:id`, `/shows/import` og `/opgaver/tjek-up/:id` med kundens testfil. Kontrollér SC-008, SC-009 og SC-010, og at ingen side har mere end én primær handling. Kundens testfil committes ikke.
 - [X] T064 Opdatér quickstart.md (scenarie 4–7 til runden), contracts/README.md (hvis implementeringen afviger) og tasks.md.
 
+## Phase 15: Rettelsesrunde (spec Session 3, implementeret direkte uden plan)
+
+Brugerens rettelser efter test af 002. Afgørelserne står i spec.md (Session 3), og datamodellen i data-model.md ("Udvidelse: Freelancere per show og artister sendt videre"). Lavet af tre agenter parallelt i hver sin worktree (rundeflow, freelancere per show, UX), derefter merget.
+
+- [X] T067 [US6] Rundehistorik (FR-047): `GET /api/rounds`, `GET /api/rounds/:id`, `/runde/historik` og skrivebeskyttet lukket runde med `closedBy`.
+- [X] T068 [US6] Overblik uden "Artister i runden" (FR-038).
+- [X] T069 [US2] Freelancere per show (FR-048): migration `006_show_freelancers.sql`, kopi ved import og setupskift, sync per show og per artist, lås ved "Send til agenter".
+- [X] T070 [US3] "Artist og setup" som dropdown i rettelsespanelet (FR-051). Setupskift giver showet det nye setups freelancere.
+- [X] T071 [US3] Koordinatoren godkender en artist med rettelser. Trin 3 hedder "Ret i SystemOne" uden ny godkendelse (FR-015, FR-032).
+- [X] T072 [US5] Artist uden agent sendes uden mail, og koordinatoren får "Vælg agent". En ny agent får tjek-up-mailen (FR-025).
+- [X] T073 [US6] Send en tjekket artist videre per artist (FR-049): migration `005_round_artists.sql`. Godkendelse af trin 5 sender resten videre.
+- [X] T074 [US5] Agenten ser og retter sine godkendte tjek-ups, indtil artisten er sendt videre. En sen rettelse mailes straks (FR-050).
+- [X] T075 [US3] [US5] Fokuseret gennemgang, tjek-up og rettelsespanel (FR-051). Rodårsagen til, at listen ikke kunne rulles: en egen vandret scroll-container og et fast panel oven på listen. Nu tre kolonner og split view.
+- [X] T076 [US5] Fremdriftsbar på tjek-up-siden (FR-052).
+- [X] T077 Menuen grupperet i Arbejde, Data og Administration med tæller på Opgaver (FR-053).
+- [X] T078 [US4] Kun den ansvarlige koordinator og administratorer markerer rettelser som rettet eller afviser dem (`requireCoordinator`, FR-020).
+- [X] T079 Hierarki i rettelseslisten og showlisten: ét fokuspunkt per række, gruppens streg over gruppen, opslagsværdier dæmpet.
+- [X] T080 [US2] Manuelle freelancere per show (FR-054): migration `007_show_freelancers_edited.sql`, tilføj og fjern på showet, masseopdateringen springer manuelt ændrede shows over, og showlisten har et filter.
+- [X] T081 [US4] Alle rettelser står på showet, så snart de er foreslået, og holder ingen artist tilbage (constitution v3.0.0; FR-018, FR-021, FR-022, FR-024). Tilstanden `hasCorrections` er fjernet.
+- [X] T082 Forklarende fyldtekst fjernet fra gennemgang, tjek-up, rettelsesliste, freelancere, afsendelse og artistsider.
+- [X] T083 Hele backend-suiten (286 tests), lint og frontend-build grønne. spec.md, data-model.md, contracts/README.md, quickstart.md, plan.md, ui-guidelines.md og openapi.yaml opdateret.
+
 ---
 
 ## Dependencies & Execution Order
@@ -600,6 +622,7 @@ description: "Tasks for 002-shows"
 - **Phase 12–13 (frontend)**: Kan bygges efter kontrakten parallelt med Phase 10–11. T054 og T057 først (komponenter), derefter T055, T056 og T058. Phase 13 (T059–T062) kan køre parallelt med Phase 12, men T062 bruger `RoundPipeline` fra T054. `main.jsx` og `Layout.jsx` ændres kun af én agent ad gangen.
 - **Phase 13b**: T065 kommer efter T057 (`CorrectionForm`). T066 kommer efter T054–T061 og T065, fordi den ændrer de sider (brødkrumme og plads til handling). Delte frontendfiler (`main.jsx`, `Layout.jsx`, `PageHead.jsx`, `TourplanTable.jsx`) ændres af én agent ad gangen.
 - **Phase 14**: Kræver alt.
+- **Phase 15**: Kræver Phase 14. T081 ændrer reglen fra T071 og T078's tests; T080 bygger på T069.
 
 **Delte filer (sekventielt)**: `backend/src/app.js`, `backend/openapi.yaml`, `frontend/src/main.jsx`, `frontend/src/components/Layout.jsx`, `backend/src/tasks/tasks.service.js`, `backend/src/tasks/derived.js`, `backend/src/shows/import/applyShowImport.js` og `backend/test/showApproval.test.js`.
 

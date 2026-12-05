@@ -71,7 +71,7 @@ fra `frontend/src/index.css` (`@theme`) må bruges. Ingen nye dependencies.
   får `truncate max-w-*` og `title` med fuld tekst. Mål: mindst 15 shows synlige på 1440×900 (SC-009).
 - **Datoer i lister:** "Lør 22.08". Året står i månedsgruppen. Honorar højrestillet.
 - **Mint vs. alert.** Mint er status og valg, aldrig en advarsel. Alert er handling *nu*: overskreden
-  frist, fejl, "Kræver dig". Statusmærker (afventer, har rettelser, godkendt, sendt, tjekket, Ny,
+  frist, fejl, "Kræver dig". Statusmærker (afventer, godkendt, sendt, tjekket, sendt videre, Ny,
   Ændret, Mangler) er aldrig alert.
 - **Ændrede felter** vises som `Tid 20.00 → 21.00`: gammel værdi `text-muted line-through`, ny
   `font-medium`. Ingen mint-markering af ændringer (mint betyder "godt").
@@ -126,18 +126,20 @@ menuen: rækker med `border-b border-soft`, valgt = `bg-mint`, tæller højresti
 Godkend-knappen for artisten er den sorte primære. "Godkend trin" er `ghost` og deaktiveret med
 forklaring, indtil betingelsen er opfyldt, og bliver først da sort. Valgt artist i `?artist=`.
 
-**Sidepanel** (`CorrectionPanel`): `<dialog>` åbnet med `show()`, fast i højre side (`fixed inset-y-0
-right-0 w-full max-w-md`), `bg-paper border-l border-ink`, ingen skygge og ingen backdrop.
+**Sidepanel** (`CorrectionPanel`): I gennemgang og tjek-up ligger panelet som kolonne i et split view
+(liste | panel), sticky og uden at dække listen; artistlisten foldes væk, mens et show er åbent. På
+showsiden er det et ikke-modalt `<dialog>` i højre side. `bg-paper border-l border-ink`, ingen skygge.
 ```
 Lør 22.08.2026 · Heden Live          [↑] [↓]  [Luk]
-Ella August – Band
-FELT        SYSTEMONE      RETTELSE
-Tid         12.30          –            [Ret]
-Venue       Heden Live     Heden Live Festival (afventer SystemOne)
+Ændret i SystemOne: Tid · 1 åben rettelse: Venue
+HVORNÅR OG HVOR
+Tid         20.00 → 21.00
+Venue       SystemOne: Heden Live → Rettet: Heden Live Festival
 ```
-Ét felt ad gangen: "Ret" gør netop den række til et `Field` med "Gem →" og "Annullér". SystemOne-
-værdien står altid ved siden af. ↑/↓ skifter show (også fra tastaturet, når fokus ikke er i et felt),
-Esc lukker, og fokus vender tilbage til rækken. Rækken bagved er markeret `bg-mint`.
+Felterne er grupperet som showsiden. Hele rækken er knappen "Ret <felt>", der åbner et `Field` med
+"Gem →" (kun aktiv ved en ændret værdi) og "Annullér". En rettelse står på showet, så snart den er
+gemt. ↑/↓ skifter show (også fra tastaturet, når fokus ikke er i et felt), Esc lukker, og fokus vender
+tilbage til rækken. Rækken i listen er markeret `bg-mint`.
 
 **Redigeringsside** (`/artister/:id/rediger`, `/freelancere/:id/rediger`): brødkrumme, kompakt titel
 "Rediger Ella August", felter i én kolonne (`max-w-xl`). "Annullér" (ghost) og "Gem →" (primær) står
