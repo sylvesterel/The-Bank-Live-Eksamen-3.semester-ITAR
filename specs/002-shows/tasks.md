@@ -339,7 +339,7 @@ description: "Tasks for 002-shows"
   - Importens værdi = `systemone_value` og `applied_at` sat → ingen ændring (agentens værdi står).
   - Ellers (tredje værdi) → almindelig ændring. `systemone_value` sættes til importens værdi, og `applied_at` nulstilles, så "Rettet i SystemOne" sætter feltet igen (analyse H4).
 - [ ] T031 [US4] Udvid `backend/src/tasks/derived.js` og `tasks.service.js` med opgaven `corrections` (ansvarlig som i T024, frist = ældste åbne + 1 arbejdsdag, `counts.corrections`).
-- [ ] T032 [P] [US4] Udvid `frontend/src/components/TourplanTable.jsx` med inline-rettelse: uncontrolled input, gem ved blur, Enter blurer, tom værdi fortryder, som i `ArtistPage.jsx`. Den kalder `onCorrect`, og en åben rettelse vises ved siden af værdien fra SystemOne.
+- [X] T032 [P] [US4] Udvid `frontend/src/components/TourplanTable.jsx` med inline-rettelse: uncontrolled input, gem ved blur, Enter blurer, tom værdi fortryder, som i `ArtistPage.jsx`. Den kalder `onCorrect`, og en åben rettelse vises ved siden af værdien fra SystemOne.
 
   Opret `frontend/src/pages/CorrectionsPage.jsx` (`/opgaver/ret`, registreres i `main.jsx`): listen (show, felt, SystemOne-værdi, rettet værdi, hvem), afkrydsning af én eller alle, knappen "Rettet i SystemOne" + "OK" (`/corrections/done`) og "Afvis" med begrundelse.
 
@@ -387,7 +387,7 @@ description: "Tasks for 002-shows"
 - [ ] T036 [US5] Udvid `backend/src/shows/changes.service.js`: når agenttrinnet godkender en `missing`-ændring, sættes `presence = 'cancelled'`.
 
   Udvid `backend/src/tasks/derived.js` og `tasks.service.js` med `checkup`-opgaver per artist (ansvarlig = aktiv agent, ellers som i T024 med `missingAgent`, frist = ældste ikke-agentgodkendte `sent_to_agent_at` + 2 arbejdsdage).
-- [ ] T037 [P] [US5] Udvid `frontend/src/pages/ArtistPage.jsx` med et agentvalg (`/api/employee-options`, "Ingen agent" tilladt).
+- [X] T037 [P] [US5] Udvid `frontend/src/pages/ArtistPage.jsx` med et agentvalg (`/api/employee-options`, "Ingen agent" tilladt).
 
   Opret `frontend/src/pages/CheckupPage.jsx` (`/opgaver/tjek-up/:artistId`, registreres i `main.jsx`) med `TourplanTable` for artistens sendte shows, "Godkend show", "Godkend alle" (`stage: 'agent'`, `artistId`) og inline-rettelse med `checkup: true`.
 
@@ -424,7 +424,7 @@ description: "Tasks for 002-shows"
   - skjul `review`, mens mandagsopgaven er åben.
 
   Opret `backend/src/settings/settings.service.js` og `settings.route.js` (`GET /api/settings` interne, `PUT /api/settings` `requireAdmin`, kun aktiv medarbejder, ellers 400, log `settings_changed`). Udvid `repositories/settings.js` med `setCoordinator`. Beskriv det i `openapi.yaml`.
-- [ ] T041 [P] [US6] Opret `frontend/src/pages/SettingsPage.jsx` (`/indstillinger`) med et valg af ansvarlig koordinator fra `/api/employee-options`. Tilføj menupunktet "Indstillinger" med `role: 'admin'` og routen under admin-gruppen i `main.jsx`.
+- [X] T041 [P] [US6] Opret `frontend/src/pages/SettingsPage.jsx` (`/indstillinger`) med et valg af ansvarlig koordinator fra `/api/employee-options`. Tilføj menupunktet "Indstillinger" med `role: 'admin'` og routen under admin-gruppen i `main.jsx`.
 
   Udvid `TasksPage.jsx` med mandagsopgaven: trin som afkrydsning, frist, overskredne tjek-ups (i `alert`), links til import, godkend og ret, og "Spring over". Uden koordinator vises en advarsel til administratorer.
 

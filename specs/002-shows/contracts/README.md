@@ -19,7 +19,7 @@ Følgende gælder alle endpoints:
 | `GET /freelancers/{id}/shows` | Interne | | `ShowListItem[]` | US2-4 |
 | `POST /show-changes/approve` | Interne | `oneOf`: `{ stage: 'coordinator', showIds?: int[], artistId?: int }` (uden begge godkendes alt, der afventer koordinatoren; UI'et sender altid `showIds` for det viste, så intet usét godkendes) eller `{ stage: 'agent', artistId: int, showIds?: int[] }` (`artistId` påkrævet, kun artistens tjek-up) | `{ approved: int }` | FR-015, FR-016 |
 | `POST /shows/{id}/corrections` | Interne | `{ field: ShowFieldKey, value: string (maxLength 2000), checkup: boolean }` | `Correction` (201). 400, hvis værdien ikke kan parses. 409, hvis `checkup: true` og showet ikke er i en åben tjek-up | FR-018, FR-019 |
-| `GET /corrections` | Interne | | Åbne `Correction[]` med show og artist | FR-020 |
+| `GET /corrections` | Interne | | Åbne `Correction[]`, hver med `show: { id, startDate, endDate, venue }` og `artist: { id, name }` | FR-020 |
 | `POST /corrections/done` | Interne | `{ ids: int[] }` (min 1) | `{ done: int }` | FR-020, FR-021 |
 | `POST /corrections/{id}/reject` | Interne | `{ reason: string 1–500 }` | 204 | FR-019 |
 | `POST /agent-checkups/send` | Interne | (tom) | `{ artists: [{ artistId, assigneeUserId, missingAgent: bool }] }`. 409 uden ansvarlig koordinator | FR-024, FR-025 |
@@ -45,6 +45,7 @@ Interne må alt i tabellen undtagen `PUT /settings`. Freelancere får 403 på al
   - `changes: [{ id, kind, field, label, oldValue, newValue, step: 'coordinator'|'ready'|'sent'|'approved', coordinatorApprovedBy?, agentApprovedBy? }]`
   - `corrections: Correction[]`
 - Terminologi: UI-teksten for `resolution = done` er altid "Rettet i SystemOne". Trinnet `ready` betyder godkendt af koordinator, ikke sendt.
+- Værdier i `Correction` (`systemoneValue`, `correctedValue`) og i ændringer (`oldValue`, `newValue`, `from`, `to`) er visningstekst fra `fields.js` `display()`, som feltets `parse()` accepterer igen (fx `20.04.2026`, `42.500`).
 - **Correction**: `id`, `showId`, `field`, `label` (dansk, fra `fields.js`), `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `applied` (bool: showet har allerede værdien, dvs. en agentrettelse), `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
 - **Row** (en række i filen): `{ row, systemoneName, startDate, endDate, timeText, venue, city, fee }`. `row` er rækkenummeret, hvor overskriften er række 1.
 - **ShowRef** (et eksisterende show): `{ id, systemoneName, startDate, endDate, timeText, venue, city, fee }`.
