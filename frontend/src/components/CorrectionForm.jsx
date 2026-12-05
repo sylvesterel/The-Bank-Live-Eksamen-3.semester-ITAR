@@ -1,38 +1,43 @@
+import { useState } from 'react';
 import Button from './Button.jsx';
 import Field from './Field.jsx';
+import SetupSelect from './SetupSelect.jsx';
 
-// Ét felt ad gangen. onSave giver true, når værdien er gemt; ellers bliver formularen stående med fejlen.
-export default function CorrectionForm({ label, defaultValue, onSave, onCancel }) {
+// Ét felt ad gangen, forudfyldt med den nuværende værdi. onSave giver true, når værdien er gemt; ellers bliver
+// formularen stående med fejlen.
+export default function CorrectionForm({ field, label, defaultValue, onSave, onCancel }) {
+  const [value, setValue] = useState(defaultValue);
+  // Uændret er ikke en rettelse, så der kan ikke oprettes en tom opgave til koordinatoren.
+  const unchanged = value.trim() === defaultValue;
+
   async function submit(event) {
     event.preventDefault();
-    const value = new FormData(event.currentTarget).get('value').trim();
-    // Uændret er ikke en rettelse, så der oprettes ingen tom opgave til koordinatoren.
-    if (value === defaultValue) onCancel();
-    else await onSave(value);
+    if (!unchanged) await onSave(value.trim());
   }
 
+  // Escape fortryder feltet; panelet lukker kun, når intet felt er åbent.
+  function onKeyDown(event) {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    onCancel();
+  }
+
+  const control = { label: `Ret ${label} til`, value, onKeyDown };
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <Field
-        label={`Ret ${label} til`}
-        name="value"
-        defaultValue={defaultValue}
-        maxLength={2000}
-        autoFocus
-        // Escape fortryder feltet; panelet lukker kun, når intet felt er åbent.
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape') return;
-          event.stopPropagation();
-          onCancel();
-        }}
-      />
-      <div className="flex gap-2">
-        <Button type="submit" size="sm">
+      {field === 'setup' ? (
+        <SetupSelect {...control} onChange={setValue} />
+      ) : (
+        <Field {...control} name="value" maxLength={2000} autoFocus onChange={(event) => setValue(event.target.value)} />
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" size="sm" disabled={unchanged}>
           Gem <span aria-hidden="true">→</span>
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancel}>
           Annullér
         </Button>
+        {unchanged && <span className="text-muted normal-case">Ændr værdien for at gemme.</span>}
       </div>
     </form>
   );
