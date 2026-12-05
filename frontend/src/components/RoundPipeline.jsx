@@ -1,15 +1,6 @@
 import { Link } from 'react-router';
 import { dueText } from '../format.js';
-
-// Kun til mini-visningen i Opgaver, hvor opgaven kender det aktive trin, men ikke trinenes labels.
-const steps = [
-  ['upload', 'Upload udtræk'],
-  ['review', 'Gennemgå ændringer'],
-  ['corrections', 'Ret i SystemOne'],
-  ['send', 'Send til agenter'],
-  ['checkups', 'Agenternes tjek-up'],
-  ['agentCorrections', 'Agentrettelser'],
-];
+import Overdue from './Overdue.jsx';
 
 const DAY_MS = 86_400_000;
 
@@ -43,12 +34,8 @@ function StepLine({ step }) {
   }
   // Blockers står kun ved trinnets godkend-knap, så pipelinen forbliver én kompakt række.
   if (step.status === 'locked' || !step.dueAt) return null;
-  return (
-    // Kun fristen får alert-farven, fordi det er den, der kræver handling.
-    <span className={step.overdue ? 'self-start bg-alert px-1 text-ink' : undefined}>
-      {step.overdue ? 'Overskredet' : 'Frist'} {dueText(step.dueAt)}
-    </span>
-  );
+  if (step.overdue) return <Overdue at={step.dueAt} overdue className="self-start" />;
+  return <span>Frist {dueText(step.dueAt)}</span>;
 }
 
 // stepHref gør trinene til links, så man på /runde kan åbne et trins arbejdsflade; current er det viste trin.
@@ -84,22 +71,22 @@ export default function RoundPipeline({ round, stepHref, current }) {
   );
 }
 
-// activeStep er trinnets nøgle eller nummer (1–6).
+// activeStep kommer fra serveren med navn, nummer og antal trin, så trinene kun er defineret dér.
 export function MiniPipeline({ activeStep }) {
-  const active = typeof activeStep === 'number' ? activeStep - 1 : steps.findIndex(([key]) => key === activeStep);
-  if (!steps[active]) return null;
+  if (!activeStep) return null;
+  const { number, of, label } = activeStep;
   return (
     <span className="flex items-center gap-2">
       <span aria-hidden="true" className="flex gap-0.5">
-        {steps.map(([key], i) => (
+        {Array.from({ length: of }, (_, i) => (
           <span
-            key={key}
-            className={`size-2 border ${i < active ? 'border-ink bg-mint' : i === active ? 'border-ink bg-ink' : 'border-dashed border-muted'}`}
+            key={i}
+            className={`size-2 border ${i + 1 < number ? 'border-ink bg-mint' : i + 1 === number ? 'border-ink bg-ink' : 'border-dashed border-muted'}`}
           />
         ))}
       </span>
       <span className="normal-case">
-        Trin {active + 1} af 6: {steps[active][1]}
+        Trin {number} af {of}: {label}
       </span>
     </span>
   );

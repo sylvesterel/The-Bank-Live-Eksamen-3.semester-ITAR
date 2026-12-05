@@ -2,6 +2,7 @@ import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter } from '../config/task
 import { openSummary } from '../repositories/corrections.js';
 import { openSummary as openMissingShows } from '../repositories/missingShows.js';
 import * as showChanges from '../repositories/showChanges.js';
+import { stepRef } from '../rounds/conditions.js';
 
 // Tasks are derived from the data on every read, so they can never drift from it (research.md §7).
 // Who answers for a task is decided in tasks.service.
@@ -11,7 +12,7 @@ export function round(view) {
   const step = view.steps.find((s) => s.status === 'active');
   return {
     type: 'round',
-    round: { id: view.id, activeStep: step.key, followUp: view.steps.find((s) => s.key === 'send').status === 'done' },
+    round: { id: view.id, activeStep: stepRef(step.key), followUp: view.steps.find((s) => s.key === 'send').status === 'done' },
     dueAt: new Date(step.dueAt),
     overdueCheckups: view.artists
       .filter((a) => a.checkupOverdue)

@@ -11,11 +11,11 @@ export const STEPS = [
   { key: 'agentCorrections', label: 'Agentrettelser i SystemOne', next: 'Ret agenternes rettelser i SystemOne' },
 ];
 
-const CLOSED = {
-  done: 'Runden er afsluttet',
-  up_to_date: 'Ajourført: der var ingen ændringer',
-  skipped: 'Runden blev sprunget over',
-};
+// The active step as the short lists show it (tasks, history), so no client repeats the labels
+export function stepRef(key) {
+  const i = STEPS.findIndex((s) => s.key === key);
+  return { key, label: STEPS[i].label, number: i + 1, of: STEPS.length };
+}
 
 // The round's own sends decide before anything else. Open corrections hold no artist back: they stand
 // on the show from the start, and SystemOne is fixed in parallel (constitution I, v3.0.0).
@@ -115,7 +115,7 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
     closedAt: iso(round.closedAt),
     closedBy: round.closedBy,
     assignee,
-    next: open ? STEPS[activeIndex].next : CLOSED[round.outcome],
+    next: open ? STEPS[activeIndex].next : null,
     steps,
     artists: artists.map((a) => ({
       artistId: a.artistId,

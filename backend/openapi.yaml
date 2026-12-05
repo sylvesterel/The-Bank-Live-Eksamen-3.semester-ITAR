@@ -866,7 +866,7 @@ paths:
                     outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
                     closedAt: { type: string, format: date-time, nullable: true }
                     activeStep:
-                      allOf: [{ $ref: '#/components/schemas/RoundStepKey' }]
+                      allOf: [{ $ref: '#/components/schemas/ActiveStep' }]
                       nullable: true
                       description: Kun for åbne runder
                     sentAt: { type: string, format: date-time, nullable: true }
@@ -1594,7 +1594,7 @@ components:
           required: [id, activeStep, followUp]
           properties:
             id: { type: integer, format: int64 }
-            activeStep: { $ref: '#/components/schemas/RoundStepKey' }
+            activeStep: { $ref: '#/components/schemas/ActiveStep' }
             followUp: { type: boolean, description: 'Runden er sendt og følger op på trin 5-6' }
         assignee: { $ref: '#/components/schemas/Assignee' }
         dueAt: { type: string, format: date-time }
@@ -1649,6 +1649,15 @@ components:
     RoundStepKey:
       type: string
       enum: [upload, review, corrections, send, checkups, agentCorrections]
+    ActiveStep:
+      type: object
+      description: 'Det aktive trin til de korte visninger, så klienten ikke gentager trinenes navne'
+      required: [key, label, number, of]
+      properties:
+        key: { $ref: '#/components/schemas/RoundStepKey' }
+        label: { type: string }
+        number: { type: integer, description: '1-6' }
+        of: { type: integer, description: 'Antal trin' }
     Round:
       description: 'Ugens runde (data-model.md "Udvidelse: Ugens runde"). Trinenes betingelser beregnes, kun godkendelser gemmes.'
       type: object
@@ -1661,7 +1670,7 @@ components:
         closedAt: { type: string, format: date-time, nullable: true }
         closedBy: { $ref: '#/components/schemas/UserRef' }
         assignee: { $ref: '#/components/schemas/Assignee' }
-        next: { type: string, description: Kort tekst om næste skridt }
+        next: { type: string, nullable: true, description: 'Kort tekst om næste skridt; kun for åbne runder' }
         steps:
           type: array
           items:

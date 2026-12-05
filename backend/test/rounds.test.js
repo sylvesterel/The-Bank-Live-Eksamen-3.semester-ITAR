@@ -188,7 +188,7 @@ test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som 
   const [task] = await listTasks(user, MONDAY);
   assert.deepEqual(task, {
     type: 'round',
-    round: { id: active.id, activeStep: 'review', followUp: false },
+    round: { id: active.id, activeStep: { key: 'review', label: 'Gennemgå ændringer', number: 2, of: 6 }, followUp: false },
     assignee: assignee(),
     dueAt: '2020-01-07T15:00:00.000Z',
     overdue: false,
@@ -206,7 +206,7 @@ test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som 
 
   await as.send();
   assert.deepEqual(await tasksAt(MONDAY), [
-    ['round', { id: active.id, activeStep: 'checkups', followUp: true }],
+    ['round', { id: active.id, activeStep: { key: 'checkups', label: 'Agenternes tjek-up', number: 5, of: 6 }, followUp: true }],
     ['corrections', undefined],
     ['checkup', undefined],
     ['checkup', undefined],

@@ -7,7 +7,7 @@ import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
-import { artistsBlocker, evaluate, STEPS } from './conditions.js';
+import { artistsBlocker, evaluate, STEPS, stepRef } from './conditions.js';
 
 // Nothing may wait without someone answering for it (constitution I, analyse M8)
 export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
@@ -54,7 +54,7 @@ export async function list(client = getPool()) {
     openedAt: r.openedAt,
     outcome: r.outcome,
     closedAt: r.closedAt,
-    activeStep: r.outcome === null ? STEPS.find((s) => !r.approvals[s.key].at).key : null,
+    activeStep: r.outcome === null ? stepRef(STEPS.find((s) => !r.approvals[s.key].at).key) : null,
     sentAt: r.approvals.send.at,
   }));
 }
