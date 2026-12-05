@@ -633,7 +633,7 @@ paths:
 
   /show-changes/approve:
     post:
-      summary: 'Godkend afventende ændringer for én artist. Koordinatoren: de viste shows, også med åbne koordinatorrettelser (de rettes i SystemOne i trin 3, og artisten sendes først derefter). Agenten: sendte ændringer i artistens tjek-up (interne).'
+      summary: 'Godkend afventende ændringer for én artist. Koordinatoren: de viste shows, også med åbne koordinatorrettelser (de står allerede på showet og rettes i SystemOne parallelt, så de holder ikke artisten tilbage). Agenten: sendte ændringer i artistens tjek-up (interne).'
       requestBody:
         required: true
         content:
@@ -660,7 +660,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: 'Ret et felt. checkup true er en agentrettelse fra tjek-up og står straks på showet; ellers venter den på SystemOne (interne).'
+      summary: 'Ret et felt. Rettelsen står straks på showet og går til "Ret i SystemOne". checkup true er en agentrettelse fra tjek-up (interne).'
       requestBody:
         required: true
         content:
@@ -734,7 +734,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: 'Afvis en åben rettelse med en begrundelse. En agentrettelse sætter showet tilbage til værdien fra SystemOne (den ansvarlige koordinator og administratorer).'
+      summary: 'Afvis en åben rettelse med en begrundelse. Showet får værdien fra SystemOne tilbage, og en agentrettelse sender feltet tilbage til agentens tjek-up (den ansvarlige koordinator og administratorer).'
       requestBody:
         required: true
         content:
@@ -948,7 +948,7 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                confirm: { type: boolean, description: 'Påkrævet for corrections, når artister med åbne rettelser venter til næste runde' }
+                confirm: { type: boolean, description: 'Påkrævet for corrections, når der er åbne rettelser; de fortsætter i opgaven "Ret i SystemOne"' }
       responses:
         '204': { description: Godkendt }
         '400': { $ref: '#/components/responses/Error' }
@@ -1520,7 +1520,7 @@ components:
         createdAt: { type: string, format: date-time }
         kind: { type: string, enum: [agent, coordinator], description: 'agent: lavet i en tjek-up' }
         roundId: { type: integer, format: int64, nullable: true, description: 'Runden for showets sendte ændringer; kun for agentrettelser' }
-        applied: { type: boolean, description: 'Showet har allerede værdien (agentrettelse)' }
+        applied: { type: boolean, description: 'Showet har den rettede værdi. false, når en senere import har flyttet SystemOne til en tredje værdi' }
         resolution: { type: string, nullable: true, enum: [done, import, rejected, null] }
         rejectReason: { type: string, nullable: true }
     CorrectionListItem:
@@ -1688,8 +1688,8 @@ components:
               name: { type: string }
               state:
                 type: string
-                enum: [pending, hasCorrections, approved, sent, checked, released]
-                description: 'pending vinder over hasCorrections (godkendt, venter på SystemOne). checked = agenten har godkendt; released = koordinatoren har sendt artisten videre.'
+                enum: [pending, approved, sent, checked, released]
+                description: 'Åbne rettelser holder ingen artist tilbage. checked = agenten har godkendt; released = koordinatoren har sendt artisten videre.'
               counts:
                 type: object
                 required: [new, changed, missing, returned, corrections]

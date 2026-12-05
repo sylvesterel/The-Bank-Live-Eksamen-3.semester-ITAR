@@ -83,7 +83,7 @@ async function applyPair(client, { row, show, quiet }, pending, values, importId
 async function execute(client, resolved, work, actorUserId) {
   const importId = await shows.insertImport(client, actorUserId);
   const setupIds = new Map(work.setupIds);
-  // An agent's setup that the import keeps (applyCorrections.js) need not be in the file
+  // A corrected setup that the import keeps (applyCorrections.js) need not be in the file
   for (const { show } of resolved.pairs) setupIds.set(show.setup, show.setupId);
   for (const systemoneName of work.newSetups) {
     const { artistName, setupName } = parseSystemoneName(systemoneName);

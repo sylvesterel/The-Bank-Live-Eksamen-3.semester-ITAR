@@ -37,7 +37,7 @@ function correctPair(pair, open = []) {
     }
   }
   const row = { ...pair.row, ...Object.fromEntries(pinned.map((c) => [c.field, pair.show[c.field]])) };
-  // The dates are a pair: an agent's date that ends the show before the import's other date cannot
+  // The dates are a pair: a corrected date that ends the show before the import's other date cannot
   // stand, so SystemOne has moved on there too
   if (row.end_date < row.start_date) {
     for (const c of pinned.filter((p) => DATES.includes(p.field))) {
