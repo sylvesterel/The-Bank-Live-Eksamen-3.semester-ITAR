@@ -63,7 +63,7 @@ export async function approveSend(client, actorUserId, now) {
   if (!step.canApprove) throw conflict('Runden kan ikke sendes endnu', step.blockers);
   await rounds.setStep(client, round.id, 'send', actorUserId);
   await securityEvents.record(client, 'round_step_approved', { actorUserId });
-  return { roundId: round.id, coordinatorId: assignee.id };
+  return { roundId: round.id };
 }
 
 // The condition is computed again under the import lock, so no import or approval changes it

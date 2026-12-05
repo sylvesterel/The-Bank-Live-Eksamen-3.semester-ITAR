@@ -12,26 +12,31 @@ import { approveSend } from '../rounds/rounds.service.js';
 
 const checkupLink = (artistId) => `${getConfig().frontendOrigin}/opgaver/tjek-up/${artistId}`;
 
-// "Send til agenter" (FR-024, FR-025) is step 4 of the active round. Under the import lock, so no
-// import or correction changes which artists are ready while they are sent.
-export async function send(actorUserId, now = new Date()) {
-  const recipients = await withTransaction(async (client) => {
-    await imports.lock(client);
-    const { roundId, coordinatorId } = await approveSend(client, actorUserId, now);
-    const artistIds = await showChanges.sendReady(client, await corrections.openCoordinatorArtistIds(client), roundId);
-    // The freelancers the agent sees are the ones the shows keep (contract 14)
-    await showFreelancers.lockForRound(client, roundId, actorUserId);
-    if (!artistIds.length) return [];
-    await securityEvents.record(client, 'agents_notified', { actorUserId });
-    return artists.checkupRecipients(client, artistIds, coordinatorId);
-  });
-  // After commit, so a failed mail never rolls back the coordinator's work; the task is in "Opgaver" anyway
+// After commit, so a failed mail never rolls back the work; the task is in "Opgaver" anyway. An
+// artist without an agent has no one to mail (checkupRecipients).
+export async function mailCheckups(recipients) {
   await Promise.all(
-    recipients.map((r) =>
+    recipients.filter((r) => r.email).map((r) =>
       sendMail({ to: r.email, ...agentCheckupMail(r.artistName, checkupLink(r.artistId)) }).catch((err) =>
         console.error(`Tjek-up-mail for artist ${r.artistId} fejlede`, err),
       ),
     ),
   );
+}
+
+// "Send til agenter" (FR-024, FR-025) is step 4 of the active round. Under the import lock, so no
+// import or correction changes which artists are ready while they are sent.
+export async function send(actorUserId, now = new Date()) {
+  const recipients = await withTransaction(async (client) => {
+    await imports.lock(client);
+    const { roundId } = await approveSend(client, actorUserId, now);
+    const artistIds = await showChanges.sendReady(client, await corrections.openCoordinatorArtistIds(client), roundId);
+    // The freelancers the agent sees are the ones the shows keep (contract 14)
+    await showFreelancers.lockForRound(client, roundId, actorUserId);
+    if (!artistIds.length) return [];
+    await securityEvents.record(client, 'agents_notified', { actorUserId });
+    return artists.checkupRecipients(client, artistIds);
+  });
+  await mailCheckups(recipients);
   return { artists: recipients.map(({ artistId, assigneeUserId, missingAgent }) => ({ artistId, assigneeUserId, missingAgent })) };
 }

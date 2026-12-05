@@ -26,7 +26,8 @@ export async function corrections(client, shown) {
   return [{ type: 'corrections', dueAt: dueAfter(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { corrections: count } }];
 }
 
-// agent is null without an active agent; the coordinator then answers for it (FR-025)
+// agent is null without an active agent; the coordinator then answers for choosing one, and nobody
+// is mailed until then (FR-025, constitution I)
 export async function checkups(client) {
   return (await showChanges.openCheckups(client)).map(({ id, name, oldestSentAt, changes, agent }) => ({
     type: 'checkup',

@@ -267,7 +267,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     put:
-      summary: Vælg artistens agent, en aktiv medarbejder, eller null for ingen (interne)
+      summary: 'Vælg artistens agent, en aktiv medarbejder, eller null for ingen. Har artisten en åben tjek-up, får en ny agent tjek-up-mailen (interne)'
       requestBody:
         required: true
         content:
@@ -679,10 +679,10 @@ paths:
 
   /agent-checkups/send:
     post:
-      summary: 'Send til agenter: godkender trin 4 i den aktive runde, også uden klare artister. Alle klare artister får en tjek-up og en mail til agenten, ellers koordinatoren (interne). 409, før trin 3 er godkendt, eller uden ansvarlig koordinator.'
+      summary: 'Send til agenter: godkender trin 4 i den aktive runde, også uden klare artister. Alle klare artister får en tjek-up; kun en aktiv agent får mail. En artist uden agent sendes uden mail, og koordinatoren skal vælge en agent, som så får mailen (interne). 409, før trin 3 er godkendt, eller uden ansvarlig koordinator.'
       responses:
         '200':
-          description: 'De sendte artister; en artist uden aktiv agent er hos koordinatoren med missingAgent'
+          description: 'De sendte artister; en artist uden aktiv agent står uden agent (assigneeUserId null, missingAgent)'
           content:
             application/json:
               schema:
@@ -696,7 +696,7 @@ paths:
                       required: [artistId, assigneeUserId, missingAgent]
                       properties:
                         artistId: { type: integer, format: int64 }
-                        assigneeUserId: { type: integer, format: int64 }
+                        assigneeUserId: { type: integer, format: int64, nullable: true }
                         missingAgent: { type: boolean }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -1384,7 +1384,7 @@ components:
           properties:
             id: { type: integer, format: int64 }
             name: { type: string }
-        missingAgent: { type: boolean, description: Kun for checkup }
+        missingAgent: { type: boolean, description: 'Kun for checkup. Uden agent er opgaven koordinatorens: vælg en agent' }
         overdueCheckups:
           type: array
           description: Kun for round

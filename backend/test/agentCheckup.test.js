@@ -108,7 +108,7 @@ test('"Send til agenter" giver 409 uden ansvarlig koordinator og ændrer intet',
   assert.equal(await latestMail(), null);
 });
 
-test('"Send til agenter" sender kun klare artister og mailer agenten, ellers koordinatoren', async () => {
+test('"Send til agenter" sender kun klare artister og mailer kun en aktiv agent', async () => {
   await setCoordinator(coordinator.id);
   await setAgent(testartist, agent.id);
   await approveAll();
@@ -133,11 +133,13 @@ test('"Send til agenter" sender kun klare artister og mailer agenten, ellers koo
   // SystemOne now has the corrected city, and the import opens the next round
   await asEmployee('/api/corrections/done', { method: 'POST', body: { ids: [correction.id] } });
   await importFile(csv.replace(';Aalborg;', ';Nørresundby;'));
-  assert.deepEqual((await sendRound()).body, { artists: [{ artistId: anden, assigneeUserId: coordinator.id, missingAgent: true }] });
-  const second = await latestMail();
-  assert.equal(second.To[0].Address, coordinator.email);
-  assert.ok(second.Text.includes(link(anden)), second.Text);
+  await clearMail();
+  // Without an agent the changes are sent all the same, but nobody is mailed
+  assert.deepEqual((await sendRound()).body, { artists: [{ artistId: anden, assigneeUserId: null, missingAgent: true }] });
+  assert.deepEqual(await sentPerArtist(), [{ id: anden, sent: 3 }, { id: testartist, sent: 8 }]);
+  assert.equal(await latestMail(), null);
 
+  // The coordinator answers for choosing an agent
   assert.deepEqual(
     (await checkups()).map((t) => [t.artist, t.assignee, t.missingAgent]),
     [
@@ -145,6 +147,15 @@ test('"Send til agenter" sender kun klare artister og mailer agenten, ellers koo
       [{ id: testartist, name: 'Testartist' }, { kind: 'user', id: agent.id, name: agent.name }, false],
     ],
   );
+
+  // The agent chosen afterwards gets the open check-up; choosing the same agent again mails nothing
+  assert.equal((await putAgent(anden, agent.id)).status, 204);
+  const late = await latestMail();
+  assert.equal(late.To[0].Address, agent.email);
+  assert.ok(late.Text.includes(link(anden)), late.Text);
+  await clearMail();
+  await putAgent(anden, agent.id);
+  assert.equal(await latestMail(), null);
 });
 
 test('en ny afsendelse tilføjer til den åbne tjek-up og beholder fristen; en agentrettelse blokerer ikke', async () => {
