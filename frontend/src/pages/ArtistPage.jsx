@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
-import Button, { actionLink, quietLink } from '../components/Button.jsx';
+import Button, { actionLink, quietLink, textLink } from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import Notice, { NavigationNotice } from '../components/Notice.jsx';
@@ -102,7 +102,12 @@ export default function ArtistPage() {
             <span>
               <span className="text-label text-muted uppercase">Agent </span>
               {artist.agent?.name ?? 'Ingen agent'}
-              <span className="text-muted"> · {artist.setups.length} {artist.setups.length === 1 ? 'setup' : 'setups'}</span>
+              <span className="text-label text-muted uppercase"> · Produktion </span>
+              {artist.production?.name ?? 'Ingen'}
+              <span className="text-muted"> · {artist.setups.length} {artist.setups.length === 1 ? 'setup' : 'setups'} · </span>
+              <Link to={`/bemanding/${id}`} className={textLink}>
+                Bemanding →
+              </Link>
             </span>
           )
         }
