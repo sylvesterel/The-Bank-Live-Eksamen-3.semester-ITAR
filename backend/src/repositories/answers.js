@@ -37,9 +37,30 @@ export async function saveAnswers(client, freelancerId, showIds, answer, reason)
     `INSERT INTO show_answer (show_id, freelancer_user_id, answer, reason)
      SELECT unnest($2::bigint[]), $1, $3, $4
      ON CONFLICT (show_id, freelancer_user_id) DO UPDATE
-       SET answer = EXCLUDED.answer, reason = EXCLUDED.reason, answered_at = now(), seen_at = NULL, seen_by = NULL`,
+       SET answer = EXCLUDED.answer, reason = EXCLUDED.reason, answered_at = now(), answered_by = NULL, seen_at = NULL, seen_by = NULL`,
     [freelancerId, showIds, answer, reason],
   );
+}
+
+// FR-027: "Kan" registered by an employee for a freelancer on the show, without asking. A freelancer not asked
+// since the show's latest hand-over counts as asked now, so they see the show and are never mailed a question
+// for it. false when the freelancer is not on the show.
+export async function acceptFor(client, showId, freelancerId, actorUserId) {
+  await client.query(
+    `UPDATE show_freelancer m SET requested_at = now() FROM show s
+     WHERE s.id = m.show_id AND m.show_id = $1 AND m.freelancer_user_id = $2
+       AND (m.requested_at IS NULL OR m.requested_at < s.production_at)`,
+    [showId, freelancerId],
+  );
+  const { rows } = await client.query(
+    `INSERT INTO show_answer (show_id, freelancer_user_id, answer, answered_by)
+     SELECT show_id, freelancer_user_id, 'accepted', $3 FROM show_freelancer WHERE show_id = $1 AND freelancer_user_id = $2
+     ON CONFLICT (show_id, freelancer_user_id) DO UPDATE
+       SET answer = 'accepted', reason = NULL, answered_at = now(), answered_by = $3, seen_at = NULL, seen_by = NULL
+     RETURNING 1`,
+    [showId, freelancerId, actorUserId],
+  );
+  return rows.length === 1;
 }
 
 // What the decline mail needs, per artist with its production manager's address (FR-013)

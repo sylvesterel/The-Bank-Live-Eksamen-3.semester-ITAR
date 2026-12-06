@@ -629,7 +629,7 @@ paths:
         required: true
         schema: { type: integer, format: int64, minimum: 1 }
     put:
-      summary: 'Skift freelanceren med en anden aktiv freelancer i ét trin. Den gamle får en fjernelse ved næste "Send mail", og showet markeres som manuelt ændret (003 FR-025, interne)'
+      summary: 'Skift freelanceren med en anden aktiv freelancer i ét trin. Den nye står som "Kan" med det samme og spørges ikke; den gamle får en fjernelse ved næste "Send mail", og showet markeres som manuelt ændret (003 FR-025, FR-027, interne)'
       requestBody:
         required: true
         content:
@@ -656,6 +656,22 @@ paths:
       summary: Fjern en freelancer fra showet; showet markeres som manuelt ændret (interne)
       responses:
         '204': { description: Fjernet }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /shows/{id}/freelancers/{freelancerId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: freelancerId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    post:
+      summary: 'Registrér "Kan" for en freelancer på showet uden at spørge, fx efter et opkald. Gemmes med hvem der registrerede det (003 FR-027, interne)'
+      responses:
+        '204': { description: Registreret }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -1849,7 +1865,7 @@ components:
       description: 'unsent: ikke spurgt siden showet sidst kom til produktionen. assumed: intet svar efter fristen, regnes som ledig (constitution I)'
     StaffingMember:
       type: object
-      required: [freelancerId, name, relation, isActive, state, requestedAt, dueAt, reason, answeredAt]
+      required: [freelancerId, name, relation, isActive, state, requestedAt, dueAt, reason, answeredAt, answeredBy]
       properties:
         freelancerId: { type: integer, format: int64 }
         name: { type: string }
@@ -1860,6 +1876,9 @@ components:
         dueAt: { type: string, format: date-time, nullable: true }
         reason: { type: string, nullable: true }
         answeredAt: { type: string, format: date-time, nullable: true }
+        answeredBy:
+          allOf: [{ $ref: '#/components/schemas/UserRef' }]
+          description: 'Medarbejderen, der registrerede svaret for freelanceren; null, når freelanceren selv svarede (003 FR-027)'
     Staffing:
       type: object
       required: [artist, shows, declines]

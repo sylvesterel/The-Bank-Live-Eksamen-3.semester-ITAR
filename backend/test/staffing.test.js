@@ -340,16 +340,17 @@ test('en afvisning åbner bemandingen igen, indtil freelanceren er skiftet, og s
   ]);
   assert.deepEqual(detail.staffing.approvedBy, { id: employee.id, name: employee.name });
 
-  // Swapped in one step; the freelancer who declined gets no removal, the new one is asked at the next send
+  // Swapped in one step; the freelancer who declined gets no removal, and the new one counts as "Kan" at once (FR-027)
   const swap = (from, to, relation) => call(`/api/shows/${engsalen}/freelancers/${from.id}`, { method: 'PUT', body: { freelancerId: to.id, relation } });
   assert.equal((await swap(freelancers.b, freelancers.a, 'Trommeslager')).status, 409);
   assert.equal((await swap(freelancers.c, freelancers.a, 'Trommeslager')).status, 404);
   const swapped = await swap(freelancers.b, freelancers.c, 'Trommeslager');
   assert.deepEqual([swapped.status, swapped.body.name, swapped.body.relation], [200, freelancers.c.name, 'Trommeslager']);
   const show = await showOf('Engsalen');
-  assert.deepEqual([show.state, show.removals, show.members.map((m) => [m.name, m.state])], [
-    'send', [], [[freelancers.a.name, 'accepted'], [freelancers.c.name, 'unsent']],
+  assert.deepEqual([show.state, show.removals, show.members.map((m) => [m.name, m.state, m.answeredBy?.id])], [
+    'sent', [], [[freelancers.a.name, 'accepted', undefined], [freelancers.c.name, 'accepted', employee.id]],
   ]);
+  assert.equal((await myShows(freelancers.c)).find((s) => s.id === engsalen).state, 'accepted');
   assert.equal(show.formerDeclines[0].reason, 'Bryllup');
 
   // A swap of someone who did not decline is a removal like any other
@@ -362,4 +363,19 @@ test('show-kortet har showets øvrige felter (FR-024)', async () => {
   await release();
   const show = await showOf('Engsalen');
   assert.deepEqual([show.setLength, show.stage, show.setupText, show.systemoneStatus], ['90 min', 'Store sal', 'Fuldt band', 'Bekræftet']);
+});
+
+test('den produktionsansvarlige kan registrere "Kan" for en freelancer uden at spørge (FR-027)', async () => {
+  await release();
+  const lysgaarden = await showId('Lysgården');
+  const accept = (show, freelancer) => call(`/api/shows/${show}/freelancers/${freelancer.id}/accept`, { method: 'POST' });
+  assert.equal((await accept(lysgaarden, freelancers.b)).status, 404);
+  assert.equal((await accept(lysgaarden, freelancers.a)).status, 204);
+
+  // Not asked before, so no question goes out for it, and the freelancer sees the show as "Kan"
+  const member = (await showOf('Lysgården')).members[0];
+  assert.deepEqual([member.state, member.answeredBy], ['accepted', { id: employee.id, name: employee.name }]);
+  assert.equal((await myShows(freelancers.a)).find((s) => s.id === lysgaarden).state, 'accepted');
+  await approve([lysgaarden]);
+  assert.equal((await send()).status, 409);
 });

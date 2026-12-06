@@ -54,7 +54,8 @@ const SELECT_STAFFING = `
             COALESCE((
               SELECT json_agg(x ORDER BY x.name, x."freelancerId") FROM (
                 SELECT u.id AS "freelancerId", u.name, m.relation, u.is_active AS "isActive",
-                       m.requested_at AS "requestedAt", a.answer, a.reason, a.answered_at AS "answeredAt"
+                       m.requested_at AS "requestedAt", a.answer, a.reason, a.answered_at AS "answeredAt",
+                       ${userRef('a.answered_by')} AS "answeredBy"
                 FROM show_freelancer m
                 JOIN app_user u ON u.id = m.freelancer_user_id
                 LEFT JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id

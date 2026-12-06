@@ -27,6 +27,8 @@ function member(m, productionAt, now) {
     dueAt: iso(dueAt),
     reason: state === 'declined' ? m.reason : null,
     answeredAt: answered ? iso(answeredAt) : null,
+    // Set when an employee registered the answer for the freelancer (FR-027)
+    answeredBy: answered ? m.answeredBy : null,
   };
 }
 
