@@ -63,7 +63,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
   app.use(
-    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks', '/api/employee-options', '/api/agent-checkups', '/api/settings', '/api/rounds', '/api/missing-shows', '/api/my'],
+    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks', '/api/employee-options', '/api/agent-checkups', '/api/settings', '/api/rounds', '/api/missing-shows', '/api/my', '/api/staffing'],
     requireAuth,
   );
   app.use(['/api/artist-imports', '/api/show-imports'], requireAuth, importBody);

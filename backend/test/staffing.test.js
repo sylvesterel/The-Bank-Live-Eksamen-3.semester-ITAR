@@ -148,6 +148,21 @@ test('godkendelse er alt eller intet og kun for shows til bemanding', async () =
   assert.equal((await send()).status, 409);
 });
 
+test('menuens bemanding tæller showene og svarene per artist som artistens egen side', async () => {
+  await setProduction(testartist, production);
+  await release();
+  const engsalen = await showId('Engsalen');
+  await approve([engsalen]);
+  await send();
+  const own = (await staffing()).shows;
+  const row = (await call('/api/staffing')).body.find((a) => a.id === testartist);
+  const count = (state) => own.filter((s) => s.state === state).length;
+  assert.deepEqual(row.production, { id: production.id, name: production.name });
+  assert.deepEqual(row.shows, { approve: count('approve'), send: count('send'), replace: count('replace'), sent: count('sent') });
+  assert.equal(row.answers.awaiting, own.find((s) => s.id === engsalen).members.length);
+  assert.equal(row.nextDate, own[0].startDate);
+});
+
 test('"Send mail" giver hver freelancer én mail per artist uden honorar, og kun spurgte shows er synlige', async () => {
   await call(`/api/artists/${testartist}/production`, { method: 'PUT', body: { userId: production.id } });
   await release();
@@ -317,6 +332,26 @@ test('"Set" rammer kun den viste afvisning, ikke en ny af samme show (analyse H1
   const [fresh] = (await staffing()).declines;
   assert.equal(fresh.reason, 'Stadig syg');
   assert.deepEqual((await seen([{ showId: engsalen, freelancerId: freelancers.b.id, answeredAt: fresh.answeredAt }])).body, { seen: 1 });
+});
+
+test('det samme svar på det samme spørgsmål igen er intet nyt svar og giver ingen ny afvisningsmail', async () => {
+  await setProduction(testartist, production);
+  await release();
+  await sendThree();
+  const [engsalen, kornhuset] = [await showId('Engsalen'), await showId('Kornhuset')];
+  await answer(freelancers.b, { showIds: [engsalen], answer: 'declined', reason: 'Syg' });
+  const [shown] = (await staffing()).declines;
+  await seen([{ showId: engsalen, freelancerId: freelancers.b.id, answeredAt: shown.answeredAt }]);
+  await clearMail();
+
+  // As the mail's link sends an earlier answer again, next to a new one
+  assert.equal((await answer(freelancers.b, { showIds: [engsalen, kornhuset], answer: 'declined', reason: 'Syg' })).status, 200);
+  const declines = (await staffing()).declines;
+  assert.deepEqual(declines.map((d) => d.venue), ['Kornhuset']);
+  const sent = await mails();
+  assert.equal(sent.length, 1);
+  assert.doesNotMatch(sent[0].Text, /Engsalen/);
+  assert.equal((await myShows(freelancers.b)).find((s) => s.id === engsalen).answeredAt, shown.answeredAt);
 });
 
 test('en afvisning åbner bemandingen igen, indtil freelanceren er skiftet, og showet viser svarene (FR-015, FR-025, FR-026)', async () => {

@@ -13,7 +13,7 @@ const date = (value) => (value ? new Date(value) : null);
 const iso = (value) => value?.toISOString() ?? null;
 
 // The reason and time belong to the answer that counts, never to an older one (FR-012)
-function member(m, productionAt, now) {
+export function member(m, productionAt, now) {
   const requestedAt = date(m.requestedAt);
   const answeredAt = date(m.answeredAt);
   const { state, dueAt } = memberState({ requestedAt, productionAt, answer: m.answer, answeredAt }, now);
@@ -21,6 +21,8 @@ function member(m, productionAt, now) {
   return {
     freelancerId: m.freelancerId,
     name: m.name,
+    email: m.email,
+    phone: m.phone,
     relation: m.relation,
     isActive: m.isActive,
     state,
@@ -45,6 +47,29 @@ export async function get(artistId, now = new Date(), client = getPool()) {
   if (!artist) throw new HttpError(404, 'not_found', 'Artisten findes ikke');
   const shows = (await staffing.shows(client, artistId, localToday(now))).map((show) => toShow(show, now));
   return { artist, shows, declines: await staffing.unseenDeclines(client, artistId) };
+}
+
+// The menu's "Bemanding": per artist, how many shows wait in each state and how the active freelancers answered.
+// Counted from the same toShow as the artist's page, so the two never disagree.
+export async function overview(now = new Date(), client = getPool()) {
+  const artists = new Map();
+  for (const { artistId, artistName, production, ...row } of await staffing.allShows(client, localToday(now))) {
+    const show = toShow(row, now);
+    if (!artists.has(artistId)) {
+      artists.set(artistId, {
+        id: artistId,
+        name: artistName,
+        production,
+        nextDate: show.startDate,
+        shows: { approve: 0, send: 0, replace: 0, sent: 0 },
+        answers: { unsent: 0, awaiting: 0, accepted: 0, declined: 0, assumed: 0 },
+      });
+    }
+    const artist = artists.get(artistId);
+    artist.shows[show.state] += 1;
+    for (const m of show.members) if (m.isActive) artist.answers[m.state] += 1;
+  }
+  return [...artists.values()];
 }
 
 // FR-026: who said yes and no and what was sent, on the show page. Before production there is no staffing state.

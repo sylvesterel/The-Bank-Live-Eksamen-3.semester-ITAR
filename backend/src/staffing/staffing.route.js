@@ -4,6 +4,10 @@ import * as staffing from './staffing.service.js';
 
 export const staffingRouter = Router();
 
+staffingRouter.get('/api/staffing', requireInternal, async (req, res) => {
+  res.json(await staffing.overview());
+});
+
 staffingRouter.get('/api/artists/:id/staffing', requireInternal, async (req, res) => {
   res.json(await staffing.get(Number(req.params.id)));
 });
@@ -13,7 +17,7 @@ staffingRouter.post('/api/artists/:id/staffing/approve', requireInternal, async 
 });
 
 staffingRouter.post('/api/artists/:id/staffing/send', requireInternal, async (req, res) => {
-  res.json(await staffing.send(Number(req.params.id), req.body.message, req.user.id));
+  res.json(await staffing.send(Number(req.params.id), req.body?.message, req.user.id));
 });
 
 staffingRouter.post('/api/artists/:id/staffing/declines/seen', requireInternal, async (req, res) => {

@@ -124,16 +124,20 @@ export async function list(client, { artistId = null, freelancersEdited = false 
 }
 
 // The shows the freelancer is on, and every show they answered, so a decline stays after the production
-// manager replaces them (003 FR-014). The answer is the last one given.
+// manager replaces them (003 FR-014). The answer is the last one given; the request and hand-over let the
+// service derive whether it still counts.
 export async function listForFreelancer(client, freelancerId) {
   const { rows } = await client.query(
-    `SELECT l.*, (
-       SELECT json_build_object('answer', a.answer, 'reason', a.reason, 'answeredAt', a.answered_at)
+    `SELECT l.*, s.production_at AS "productionAt", m.requested_at AS "requestedAt", m.show_id IS NOT NULL AS "onShow", (
+       SELECT json_build_object('answer', a.answer, 'reason', a.reason, 'answeredAt', a.answered_at,
+                                'answeredBy', (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = a.answered_by))
        FROM show_answer a WHERE a.show_id = l.id AND a.freelancer_user_id = $1
      ) AS answer
      FROM (${SELECT_LIST}
            WHERE s.id IN (SELECT show_id FROM show_freelancer WHERE freelancer_user_id = $1
                           UNION SELECT show_id FROM show_answer WHERE freelancer_user_id = $1)) l
+     JOIN show s ON s.id = l.id
+     LEFT JOIN show_freelancer m ON m.show_id = l.id AND m.freelancer_user_id = $1
      ORDER BY l."startDate", l."timeText", l.id`,
     [freelancerId],
   );

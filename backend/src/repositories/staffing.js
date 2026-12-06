@@ -45,9 +45,10 @@ export async function artist(client, artistId) {
   return rows[0] ?? null;
 }
 
-// Timestamps inside json_agg come back as text; the service turns them into dates for memberState
-const SELECT_STAFFING = `
-  SELECT s.id, s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText",
+// Timestamps inside json_agg come back as text; the service turns them into dates for memberState.
+// extra is a fixed column list from this file, never input.
+const selectStaffing = (extra = '') => `
+  SELECT ${extra} s.id, s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText",
             s.venue, s.city, st.name AS "setupName", s.set_length AS "setLength", s.stage, s.notes,
             s.setup_text AS "setupText", s.systemone_status AS "systemoneStatus", s.production_at AS "productionAt",
             CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} OR ${PENDING_REMOVAL} THEN 'send'
@@ -55,24 +56,25 @@ const SELECT_STAFFING = `
             s.staffing_approved_at AS "approvedAt", ${userRef('s.staffing_approved_by')} AS "approvedBy",
             COALESCE((
               SELECT json_agg(x ORDER BY x.name, x."freelancerId") FROM (
-                SELECT u.id AS "freelancerId", u.name, m.relation, u.is_active AS "isActive",
+                SELECT u.id AS "freelancerId", u.name, u.email, f.phone, m.relation, u.is_active AS "isActive",
                        m.requested_at AS "requestedAt", a.answer, a.reason, a.answered_at AS "answeredAt",
                        ${userRef('a.answered_by')} AS "answeredBy"
                 FROM show_freelancer m
                 JOIN app_user u ON u.id = m.freelancer_user_id
+                JOIN freelancer f ON f.user_id = u.id
                 LEFT JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
                 WHERE m.show_id = s.id
               ) x
             ), '[]') AS members,
             COALESCE((
-              SELECT json_agg(json_build_object('freelancerId', u.id, 'name', u.name, 'reason', a.reason,
+              SELECT json_agg(json_build_object('freelancerId', u.id, 'name', u.name, 'email', u.email, 'reason', a.reason,
                                                 'answeredAt', a.answered_at) ORDER BY a.answered_at)
               FROM show_answer a JOIN app_user u ON u.id = a.freelancer_user_id
               WHERE a.show_id = s.id AND a.answer = 'declined'
                 AND NOT EXISTS (SELECT 1 FROM show_freelancer m WHERE m.show_id = s.id AND m.freelancer_user_id = a.freelancer_user_id)
             ), '[]') AS "formerDeclines",
             COALESCE((
-              SELECT json_agg(json_build_object('freelancerId', u.id, 'name', u.name, 'removedAt', r.removed_at) ORDER BY u.name)
+              SELECT json_agg(json_build_object('freelancerId', u.id, 'name', u.name, 'email', u.email, 'removedAt', r.removed_at) ORDER BY u.name)
               FROM show_removal r JOIN app_user u ON u.id = r.freelancer_user_id
               WHERE r.show_id = s.id AND r.notified_at IS NULL AND u.is_active
             ), '[]') AS removals,
@@ -81,15 +83,28 @@ const SELECT_STAFFING = `
 
 export async function shows(client, artistId, today) {
   const { rows } = await client.query(
-    `${SELECT_STAFFING} WHERE st.artist_id = $1 AND ${toStaff('$2')} ORDER BY s.start_date, s.time_text, s.id`,
+    `${selectStaffing()} WHERE st.artist_id = $1 AND ${toStaff('$2')} ORDER BY s.start_date, s.time_text, s.id`,
     [artistId, today],
+  );
+  return rows;
+}
+
+// The staffing overview across artists: the same shows, with their artist and production manager.
+// ponytail: every show's members in one query; page it per artist if the number of shows to staff grows large.
+export async function allShows(client, today) {
+  const { rows } = await client.query(
+    `${selectStaffing(`ar.id AS "artistId", ar.name AS "artistName", ${PRODUCTION} AS production,`)}
+     JOIN artist ar ON ar.id = st.artist_id
+     LEFT JOIN app_user p ON p.id = ar.production_user_id AND p.is_active
+     WHERE ${toStaff('$1')} ORDER BY ar.name, ar.id, s.start_date, s.id`,
+    [today],
   );
   return rows;
 }
 
 // The show page's view of the same staffing, also before the show reaches production (FR-026)
 export async function show(client, showId) {
-  const { rows } = await client.query(`${SELECT_STAFFING} WHERE s.id = $1`, [showId]);
+  const { rows } = await client.query(`${selectStaffing()} WHERE s.id = $1`, [showId]);
   return rows[0] ?? null;
 }
 

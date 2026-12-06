@@ -692,17 +692,31 @@ paths:
                   allOf:
                     - $ref: '#/components/schemas/ShowListItem'
                     - type: object
-                      required: [answer]
+                      required: [answer, member, productionAt]
                       properties:
+                        productionAt: { type: string, format: date-time, nullable: true }
                         answer:
                           type: object
                           nullable: true
-                          description: 'Freelancerens seneste svar på showet'
-                          required: [answer, reason, answeredAt]
+                          description: 'Freelancerens seneste svar på showet, også efter freelanceren er fjernet fra det'
+                          required: [answer, reason, answeredAt, answeredBy]
                           properties:
                             answer: { type: string, enum: [accepted, declined] }
                             reason: { type: string, nullable: true }
                             answeredAt: { type: string, format: date-time }
+                            answeredBy: { $ref: '#/components/schemas/UserRef' }
+                        member:
+                          type: object
+                          nullable: true
+                          description: 'Svaret, der gælder, udledt som på bemandingen (003 FR-012); null, når freelanceren ikke længere er på showet'
+                          required: [state, requestedAt, dueAt, reason, answeredAt, answeredBy]
+                          properties:
+                            state: { $ref: '#/components/schemas/AnswerState' }
+                            requestedAt: { type: string, format: date-time, nullable: true }
+                            dueAt: { type: string, format: date-time, nullable: true }
+                            reason: { type: string, nullable: true }
+                            answeredAt: { type: string, format: date-time, nullable: true }
+                            answeredBy: { $ref: '#/components/schemas/UserRef' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -1115,6 +1129,20 @@ paths:
       responses:
         '204': { description: Gemt }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /staffing:
+    get:
+      summary: 'Bemanding på tværs af artister: shows per tilstand og de aktive freelanceres svar per artist (interne)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StaffingOverview' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
@@ -1928,10 +1956,12 @@ components:
       description: 'unsent: ikke spurgt siden showet sidst kom til produktionen. assumed: intet svar efter fristen, regnes som ledig (constitution I)'
     StaffingMember:
       type: object
-      required: [freelancerId, name, relation, isActive, state, requestedAt, dueAt, reason, answeredAt, answeredBy]
+      required: [freelancerId, name, email, phone, relation, isActive, state, requestedAt, dueAt, reason, answeredAt, answeredBy]
       properties:
         freelancerId: { type: integer, format: int64 }
         name: { type: string }
+        email: { type: string, format: email }
+        phone: { $ref: '#/components/schemas/Phone' }
         relation: { type: string }
         isActive: { type: boolean }
         state: { $ref: '#/components/schemas/AnswerState' }
@@ -1942,6 +1972,33 @@ components:
         answeredBy:
           allOf: [{ $ref: '#/components/schemas/UserRef' }]
           description: 'Medarbejderen, der registrerede svaret for freelanceren; null, når freelanceren selv svarede (003 FR-027)'
+    StaffingOverview:
+      type: object
+      required: [id, name, production, nextDate, shows, answers]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        production: { $ref: '#/components/schemas/UserRef' }
+        nextDate: { type: string, format: date, description: 'Første kommende show til bemanding' }
+        shows:
+          type: object
+          description: 'Antal shows per tilstand, som Staffing.shows[].state'
+          required: [approve, send, replace, sent]
+          properties:
+            approve: { type: integer }
+            send: { type: integer }
+            replace: { type: integer }
+            sent: { type: integer }
+        answers:
+          type: object
+          description: 'Antal aktive freelancere på showene per svar'
+          required: [unsent, awaiting, accepted, declined, assumed]
+          properties:
+            unsent: { type: integer }
+            awaiting: { type: integer }
+            accepted: { type: integer }
+            declined: { type: integer }
+            assumed: { type: integer }
     Staffing:
       type: object
       required: [artist, shows, declines]
@@ -1986,10 +2043,11 @@ components:
                 description: 'Afvisninger fra freelancere, der ikke længere er på showet (FR-014)'
                 items:
                   type: object
-                  required: [freelancerId, name, reason, answeredAt]
+                  required: [freelancerId, name, email, reason, answeredAt]
                   properties:
                     freelancerId: { type: integer, format: int64 }
                     name: { type: string }
+                    email: { type: string, format: email }
                     reason: { type: string }
                     answeredAt: { type: string, format: date-time }
               removals:
@@ -1997,10 +2055,11 @@ components:
                 description: 'Spurgte freelancere, der er fjernet og får besked ved næste "Send mail" (FR-020)'
                 items:
                   type: object
-                  required: [freelancerId, name, removedAt]
+                  required: [freelancerId, name, email, removedAt]
                   properties:
                     freelancerId: { type: integer, format: int64 }
                     name: { type: string }
+                    email: { type: string, format: email }
                     removedAt: { type: string, format: date-time }
         declines:
           type: array
