@@ -3,9 +3,11 @@ import { after, before, test } from 'node:test';
 import { previewImport } from '../src/artists/import/planImport.js';
 import { getPool, query } from '../src/db/pool.js';
 import { upsertOpen } from '../src/repositories/corrections.js';
+import { insert as insertMissingShow } from '../src/repositories/missingShows.js';
 import { previewShowImport } from '../src/shows/import/planShowImport.js';
 import {
   api,
+  closeActiveRound,
   createEmployee,
   createFreelancer,
   createMember,
@@ -47,6 +49,7 @@ const SHOW_HEADER = 'Venue;By;Start Dato;Slut Dato;Tidspunkt;Setlængde;Artist;S
 const showFile = () =>
   Buffer.from(`${SHOW_HEADER}\nVenue ${++n};By ${n};01.06.2031;;20.00;;Perm ${n} - Band;Band;;;Bekræftet;1000;;DKK;IE-`);
 const plannedShowImport = async () => {
+  await closeActiveRound();
   const file = showFile();
   return { file, token: (await previewShowImport(file)).token };
 };
@@ -55,9 +58,14 @@ const openCorrection = async () => {
   const correction = { showId, field: 'city', systemoneValue: 'Testby', correctedValue: 'Andenby', createdBy: null, applied: false };
   return { id: await upsertOpen(getPool(), correction) };
 };
+const missingShow = (target) => ({ artistId: target.artistId, startDate: '2031-01-01' });
+const openMissingShow = async () => {
+  const report = { ...missingShow(await createSetup()), venue: null, city: null, note: null, createdBy: null };
+  return { id: await insertMissingShow(getPool(), report) };
+};
 // Rounds in the state each operation needs. At most one round is active, so it is closed first.
 const insertRound = async (columns) => {
-  await query("UPDATE review_round SET outcome = 'skipped', closed_at = now() WHERE outcome IS NULL AND sent_at IS NULL");
+  await closeActiveRound();
   const set = columns.map((c) => `${c}_at`);
   const { rows } = await query(
     `INSERT INTO review_round (week_start${set.map((c) => `, ${c}`).join('')}) VALUES ('2000-01-03'${set.map(() => ', now()').join('')}) RETURNING id`,
@@ -199,6 +207,7 @@ operations.push(
   { method: 'GET', path: '/api/freelancers/:id/shows', target: createFreelancer, expect: internal(200) },
   { method: 'POST', path: '/api/shows/:id/freelancers/sync', target: createShow, expect: internal(200) },
   { method: 'POST', path: '/api/shows/:id/freelancers', target: createShow, body: () => ({ freelancerId: 999999, relation: 'Afløser' }), expect: internal(400) },
+  { method: 'DELETE', path: '/api/shows/:id/send-exclusion', target: createShow, expect: internal(404) },
   { method: 'DELETE', path: '/api/shows/:id/freelancers/999999', target: createShow, expect: internal(404) },
   { method: 'POST', path: '/api/artists/:artistId/freelancers/sync', target: createSetup, expect: internal(200) },
   {
@@ -212,6 +221,9 @@ operations.push(
   { method: 'GET', path: '/api/corrections', expect: internal(200) },
   { method: 'POST', path: '/api/corrections/done', body: () => ({ ids: [999999] }), expect: coordinatorOnly(200) },
   { method: 'POST', path: '/api/corrections/:id/reject', target: openCorrection, body: () => reject, expect: coordinatorOnly(204) },
+  { method: 'GET', path: '/api/missing-shows', expect: internal(200) },
+  { method: 'POST', path: '/api/missing-shows', target: createSetup, body: missingShow, expect: coordinatorOnly(201) },
+  { method: 'POST', path: '/api/missing-shows/:id/close', target: openMissingShow, expect: coordinatorOnly(204) },
   { method: 'POST', path: '/api/agent-checkups/send', target: readyToSend, expect: internal(200) },
   { method: 'GET', path: '/api/tasks', expect: internal(200) },
   { method: 'GET', path: '/api/rounds/current', expect: internal(200) },

@@ -1,4 +1,4 @@
-import { getPool, query } from '../src/db/pool.js';
+import { query } from '../src/db/pool.js';
 import { current } from '../src/rounds/rounds.service.js';
 import { applyShowImport } from '../src/shows/import/applyShowImport.js';
 import { previewShowImport } from '../src/shows/import/planShowImport.js';
@@ -10,14 +10,14 @@ export const FRIDAY = new Date('2020-01-10T09:00:00Z');
 export const NEXT_MONDAY = new Date('2020-01-13T06:00:00Z');
 export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
 
-// Called directly, so the round opens at a simulated time
-export async function importAt(file, actorUserId, now) {
+// Called directly, so the round opens at a simulated time. options are apply's query besides the token.
+export async function importAt(file, actorUserId, now, options = {}) {
   const buffer = Buffer.from(file);
   const { token } = await previewShowImport(buffer);
-  return applyShowImport(buffer, token, undefined, actorUserId, now);
+  return applyShowImport(buffer, { token, ...options }, actorUserId, now);
 }
 
-export const roundsAt = (now) => current(getPool(), now);
+export const roundsAt = (now) => current(now);
 export const step = (round, key) => round.steps.find((s) => s.key === key);
 export const rows = async (sql, params) => (await query(sql, params)).rows;
 export const artistId = async (name) => (await rows('SELECT id FROM artist WHERE name = $1', [name]))[0].id;

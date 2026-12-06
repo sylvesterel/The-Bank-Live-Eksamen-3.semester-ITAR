@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
-import Button from '../components/Button.jsx';
-import EmptyState from '../components/EmptyState.jsx';
+import Button, { actionLink, quietLink } from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import Notice, { NavigationNotice } from '../components/Notice.jsx';
@@ -11,7 +10,6 @@ import Section from '../components/Section.jsx';
 import Table, { Status } from '../components/Table.jsx';
 import useList from '../useList.js';
 
-const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
 const showsText = (n) => `${n} ${n === 1 ? 'kommende show' : 'kommende shows'}`;
 
 // Shows beholder deres freelancere, når setuppet ændres. Opdateringen rammer mange shows på én gang, så den bekræftes inline.
@@ -37,8 +35,8 @@ function OutOfSync({ artist, run }) {
       {/* Manuelt ændrede shows er med vilje anderledes end setuppet, så masseopdateringen springer dem over. */}
       {edited > 0 && (
         <p className="flex flex-wrap items-center gap-3 text-muted normal-case">
-          {showsText(edited)} er manuelt ændret.
-          <Link to={`/shows?artistId=${artist.id}&freelancere=manuelt`} className={textLink}>
+          {edited === 1 ? '1 show' : `${edited} shows`} er manuelt ændret.
+          <Link to={`/shows?artistId=${artist.id}&freelancere=manuelt`} className={actionLink}>
             Se {edited === 1 ? 'showet' : 'showene'} →
           </Link>
         </p>
@@ -54,10 +52,10 @@ function OutOfSync({ artist, run }) {
       {n > 0 && confirming && (
         <p className="flex flex-wrap items-center gap-3 normal-case">
           Giv {showsText(n)} setuppets nuværende freelancere?
-          <button type="button" className={textLink} onClick={sync}>
+          <button type="button" className={actionLink} onClick={sync}>
             Opdatér
           </button>
-          <button type="button" className={textLink} onClick={() => setConfirming(false)}>
+          <button type="button" className={actionLink} onClick={() => setConfirming(false)}>
             Annullér
           </button>
         </p>
@@ -89,26 +87,26 @@ export default function ArtistPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <PageHead
-          crumbs={[['/artister', 'Artister']]}
-          title={artist?.name ?? 'Artist'}
-          action={
-            artist && (
-              <Button as={Link} to={`/artister/${id}/rediger`} variant="ghost">
-                Rediger <span aria-hidden="true">→</span>
-              </Button>
-            )
-          }
-        />
-        {artist && (
-          <p className="text-[15px] normal-case">
-            <span className="text-label text-muted uppercase">Agent </span>
-            {artist.agent?.name ?? 'Ingen agent'}
-            <span className="text-muted"> · {artist.setups.length} {artist.setups.length === 1 ? 'setup' : 'setups'}</span>
-          </p>
-        )}
-      </div>
+      <PageHead
+        crumbs={[['/artister', 'Artister']]}
+        title={artist?.name ?? 'Artist'}
+        action={
+          artist && (
+            <Button as={Link} to={`/artister/${id}/rediger`} variant="ghost">
+              Rediger <span aria-hidden="true">→</span>
+            </Button>
+          )
+        }
+        meta={
+          artist && (
+            <span>
+              <span className="text-label text-muted uppercase">Agent </span>
+              {artist.agent?.name ?? 'Ingen agent'}
+              <span className="text-muted"> · {artist.setups.length} {artist.setups.length === 1 ? 'setup' : 'setups'}</span>
+            </span>
+          )
+        }
+      />
       <NavigationNotice />
       {artist && <OutOfSync artist={artist} run={run} />}
       <ErrorText>{error}</ErrorText>
@@ -116,7 +114,7 @@ export default function ArtistPage() {
 
       {artist?.setups.map((setup) => (
         <Section key={setup.id} title={setup.systemoneName}>
-          {setup.members.length === 0 && <EmptyState>Der er ingen personer i setuppet endnu.</EmptyState>}
+          {setup.members.length === 0 && <p className="text-muted normal-case">Der er ingen personer i setuppet endnu.</p>}
           {setup.members.length > 0 && (
             <Table label={`Personer i ${setup.systemoneName}`} headers={['Navn', 'Mail', 'Telefon', 'Relation', 'Status', '']}>
               {setup.members.map((m) => (
@@ -145,8 +143,8 @@ export default function ArtistPage() {
                     <Status active={m.isActive} />
                   </td>
                   <td className="text-right whitespace-nowrap">
-                    <button type="button" className={textLink} onClick={() => member(setup.id, m.freelancerId, 'DELETE')}>
-                      Fjern fra setup
+                    <button type="button" className={quietLink} onClick={() => member(setup.id, m.freelancerId, 'DELETE')}>
+                      Fjern<span className="sr-only"> {m.name} fra setuppet</span>
                     </button>
                   </td>
                 </tr>

@@ -1,3 +1,5 @@
+import { inRound } from './showChanges.js';
+
 // Fixed column per approvable step, never built from input; step 6 is the round closing as 'done'
 const COLUMNS = {
   upload: 'upload_done',
@@ -90,6 +92,12 @@ export async function setStep(client, id, key, actorUserId) {
   await client.query(`UPDATE review_round SET ${col}_at = now(), ${col}_by = $2 WHERE id = $1 AND ${col}_at IS NULL`, [id, actorUserId]);
 }
 
+// The columns come from COLUMNS, never from input. Later steps go with earlier ones, so the CHECKs hold.
+export async function clearSteps(client, id, keys) {
+  const set = keys.map((key) => `${COLUMNS[key]}_at = NULL, ${COLUMNS[key]}_by = NULL`).join(', ');
+  await client.query(`UPDATE review_round SET ${set} WHERE id = $1`, [id]);
+}
+
 export async function close(client, id, outcome, actorUserId) {
   await client.query(
     'UPDATE review_round SET outcome = $2, closed_at = now(), closed_by = $3 WHERE id = $1 AND outcome IS NULL',
@@ -119,7 +127,7 @@ export async function artists(client, roundId, sent) {
        SELECT st.artist_id, c.kind, c.coordinator_approved_at AS approved, c.sent_to_agent_at AS sent,
               c.agent_approved_at AS checked, c.round_id
        FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
-       WHERE c.round_id = $1 OR (NOT $2 AND c.sent_to_agent_at IS NULL)
+       WHERE (c.round_id = $1 OR (NOT $2 AND c.sent_to_agent_at IS NULL)) AND ${inRound('c', 's')}
      ), co AS (
        SELECT st.artist_id, count(*) FILTER (WHERE c.round_id IS NULL)::int AS coordinator,
               count(*) FILTER (WHERE c.round_id = $1)::int AS agent
@@ -163,7 +171,8 @@ export async function openAgentCorrections(client, roundId) {
 // coordinator correction). Sent changes and agent corrections belong to earlier rounds.
 export async function quiet(client) {
   const { rows } = await client.query(
-    `SELECT NOT EXISTS (SELECT 1 FROM show_change WHERE sent_to_agent_at IS NULL)
+    `SELECT NOT EXISTS (SELECT 1 FROM show_change c JOIN show s ON s.id = c.show_id
+                        WHERE c.sent_to_agent_at IS NULL AND ${inRound('c', 's')})
         AND NOT EXISTS (SELECT 1 FROM correction WHERE resolution IS NULL AND round_id IS NULL) AS quiet`,
   );
   return rows[0].quiet;

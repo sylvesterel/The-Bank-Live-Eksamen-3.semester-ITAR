@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { query } from '../src/db/pool.js';
-import { api, approveAllArtists, createEmployee, createShow, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
+import { api, approveAllArtists, closeActiveRound, createEmployee, createShow, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
 
 // Contract 10-15: a show keeps its own copy of the setup's freelancers
 let app;
@@ -27,6 +27,7 @@ const showId = async (venue) => (await rows('SELECT id FROM show WHERE venue = $
 const post = (path, body) => asEmployee(path, { method: 'POST', body });
 
 async function importFile(body) {
+  await closeActiveRound();
   const { body: plan } = await asEmployee('/api/show-imports/preview', { method: 'POST', body, type: 'text/csv' });
   const res = await asEmployee(`/api/show-imports/apply?token=${plan.token}`, { method: 'POST', body, type: 'text/csv' });
   assert.equal(res.status, 200, JSON.stringify(res.body));

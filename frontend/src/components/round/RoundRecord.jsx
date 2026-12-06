@@ -20,16 +20,15 @@ export default function RoundRecord({ id }) {
           ['/runde', 'Ugens runde'],
           ['/runde/historik', 'Historik'],
         ]}
-        title={<>Runde {round && <span className="text-muted">{weekText(round)}</span>}</>}
-        compact
+        title={round ? `Runde ${weekText(round)}` : 'Runde'}
+        meta={round?.closedAt && closedText(round)}
       />
       <NavigationNotice />
       <ErrorText>{error}</ErrorText>
-      {!round && !error && <p className="text-muted">Henter runden …</p>}
+      {!round && !error && <p className="text-muted normal-case">Henter runden …</p>}
       {round && (
         <>
           <RoundPipeline round={round} />
-          {round.closedAt && <p className="max-w-prose leading-relaxed normal-case">{closedText(round)}</p>}
           <CheckupsStep round={round} />
         </>
       )}

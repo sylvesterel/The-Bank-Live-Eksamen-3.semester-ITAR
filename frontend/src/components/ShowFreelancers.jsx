@@ -3,13 +3,12 @@ import { Link } from 'react-router';
 import { api } from '../api.js';
 import { dueText } from '../format.js';
 import AddShowFreelancer from './AddShowFreelancer.jsx';
-import Button from './Button.jsx';
+import Button, { actionLink, quietLink } from './Button.jsx';
 import Notice from './Notice.jsx';
 import Section from './Section.jsx';
 import Table, { Status } from './Table.jsx';
 
 const person = (m) => `${m.name} · ${m.relation}`;
-const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
 const who = (user) => user?.name ?? 'en slettet bruger';
 
 // Kun fakta om listen; intet vises, når den bare er kopieret fra setuppet.
@@ -19,7 +18,7 @@ function Origin({ show }) {
     show.freelancersLockedAt && `Låst ${dueText(show.freelancersLockedAt)} af ${who(show.freelancersLockedBy)}`,
   ].filter(Boolean);
   if (parts.length === 0) return null;
-  return <p className="text-label text-muted">{parts.join(' · ')}</p>;
+  return <p className="text-muted normal-case">{parts.join(' · ')}</p>;
 }
 
 // Showets egen liste. En ny freelancerliste ændrer kun setuppet, så forskellen vises roligt (den kræver ikke handling nu).
@@ -51,10 +50,10 @@ function Diff({ show, onSync }) {
       {confirming ? (
         <p className="flex flex-wrap items-center gap-3">
           Erstat de manuelle ændringer med setuppets freelancere?
-          <button type="button" className={textLink} onClick={onSync}>
+          <button type="button" className={actionLink} onClick={onSync}>
             Erstat
           </button>
-          <button type="button" className={textLink} onClick={() => setConfirming(false)}>
+          <button type="button" className={actionLink} onClick={() => setConfirming(false)}>
             Annullér
           </button>
         </p>
@@ -111,7 +110,7 @@ export default function ShowFreelancers({ show, run }) {
               </td>
               <td className="text-right">
                 {/* Kan fortrydes ved at tilføje igen, så der er ingen bekræftelse (FR-045) */}
-                <button type="button" className={`text-label text-muted hover:text-ink ${textLink}`} onClick={() => remove(m)}>
+                <button type="button" className={quietLink} onClick={() => remove(m)}>
                   Fjern<span className="sr-only"> {m.name} fra showet</span>
                 </button>
               </td>

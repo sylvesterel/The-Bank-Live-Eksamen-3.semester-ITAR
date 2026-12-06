@@ -91,7 +91,7 @@ export default function LoginPage() {
       <main className="flex w-full max-w-[460px] flex-col justify-center gap-8 justify-self-center p-10">
         <div>
           <p className="text-label text-muted">/01 Log ind</p>
-          <h1 className="mt-3 font-display text-5xl leading-[.9] font-semibold tracking-[-.03em] normal-case">
+          <h1 className="mt-3 font-display text-5xl leading-[.9] font-semibold tracking-display normal-case">
             Godmorgen.
           </h1>
         </div>

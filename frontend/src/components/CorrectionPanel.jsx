@@ -41,7 +41,7 @@ function Content({ show, corrections, checkup, onClose, onMove, onSaved }) {
     <div className="flex flex-col gap-5">
       <header className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1 normal-case">
-          <h2 className="font-display text-2xl leading-tight font-semibold tracking-[-.03em]">{title(show)}</h2>
+          <h2 className="font-display text-2xl leading-tight font-semibold tracking-display">{title(show)}</h2>
           <span className="text-muted">{[show.artistName, show.setupName].filter(Boolean).join(' – ')}</span>
         </div>
         <div className="flex gap-2">

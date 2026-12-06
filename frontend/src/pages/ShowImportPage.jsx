@@ -5,40 +5,63 @@ import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import FileField from '../components/FileField.jsx';
-import { ChangesPerArtist, Counters } from '../components/ImportChanges.jsx';
+import { ChangesPerArtist, Counters, exclusionKey } from '../components/ImportChanges.jsx';
+import ImportRoundChoice from '../components/ImportRoundChoice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
-import { dateText, weekday } from '../format.js';
+import { dateText, place, weekday } from '../format.js';
 
 // Row og ShowRef har samme felter, så én tekst beskriver både en række i filen og et eksisterende show.
 const showText = (s) =>
-  [`${weekday(s.startDate, s.endDate)} ${dateText(s.startDate, s.endDate)}`, s.timeText, `${s.venue}, ${s.city}`, s.systemoneName]
+  [`${weekday(s.startDate, s.endDate)} ${dateText(s.startDate, s.endDate)}`, s.timeText, place(s), s.systemoneName]
     .filter(Boolean)
     .join(' · ');
 
-function PossibleMatches({ possible, choices, onChoose }) {
+// Et afgjort match kan tages ud af runden som enhver anden række: som nyt show med rækkenummeret, som eksisterende
+// show med dets id. Før valget findes der intet at tage ud.
+function matchItem(p, choice) {
+  if (choice === 'new') return { key: 'new', row: p.row };
+  const show = p.candidates.find((c) => String(c.id) === choice);
+  return show && { key: 'match', show };
+}
+
+function MatchInRound({ item, excluded, onToggle }) {
+  if (!item) return null;
+  if (item.show?.sendExcluded) return <span className="py-2.5 text-label text-muted">Sendes ikke ud</span>;
+  const key = exclusionKey(item);
+  return (
+    <label className="flex items-center gap-2 py-2.5 text-label">
+      <input type="checkbox" checked={!excluded.has(key)} onChange={() => onToggle(key)} />
+      Med i runden
+    </label>
+  );
+}
+
+function PossibleMatches({ possible, choices, onChoose, excluded, onToggle }) {
   return (
     <div className="flex flex-col gap-3">
       <h3 className="border-b border-ink pb-2 text-label text-muted">Mulige match – vælg det eksisterende show eller nyt show</h3>
       {possible.map((p) => (
-        <Field
-          key={p.row}
-          as="select"
-          label={`Række ${p.row}: ${showText(p)}`}
-          className="[&_label]:normal-case"
-          value={choices[p.row] ?? ''}
-          onChange={(event) => onChoose(p.row, event.target.value)}
-        >
-          <option value="" disabled>
-            Vælg …
-          </option>
-          {p.candidates.map((c) => (
-            <option key={c.id} value={c.id}>
-              {showText(c)}
+        <div key={p.row} className="flex flex-wrap items-end gap-5">
+          <Field
+            as="select"
+            label={`Række ${p.row}: ${showText(p)}`}
+            className="min-w-72 flex-1 [&_label]:normal-case"
+            value={choices[p.row] ?? ''}
+            onChange={(event) => onChoose(p, event.target.value)}
+          >
+            <option value="" disabled>
+              Vælg …
             </option>
-          ))}
-          <option value="new">Nyt show</option>
-        </Field>
+            {p.candidates.map((c) => (
+              <option key={c.id} value={c.id}>
+                {showText(c)}
+              </option>
+            ))}
+            <option value="new">Nyt show</option>
+          </Field>
+          <MatchInRound item={matchItem(p, choices[p.row])} excluded={excluded} onToggle={onToggle} />
+        </div>
       ))}
     </div>
   );
@@ -49,6 +72,8 @@ export default function ShowImportPage() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [choices, setChoices] = useState({});
+  const [mode, setMode] = useState('');
+  const [excluded, setExcluded] = useState(new Set());
   const [error, setError] = useState('');
 
   async function upload(event) {
@@ -57,6 +82,8 @@ export default function ShowImportPage() {
     setError('');
     setPreview(null);
     setChoices({});
+    setMode('');
+    setExcluded(new Set());
     try {
       setPreview(await uploadFile('/api/show-imports/preview', chosen));
       setFile(chosen);
@@ -68,26 +95,50 @@ export default function ShowImportPage() {
   async function approve() {
     setError('');
     const matches = preview.possible.map((p) => `${p.row}:${choices[p.row]}`).join(',');
-    const query = `token=${encodeURIComponent(preview.token)}${matches ? `&matches=${encodeURIComponent(matches)}` : ''}`;
+    const params = new URLSearchParams({ token: preview.token });
+    if (matches) params.set('matches', matches);
+    if (mode) params.set('mode', mode);
+    for (const [prefix, name] of [['r', 'excludeRows'], ['s', 'excludeShows']]) {
+      const ids = [...excluded].filter((key) => key[0] === prefix).map((key) => key.slice(1));
+      if (ids.length) params.set(name, ids.join(','));
+    }
     try {
-      const result = await uploadFile(`/api/show-imports/apply?${query}`, file);
+      const result = await uploadFile(`/api/show-imports/apply?${params}`, file);
       const notice = result.upToDate ? 'Ajourført: udtrækket giver ingen ændringer.' : 'Importen er gennemført.';
-      navigate('/runde', { state: { notice } });
+      const roundNotice = { restart: 'Ugens runde er startet forfra. ', update: 'Ugens runde er opdateret. ' }[mode] ?? '';
+      navigate('/runde', { state: { notice: roundNotice + notice } });
     } catch (err) {
-      setError(err.status === 409 ? 'Data er ændret – upload igen' : err.message);
+      // Serverens besked siger, om data er ændret, eller om runden er blevet låst i mellemtiden
+      setError(err.message);
       setPreview(null);
     }
   }
 
+  function toggleExcluded(key) {
+    const next = new Set(excluded);
+    if (!next.delete(key)) next.add(key);
+    setExcluded(next);
+  }
+
+  // Et nyt valg kommer med i runden; et fravalg hørte til det gamle valg.
+  function choose(p, value) {
+    const old = matchItem(p, choices[p.row]);
+    if (old && excluded.has(exclusionKey(old))) toggleExcluded(exclusionKey(old));
+    setChoices((current) => ({ ...current, [p.row]: value }));
+  }
+
   const undecided = preview?.possible.filter((p) => !choices[p.row]).length ?? 0;
-  const blocked = preview?.errors.length > 0 ? 'Ret fejlene i filen, og upload igen.' : undecided > 0 && `Vælg match for ${undecided} ${undecided === 1 ? 'række' : 'rækker'}.`;
+  const locked = preview?.round.locked && !mode;
+  const blocked =
+    (preview?.errors.length > 0 && 'Ret fejlene i filen, og upload igen.') ||
+    (undecided > 0 && `Vælg match for ${undecided} ${undecided === 1 ? 'række' : 'rækker'}.`) ||
+    (locked && 'Ugens runde er i gang. Vælg nedenfor.');
 
   return (
     <>
       <PageHead
         crumbs={[['/shows', 'Shows']]}
         title="Importér shows"
-        compact
         action={
           preview && (
             <>
@@ -108,6 +159,8 @@ export default function ShowImportPage() {
         </Button>
       </form>
 
+      {preview?.round.locked && <ImportRoundChoice round={preview.round} mode={mode} onMode={setMode} />}
+
       {preview && (
         <Section title="Forhåndsvisning">
           <Counters summary={preview.summary} />
@@ -125,7 +178,9 @@ export default function ShowImportPage() {
             <PossibleMatches
               possible={preview.possible}
               choices={choices}
-              onChoose={(row, value) => setChoices((current) => ({ ...current, [row]: value }))}
+              onChoose={choose}
+              excluded={excluded}
+              onToggle={toggleExcluded}
             />
           )}
           {preview.changes.newSetups.length > 0 && (
@@ -134,7 +189,7 @@ export default function ShowImportPage() {
               {preview.changes.newSetups.join(', ')}
             </p>
           )}
-          <ChangesPerArtist changes={preview.changes} />
+          <ChangesPerArtist changes={preview.changes} excluded={excluded} onToggle={toggleExcluded} />
         </Section>
       )}
     </>

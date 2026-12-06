@@ -25,17 +25,23 @@ export async function findById(client, id) {
   return rows[0] ?? null;
 }
 
-// In the order of the tour plan, so the coordinator works through SystemOne show by show
-export async function listOpen(client) {
+// Leaves out what a round shows: the coordinator's (no round) when the active round is at steps 2-3,
+// and agent ones in roundIds (analyse C3). scope is { coordinator, roundIds } from rounds.service.
+const OUTSIDE_ROUNDS = 'NOT (c.round_id IS NULL AND $1) AND NOT COALESCE(c.round_id = ANY($2), false)';
+
+// In the order of the tour plan, so the coordinator works through SystemOne show by show. Without a
+// scope, every open correction.
+export async function listOpen(client, scope = null) {
   const { rows } = await client.query(
     `SELECT x.*,
             json_build_object('id', s.id, 'startDate', s.start_date::text, 'endDate', s.end_date::text, 'venue', s.venue) AS show,
             json_build_object('id', a.id, 'name', a.name) AS artist
-     FROM (${SELECT_CORRECTION} WHERE ${OPEN}) x
+     FROM (${SELECT_CORRECTION} WHERE ${OPEN} ${scope ? `AND ${OUTSIDE_ROUNDS}` : ''}) x
      JOIN show s ON s.id = x."showId"
      JOIN setup st ON st.id = s.setup_id
      JOIN artist a ON a.id = st.artist_id
      ORDER BY s.start_date, s.id, x.id`,
+    scope ? [scope.coordinator, scope.roundIds] : [],
   );
   return rows;
 }
@@ -87,12 +93,11 @@ export async function updateSystemoneValue(client, id, value) {
   await client.query('UPDATE correction SET systemone_value = $2, applied_at = NULL, round_id = NULL WHERE id = $1', [id, value]);
 }
 
-// Leaves out what a round shows: the coordinator's (no round) when the active round is at steps 2-3,
-// and agent ones in roundIds (analyse C3)
+// The corrections outside the rounds, for the task "Ret i SystemOne"
 export async function openSummary(client, { coordinator, roundIds }) {
   const { rows } = await client.query(
     `SELECT count(*)::int AS corrections, min(c.created_at) AS "oldestCreatedAt" FROM correction c
-     WHERE ${OPEN} AND NOT (c.round_id IS NULL AND $1) AND NOT COALESCE(c.round_id = ANY($2), false)`,
+     WHERE ${OPEN} AND ${OUTSIDE_ROUNDS}`,
     [coordinator, roundIds],
   );
   return rows[0];

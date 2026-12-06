@@ -7,8 +7,8 @@ import { correctionsNotice, sendNotice } from './correctionsNotice.js';
 
 // Logged only when something was approved, so a repeated click leaves no trace (FR-016, FR-037).
 // Under the import lock: the agent stage ends changes and can cancel shows, which an import plans
-// on. The coordinator approves an artist with open corrections too: they are fixed in SystemOne in
-// step 3, and sendReady holds the artist back until then, so one approval is enough (FR-024).
+// on. The coordinator approves an artist with open corrections too: they stand on the show already and
+// are fixed in SystemOne in parallel, so they hold no artist back (FR-024).
 export async function approve(actorUserId, { stage, showIds, artistId }) {
   const { approved, notice } = await withTransaction(async (client) => {
     await imports.lock(client);

@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
-import { dueText } from '../../format.js';
+import { changeKinds } from '../../showFields.js';
+import Overdue from '../Overdue.jsx';
 
 // Form og tekst, ikke kun farve: fyldt mint = godt, ink-kant = kræver gennemsyn, stiplet = venter.
 // Ingen status er alert, fordi en ventende artist ikke er en fejl.
@@ -25,29 +26,20 @@ export default function ArtistState({ state }) {
   );
 }
 
-const countLabels = [
-  ['new', 'ny', 'nye'],
-  ['changed', 'ændret', 'ændrede'],
-  ['missing', 'mangler', 'mangler'],
-  ['returned', 'tilbage', 'tilbage'],
-];
+const kindKeys = Object.keys(changeKinds);
 
-export const changeCount = (counts) => countLabels.reduce((sum, [key]) => sum + (counts[key] ?? 0), 0);
+export const changeCount = (counts) => kindKeys.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
 
 export const countsText = (counts) =>
-  countLabels
-    .filter(([key]) => counts[key] > 0)
-    .map(([key, one, many]) => `${counts[key]} ${counts[key] === 1 ? one : many}`)
+  kindKeys
+    .filter((key) => counts[key] > 0)
+    .map((key) => `${counts[key]} ${counts[key] === 1 ? changeKinds[key].one : changeKinds[key].many}`)
     .join(' · ');
 
-// Kun en overskredet frist kræver handling og får derfor alert-farven; en tjekket artist venter ikke på noget.
+// En tjekket artist venter ikke på noget, så dens frist er aldrig overskredet.
 export function CheckupDue({ artist: a }) {
   if (!a.checkupDueAt) return null;
-  return a.checkupOverdue && !isChecked(a) ? (
-    <span className="bg-alert px-1.5 py-0.5 text-ink">Overskredet · {dueText(a.checkupDueAt)}</span>
-  ) : (
-    dueText(a.checkupDueAt)
-  );
+  return <Overdue at={a.checkupDueAt} overdue={a.checkupOverdue && !isChecked(a)} />;
 }
 
 // Uden agent sendes tjek-up'en ikke til nogen; koordinatoren vælger en agent, som så får mailen.

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from 'react';
-import { plural, shortDate } from '../format.js';
+import { place, plural, shortDate } from '../format.js';
 import { showChangeText } from '../showFields.js';
 import { kinds } from './ImportChanges.jsx';
 import { Badges } from './ShowTable.jsx';
@@ -96,7 +96,7 @@ export default function TourplanTable({ label, shows, corrections, selectedId, o
                   </button>
                 </td>
                 <td>
-                  <div className="max-w-48 truncate" title={[show.venue, show.city].filter(Boolean).join(' · ')}>
+                  <div className="max-w-48 truncate" title={place(show)}>
                     <span className="font-medium">{show.venue || '–'}</span>
                     {show.city && <span className="text-muted"> · {show.city}</span>}
                   </div>

@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router';
-import Button from '../components/Button.jsx';
+import Button, { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
@@ -17,38 +17,38 @@ export default function FreelancerPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <PageHead
-          crumbs={[['/freelancere', 'Freelancere']]}
-          title={freelancer?.name ?? 'Freelancer'}
-          action={
-            freelancer && (
-              <Button as={Link} to={`/freelancere/${id}/rediger`} variant="ghost">
-                Rediger <span aria-hidden="true">→</span>
-              </Button>
-            )
-          }
-        />
-        {freelancer && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] normal-case">
-            <a href={`mailto:${freelancer.email}`} className="underline underline-offset-4 hover:bg-mint">
-              {freelancer.email}
-            </a>
-            <span className="text-muted">·</span>
-            <span>{freelancer.phone}</span>
-            <Status active={freelancer.isActive} />
-            {freelancer.setups.map((s) => (
-              <span key={s.setupId}>
-                <span className="text-muted">· </span>
-                <Link to={`/artister/${s.artistId}`} className="underline underline-offset-4 hover:bg-mint">
-                  {s.systemoneName}
-                </Link>
-                <span className="text-muted"> ({s.relation})</span>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      <PageHead
+        crumbs={[['/freelancere', 'Freelancere']]}
+        title={freelancer?.name ?? 'Freelancer'}
+        action={
+          freelancer && (
+            <Button as={Link} to={`/freelancere/${id}/rediger`} variant="ghost">
+              Rediger <span aria-hidden="true">→</span>
+            </Button>
+          )
+        }
+        meta={
+          freelancer && (
+            <>
+              <a href={`mailto:${freelancer.email}`} className={textLink}>
+                {freelancer.email}
+              </a>
+              <span className="text-muted">·</span>
+              <span>{freelancer.phone}</span>
+              <Status active={freelancer.isActive} />
+              {freelancer.setups.map((s) => (
+                <span key={s.setupId}>
+                  <span className="text-muted">· </span>
+                  <Link to={`/artister/${s.artistId}`} className={textLink}>
+                    {s.systemoneName}
+                  </Link>
+                  <span className="text-muted"> ({s.relation})</span>
+                </span>
+              ))}
+            </>
+          )
+        }
+      />
       <NavigationNotice />
       <ErrorText>{error || showsError}</ErrorText>
       {freelancers && !freelancer && <EmptyState>Freelanceren findes ikke.</EmptyState>}

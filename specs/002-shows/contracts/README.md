@@ -56,7 +56,7 @@ Interne må alt i tabellen undtagen `PUT /settings` (kun administratorer) og `PO
   - `corrections: Correction[]`
 - Terminologi: UI-teksten for `resolution = done` er altid "Rettet i SystemOne". Trinnet `ready` betyder godkendt af koordinator, ikke sendt.
 - Værdier i `Correction` (`systemoneValue`, `correctedValue`) og i ændringer (`oldValue`, `newValue`, `from`, `to`) er visningstekst fra `fields.js` `display()`, som feltets `parse()` accepterer igen (fx `20.04.2026`, `42.500`).
-- **Correction**: `id`, `showId`, `field`, `label` (dansk, fra `fields.js`), `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `kind: 'agent'|'coordinator'`, `roundId` (kun for agentrettelser), `applied` (bool: showet har allerede værdien, dvs. en agentrettelse), `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
+- **Correction**: `id`, `showId`, `field`, `label` (dansk, fra `fields.js`), `systemoneValue`, `correctedValue`, `createdBy: {id,name}`, `createdAt`, `kind: 'agent'|'coordinator'`, `roundId` (kun for agentrettelser), `applied` (bool: showet har den rettede værdi; false, når en import har flyttet SystemOne til en tredje værdi), `resolution` (`null` \| `done` \| `import` \| `rejected`), `rejectReason`.
 - **Row** (en række i filen): `{ row, systemoneName, startDate, endDate, timeText, venue, city, fee }`. `row` er rækkenummeret, hvor overskriften er række 1.
 - **ShowRef** (et eksisterende show): `{ id, systemoneName, startDate, endDate, timeText, venue, city, fee }`.
 - **ShowImportPreview**:

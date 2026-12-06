@@ -1,14 +1,15 @@
 import { Fragment } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { monthText, shortDate } from '../format.js';
+import { changeKinds } from '../showFields.js';
 import Table from './Table.jsx';
 
 // Form og tekst, ikke kun farve. Ingen badge er rød, fordi en ændring venter på godkendelse og ikke er en fejl.
 const badgeStyles = {
-  new: { label: 'Ny', className: 'bg-mint' },
-  changed: { label: 'Ændret', className: 'border border-ink' },
-  missing: { label: 'Mangler', className: 'border border-dashed border-ink' },
-  returned: { label: 'Tilbage', className: 'border border-ink' },
+  new: { label: changeKinds.new.badge, className: 'bg-mint' },
+  changed: { label: changeKinds.changed.badge, className: 'border border-ink' },
+  missing: { label: changeKinds.missing.badge, className: 'border border-dashed border-ink' },
+  returned: { label: changeKinds.returned.badge, className: 'border border-ink' },
   cancelled: { label: 'Aflyst', className: 'border border-dashed border-muted text-muted' },
 };
 
@@ -19,6 +20,15 @@ export function Badges({ show }) {
       {badgeStyles[key].label}
     </span>
   ));
+}
+
+// Stille mærke for noget, der er valgt med vilje og ikke venter på nogen.
+function Mark({ title, children }) {
+  return (
+    <span title={title} className="border border-dashed border-muted px-1.5 py-0.5 text-label leading-none whitespace-nowrap text-muted uppercase">
+      {children}
+    </span>
+  );
 }
 
 // max-width virker ikke på selve td i en automatisk tabel, så teksten afkortes i en indre blok.
@@ -75,12 +85,10 @@ export default function ShowTable({ label, shows }) {
                 <td>
                   <div className="flex items-center gap-1.5">
                     {s.systemoneStatus && <span className="text-muted">{s.systemoneStatus}</span>}
-                    <Badges show={s} />
-                    {s.freelancersEdited && (
-                      <span title="Freelancerne er ændret manuelt på showet" className="border border-dashed border-muted px-1.5 py-0.5 text-label leading-none whitespace-nowrap text-muted uppercase">
-                        Manuel bemanding
-                      </span>
-                    )}
+                    {/* Et show taget ud af runden får ikke sine ændringer gennemgået, så de står ikke som mærker. */}
+                    <Badges show={s.sendExcludedAt ? { ...s, badges: [] } : s} />
+                    {s.sendExcludedAt && <Mark title="Showet er taget ud af ugens runde">Sendes ikke ud</Mark>}
+                    {s.freelancersEdited && <Mark title="Freelancerne er ændret manuelt på showet">Manuel bemanding</Mark>}
                   </div>
                 </td>
               </tr>

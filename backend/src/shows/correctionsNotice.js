@@ -4,9 +4,8 @@ import { sendMail } from '../mail/sendMail.js';
 import * as corrections from '../repositories/corrections.js';
 import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
-import { FIELDS } from './fields.js';
+import { displayValue as display, FIELDS } from './fields.js';
 
-const display = (field, value) => (value === null ? null : FIELDS[field].display(value));
 
 // FR-026: once the artist is checked in a round, the agent's corrections there go to the
 // coordinator, each once (analyse M2): at the agent's approval, and at once for a correction made

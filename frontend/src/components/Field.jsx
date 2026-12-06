@@ -9,7 +9,7 @@ export default function Field({ label, as: Control = 'input', className = '', ..
       </label>
       <Control
         id={id}
-        className="border-0 border-b border-ink bg-transparent py-2.5 text-[15px]"
+        className="border-0 border-b border-ink bg-transparent py-2.5 text-lead"
         {...controlProps}
       />
     </div>

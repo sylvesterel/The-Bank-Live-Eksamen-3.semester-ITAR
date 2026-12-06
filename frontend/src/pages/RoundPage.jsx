@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import ArtistReview from '../components/ArtistReview.jsx';
-import Button from '../components/Button.jsx';
+import Button, { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
@@ -99,22 +99,21 @@ export default function RoundPage() {
     return load();
   };
 
-  const title = (
-    <>
-      Ugens runde {round && <span className="text-muted">{weekText(round)}</span>}
-    </>
-  );
-
   return (
     <>
       <PageHead
-        title={title}
-        compact
-        action={
+        title="Ugens runde"
+        meta={
           <>
-            <Link to="/runde/historik" className="text-label text-muted hover:text-ink">
+            {round && <span className="inline-block first-letter:uppercase">{weekText(round)}</span>}
+            {round?.assignee && <span className="text-muted">· Ansvarlig: {round.assignee.name}</span>}
+            <Link to="/runde/historik" className="text-label text-muted uppercase hover:text-ink">
               Historik <span aria-hidden="true">→</span>
             </Link>
+          </>
+        }
+        action={
+          <>
             {canSkip && <SkipRound key={round.id} round={round} onDone={() => approved('Runden er sprunget over.')} />}
             {round && <StepApproval key={`${round.id}-${activeKey}`} round={round} onDone={approved} />}
           </>
@@ -122,13 +121,13 @@ export default function RoundPage() {
       />
       <NavigationNotice />
       <ErrorText>{error}</ErrorText>
-      {data === null && !error && <p className="text-muted">Henter runden …</p>}
+      {data === null && !error && <p className="text-muted normal-case">Henter runden …</p>}
 
       {data && !round && (
         <EmptyState>
           {data.latest && `${outcomeText(data.latest)} `}
-          Der er ingen åben runde. En ny åbner mandag kl. 07, eller når du{' '}
-          <Link to="/shows/import" className="underline underline-offset-4 hover:bg-mint">
+          Der er ingen åben runde. En ny åbner af sig selv i næste uge, eller når du{' '}
+          <Link to="/shows/import" className={textLink}>
             importerer et udtræk →
           </Link>
         </EmptyState>

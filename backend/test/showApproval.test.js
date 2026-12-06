@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { query } from '../src/db/pool.js';
-import { api, approveAllArtists, approveArtist, createEmployee, createFreelancer, resetDb, sessionFor, startTestApp } from './helpers.js';
+import { api, approveAllArtists, approveArtist, closeActiveRound, createEmployee, createFreelancer, resetDb, sessionFor, startTestApp } from './helpers.js';
 
 let app;
 let csv;
@@ -22,6 +22,7 @@ beforeEach(async () => {
 });
 
 async function importFile(body) {
+  await closeActiveRound();
   const { body: plan } = await asEmployee('/api/show-imports/preview', { method: 'POST', body, type: 'text/csv' });
   const res = await asEmployee(`/api/show-imports/apply?token=${plan.token}`, { method: 'POST', body, type: 'text/csv' });
   assert.equal(res.status, 200, JSON.stringify(res.body));

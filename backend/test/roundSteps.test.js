@@ -90,6 +90,8 @@ test('trin 3 kræver bekræftelse, når rettelser fortsætter i "Ret i SystemOne
   assert.match(blockers(early), /Ret i SystemOne/);
 
   assert.equal((await as.approveStep(roundId, 'review')).status, 204);
+  // The page asks for exactly what the server will demand, from the step itself
+  assert.deepEqual(step(await round(), 'corrections').confirm, ['1 artist har rettelser, der ikke er rettet i SystemOne: Anden Artist']);
   const unconfirmed = await as.approveStep(roundId, 'corrections');
   assert.equal(unconfirmed.status, 409);
   assert.deepEqual(unconfirmed.body.error.blockers, ['1 artist har rettelser, der ikke er rettet i SystemOne: Anden Artist']);
@@ -147,7 +149,7 @@ test('runden lukker ikke, før agenterne har godkendt og trin 6 er godkendt', as
   // The history keeps the closed round with what was sent in it, also after a later import
   await importAt(csv.replace(';21.30;', ';22.00;'), employee.id, TUESDAY);
   const { body: history } = await call('/api/rounds');
-  assert.deepEqual(history.map((r) => [r.outcome, r.activeStep, r.sentAt !== null]), [[null, 'review', false], ['done', null, true]]);
+  assert.deepEqual(history.map((r) => [r.outcome, r.activeStep?.key ?? null, r.sentAt !== null]), [[null, 'review', false], ['done', null, true]]);
   const { body: closed } = await call(`/api/rounds/${roundId}`);
   assert.deepEqual([closed.outcome, closed.artists.map((a) => [a.name, a.state])], ['done', [['Anden Artist', 'released'], ['Testartist', 'released']]]);
   assert.equal((await call('/api/rounds/999999')).status, 404);

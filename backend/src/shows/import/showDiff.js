@@ -1,17 +1,24 @@
+import { parseSystemoneName } from '../../artists/systemoneName.js';
 import { FIELD_KEYS, FIELDS } from '../fields.js';
 
-// Row and ShowRef in openapi.yaml: the same few fields, so the page can show both alike
-const ref = (item) => ({
-  systemoneName: item.setup,
-  startDate: item.start_date,
-  endDate: item.end_date,
-  timeText: item.time_text,
-  venue: item.venue,
-  city: item.city,
-  fee: item.fee,
-});
+// Row and ShowRef in openapi.yaml: the same few fields, so the page can show both alike. The names are
+// split here, so the page never repeats the rule of parseSystemoneName.
+function ref(item) {
+  const { artistName, setupName } = parseSystemoneName(item.setup);
+  return {
+    systemoneName: item.setup,
+    artistName,
+    setupName,
+    startDate: item.start_date,
+    endDate: item.end_date,
+    timeText: item.time_text,
+    venue: item.venue,
+    city: item.city,
+    fee: item.fee,
+  };
+}
 export const rowRef = (row) => ({ row: row.row, ...ref(row) });
-export const showRef = (show) => ({ id: show.id, ...ref(show) });
+export const showRef = (show) => ({ id: show.id, ...ref(show), sendExcluded: show.sendExcluded });
 
 // Compared as display text, which is what show_change stores. pending is the show's changes the
 // agent has not approved. A pending "new" or "returned" covers the whole show, so field changes go

@@ -15,13 +15,7 @@ export async function findMe(client, userId) {
      WHERE u.id = $1`,
     [userId],
   );
-  const me = rows[0] ?? null;
-  // The contract only has role fields for employees, so freelancers get none rather than null
-  if (me?.kind === 'freelancer') {
-    delete me.role;
-    delete me.roleName;
-  }
-  return me;
+  return rows[0] ?? null;
 }
 
 export async function setActive(client, userId, isActive) {

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
-import { getPool, query } from '../src/db/pool.js';
+import { query } from '../src/db/pool.js';
+import { list as listCorrections } from '../src/shows/corrections.service.js';
 import { listTasks } from '../src/tasks/tasks.service.js';
 import { api, approveAllArtists, createEmployee, resetDb, sessionFor, setCoordinator, startTestApp } from './helpers.js';
 import {
   ADMINS,
+  artistId,
   events,
   FRIDAY,
   importAt,
@@ -121,19 +123,25 @@ test('0 ændringer lukker runden som ajourført, også med åbne tjek-ups og age
 test('0 ændringer lukker ikke med godkendte, ikke sendte ændringer, en åben koordinatorrettelse eller efter trin 2 (C1)', async () => {
   await importAt(csv, employee.id, MONDAY);
   await approveAllArtists(call);
+  await as.skip((await roundsAt(MONDAY)).active.id);
   await importAt(csv, employee.id, MONDAY);
   const { active } = await roundsAt(MONDAY);
   assert.ok(active);
 
   const { body: correction } = await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
   await query('UPDATE show_change SET sent_to_agent_at = now(), agent_approved_at = now()');
-  await importAt(csv, employee.id, MONDAY);
+  await importAt(csv, employee.id, MONDAY, { mode: 'restart' });
   assert.equal((await roundsAt(MONDAY)).active.id, active.id);
 
+  // After step 2 only an update can import, and it keeps the review
   await call(`/api/corrections/${correction.id}/reject`, { method: 'POST', body: { reason: 'Forkert' } });
   assert.equal((await as.approveStep(active.id, 'review')).status, 204);
-  await importAt(csv, employee.id, MONDAY);
-  assert.equal((await roundsAt(MONDAY)).active.id, active.id);
+  const asCoordinator = api(app.baseUrl, await sessionFor(coordinator.id));
+  const report = { artistId: await artistId('Testartist'), startDate: '2030-09-01' };
+  assert.equal((await asCoordinator('/api/missing-shows', { method: 'POST', body: report })).status, 201);
+  await importAt(csv, employee.id, MONDAY, { mode: 'update' });
+  const { active: after } = await roundsAt(MONDAY);
+  assert.deepEqual([after.id, step(after, 'review').status], [active.id, 'done']);
 });
 
 test('"Spring over" er kun mulig før trin 4, og afventende ændringer bliver til næste runde', async () => {
@@ -173,15 +181,15 @@ test('uden koordinator åbner runden med administratorerne som ansvarlige, og tr
 
 test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som ingen runde viser (C3)', async () => {
   const user = { id: coordinator.id, role: 'employee' };
-  const tasksAt = async (now) => (await listTasks(getPool(), user, now)).map(({ type, round }) => [type, round]);
+  const tasksAt = async (now) => (await listTasks(user, now)).map(({ type, round }) => [type, round]);
   await importAt(csv, employee.id, MONDAY);
   const { active } = await roundsAt(MONDAY);
   await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
 
-  const [task] = await listTasks(getPool(), user, MONDAY);
+  const [task] = await listTasks(user, MONDAY);
   assert.deepEqual(task, {
     type: 'round',
-    round: { id: active.id, activeStep: 'review', followUp: false },
+    round: { id: active.id, activeStep: { key: 'review', label: 'Gennemgå ændringer', number: 2, of: 6 }, followUp: false },
     assignee: assignee(),
     dueAt: '2020-01-07T15:00:00.000Z',
     overdue: false,
@@ -190,16 +198,19 @@ test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som 
     counts: {},
   });
   assert.deepEqual(await tasksAt(MONDAY), [['round', task.round]]);
+  // "Ret i SystemOne" lists what its task counts, so the page never shows a correction the round shows
+  assert.equal((await listCorrections(true, MONDAY)).length, 0);
 
   await approveAllArtists(call);
   await as.approveStep(active.id, 'review');
   await as.approveStep(active.id, 'corrections', { confirm: true });
   // After step 3 the coordinator's correction is no round's to show
   assert.deepEqual((await tasksAt(MONDAY)).map(([type]) => type), ['round', 'corrections']);
+  assert.deepEqual((await listCorrections(true, MONDAY)).map((c) => c.correctedValue), ['Nørresundby']);
 
   await as.send();
   assert.deepEqual(await tasksAt(MONDAY), [
-    ['round', { id: active.id, activeStep: 'checkups', followUp: true }],
+    ['round', { id: active.id, activeStep: { key: 'checkups', label: 'Agenternes tjek-up', number: 5, of: 6 }, followUp: true }],
     ['corrections', undefined],
     ['checkup', undefined],
     ['checkup', undefined],

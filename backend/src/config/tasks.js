@@ -2,7 +2,7 @@ export const TIME_ZONE = 'Europe/Copenhagen';
 
 // The week's round opens Monday at 07; every deadline is at 16, local time (FR-029, FR-031)
 export const ROUND_OPEN_HOUR = 7;
-export const DEADLINE_HOUR = 16;
+const DEADLINE_HOUR = 16;
 
 // Steps 1-4 are due Tuesday, i.e. one workday after the round's Monday
 export const ROUND_WORKDAYS = 1;
@@ -15,7 +15,7 @@ export const localToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA',
 const offset = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, timeZoneName: 'longOffset' });
 
 // DEADLINE_HOUR on the date's local calendar day, with that day's UTC offset (summer or winter time)
-export function atDeadlineHour(date) {
+function atDeadlineHour(date) {
   const day = localToday(date);
   const zone = offset.formatToParts(new Date(`${day}T12:00:00Z`)).find((p) => p.type === 'timeZoneName').value;
   const hour = String(DEADLINE_HOUR).padStart(2, '0');

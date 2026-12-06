@@ -24,7 +24,7 @@ export default function MyShowsPage() {
 
       <main className="flex flex-col gap-9 px-5 pt-5 pb-20 lg:px-12">
         <ErrorText>{error}</ErrorText>
-        <PageHead title="Mine shows" num="/01" />
+        <PageHead title="Mine shows" />
         <EmptyState>Du har ingen shows endnu. Når du bliver booket, kan du se dem her.</EmptyState>
       </main>
     </div>

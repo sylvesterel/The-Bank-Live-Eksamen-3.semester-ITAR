@@ -7,15 +7,15 @@ import * as setups from '../repositories/setups.js';
 import * as showChanges from '../repositories/showChanges.js';
 import * as showFreelancers from '../repositories/showFreelancers.js';
 import * as shows from '../repositories/shows.js';
+import { correctionsShown, current } from '../rounds/rounds.service.js';
 import { correctionsNotice, sendNotice } from './correctionsNotice.js';
-import { FIELDS } from './fields.js';
+import { displayValue as display, FIELDS } from './fields.js';
 
 // Constitution I (v3.0.0): Back Office changes its copy of a show only by an import or a correction, which
 // stands on the show from the moment it is made. Every write runs under the import lock, so an import
 // never plans on corrections that change under it.
 
 const badRequest = (message) => new HttpError(400, 'bad_request', message);
-const display = (field, value) => (value === null ? null : FIELDS[field].display(value));
 
 export const toCorrection = (c) => ({
   ...c,
@@ -83,8 +83,10 @@ export async function create(showId, { field, value, checkup }, actorUserId) {
   return correction;
 }
 
-export async function list() {
-  return (await corrections.listOpen(getPool())).map(toCorrection);
+// outsideRounds: only those no round shows, for "Ret i SystemOne" (the same rule as its task)
+export async function list(outsideRounds, now = new Date()) {
+  const scope = outsideRounds ? correctionsShown(await current(now)) : null;
+  return (await corrections.listOpen(getPool(), scope)).map(toCorrection);
 }
 
 // FR-021: the show gets the value without a new change to approve, since SystemOne now has it

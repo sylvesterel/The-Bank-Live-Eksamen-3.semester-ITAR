@@ -10,7 +10,7 @@ import { Due, taskKey, taskLink } from './TasksPage.jsx';
 function Block({ title, children }) {
   return (
     <section className="grid border border-ink bg-paper lg:grid-cols-[200px_1fr]">
-      <h2 className="border-b border-soft p-7 font-display text-2xl leading-tight font-semibold tracking-[-.03em] normal-case lg:border-r lg:border-b-0">
+      <h2 className="border-b border-soft p-7 font-display text-2xl leading-tight font-semibold tracking-display normal-case lg:border-r lg:border-b-0">
         {title}
       </h2>
       <div className="flex min-w-0 flex-col gap-5 p-7">{children}</div>
@@ -20,7 +20,7 @@ function Block({ title, children }) {
 
 const muted = 'max-w-prose leading-relaxed text-muted normal-case';
 
-// Det eneste sted på siden med alert: det, der kræver handling nu.
+// Det eneste sted på siden med alert, og kun ved en overskredet frist; de andre opgaver venter bare.
 function NeedsYou({ tasks }) {
   if (tasks.length === 0) return <p className={muted}>Du har ingen åbne opgaver.</p>;
   return (
@@ -29,7 +29,7 @@ function NeedsYou({ tasks }) {
         const { title, to } = taskLink(task);
         return (
           <li key={taskKey(task)} className="flex flex-wrap items-center gap-3 border-b border-soft py-2">
-            <span aria-hidden="true" className="size-2.5 bg-alert" />
+            <span aria-hidden="true" className={`size-2.5 ${task.overdue ? 'bg-alert' : 'bg-ink'}`} />
             <span className="font-medium normal-case">{title}</span>
             <span className="text-muted">
               <Due task={task} />
@@ -68,22 +68,21 @@ export default function OverviewPage() {
       <ErrorText>{error || taskError}</ErrorText>
 
       <Block title="Kræver dig">
-        {tasks === null && !taskError && <p className="text-muted">Henter opgaver …</p>}
+        {tasks === null && !taskError && <p className="text-muted normal-case">Henter opgaver …</p>}
         {tasks && <NeedsYou tasks={tasks.filter((t) => t.mine)} />}
       </Block>
 
       <Block title="Ugens runde">
-        {data === null && !error && <p className="text-muted">Henter runden …</p>}
+        {data === null && !error && <p className="text-muted normal-case">Henter runden …</p>}
         {rounds.map((round) => (
           <RoundSummary key={round.id} round={round} label={round === data.active ? 'Aktiv' : 'Opfølgning'} />
         ))}
         {data && rounds.length === 0 && (
           <>
             <p className={muted}>
-              {data.latest ? outcomeText(data.latest) : 'Der har ikke været en runde endnu.'} En ny runde åbner mandag kl. 07,
-              eller når nogen importerer et udtræk.
+              {data.latest ? outcomeText(data.latest) : 'Der har ikke været en runde endnu.'} En ny runde åbner af sig selv i
+              næste uge, eller når nogen importerer et udtræk.
             </p>
-            {data.latest && <RoundPipeline round={data.latest} />}
             {data.latest && (
               <Link to="/runde/historik" className="self-start text-label text-muted hover:text-ink">
                 Historik <span aria-hidden="true">→</span>

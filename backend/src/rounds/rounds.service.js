@@ -1,11 +1,20 @@
 import { ROUND_OPEN_HOUR, TIME_ZONE } from '../config/tasks.js';
-import { withTransaction } from '../db/pool.js';
+import { getPool, withTransaction } from '../db/pool.js';
 import { HttpError } from '../http/errors.js';
 import * as imports from '../repositories/imports.js';
+import * as missingShows from '../repositories/missingShows.js';
 import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
-import { artistsBlocker, evaluate, STEPS } from './conditions.js';
+import * as showChanges from '../repositories/showChanges.js';
+import { artistsBlocker, evaluate, STEPS, stepRef } from './conditions.js';
+
+// Which open corrections the rounds show, so each stands in one place (FR-020, analyse C3): the
+// coordinator's while the active round is at steps 2-3, and the agents' in the follow-up rounds
+export function correctionsShown({ active, followUp }) {
+  const activeStep = active?.steps.find((s) => s.status === 'active').key;
+  return { coordinator: ['review', 'corrections'].includes(activeStep), roundIds: followUp.map((r) => r.id) };
+}
 
 // Nothing may wait without someone answering for it (constitution I, analyse M8)
 export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
@@ -34,7 +43,8 @@ export async function view(client, round, now, assignee) {
   });
 }
 
-export async function current(client, now) {
+// client is a parameter, so the tasks can read the rounds in the same connection
+export async function current(now, client = getPool()) {
   await openWeekly(client, now);
   const assignee = await assigneeOf(client);
   const show = (round) => view(client, round, now, assignee);
@@ -44,33 +54,68 @@ export async function current(client, now) {
 }
 
 // The history's row per round; the full view is one round at a time (byId)
-export async function list(client) {
+export async function list(client = getPool()) {
   return (await rounds.list(client)).map((r) => ({
     id: r.id,
     weekStart: r.weekStart,
     openedAt: r.openedAt,
     outcome: r.outcome,
     closedAt: r.closedAt,
-    activeStep: r.outcome === null ? STEPS.find((s) => !r.approvals[s.key].at).key : null,
+    activeStep: r.outcome === null ? stepRef(STEPS.find((s) => !r.approvals[s.key].at).key) : null,
     sentAt: r.approvals.send.at,
   }));
 }
 
-export async function byId(client, id, now) {
+export async function byId(id, now, client = getPool()) {
   const round = await rounds.findById(client, id);
   if (!round) throw new HttpError(404, 'not_found', 'Runden findes ikke');
   return view(client, round, now, await assigneeOf(client));
 }
 
-// FR-031, analyse C1: an import opens a round when none is active and approves step 1. Without
-// changes and with nothing for the coordinator, the round is up to date, unless it is reviewed.
-export async function afterImport(client, { upToDate, actorUserId, now }) {
+// Once the active round has its extract, a new one would move changes under the coordinator's review
+const isLocked = (round) => Boolean(round?.approvals.upload.at);
+const LOCKED = 'Ugens runde er i gang, og udtrækket er uploadet. Start runden forfra for at uploade et nyt.';
+const NO_MISSING = 'Der er intet åbent manglende show, så ugens runde kan ikke opdateres. Start runden forfra for at uploade et nyt udtræk.';
+
+// What the import page offers before the upload; apply decides again under the import lock
+export async function importState(client) {
+  const { count } = await missingShows.openSummary(client);
+  return { locked: isLocked(await rounds.active(client)), missingShows: count };
+}
+
+// Under the import lock, before the import writes. restart reviews the round again from step 2, since
+// the new extract may change what was approved; what was sent goes on in its own round. update is for a
+// show reported missing: it keeps what is reviewed, and afterImport sends the round back if need be.
+export async function beforeImport(client, mode, actorUserId) {
+  const round = await rounds.active(client, { lock: true });
+  if (!isLocked(round)) return;
+  if (mode === 'update') {
+    if (!(await missingShows.openSummary(client)).count) throw conflict(NO_MISSING, []);
+    return;
+  }
+  if (mode !== 'restart') throw conflict(LOCKED, []);
+  await rounds.clearSteps(client, round.id, ['upload', 'review', 'corrections']);
+  await showChanges.clearUnsentApprovals(client);
+  await securityEvents.record(client, 'round_restarted', { actorUserId });
+}
+
+// A reviewed round that gets changes to review (an update, or a show back in the round) goes back to step 2
+export async function reviewAgain(client) {
+  const round = await rounds.active(client, { lock: true });
+  if (!round?.approvals.review.at) return;
+  const artists = await rounds.artists(client, round.id, false);
+  if (artists.some((a) => a.pending > 0)) await rounds.clearSteps(client, round.id, ['review', 'corrections']);
+}
+
+// FR-031, analyse C1: an import opens a round when none is active and approves step 1. With nothing
+// for the coordinator, the round is up to date, unless it is reviewed. Changes only on shows taken out of
+// the round leave it quiet too.
+export async function afterImport(client, { actorUserId, now }) {
   await rounds.openNow(client, now, TIME_ZONE, actorUserId);
   const round = await rounds.active(client, { lock: true });
   await rounds.setStep(client, round.id, 'upload', actorUserId);
-  if (upToDate && !round.approvals.review.at && (await rounds.quiet(client))) {
-    await rounds.close(client, round.id, 'up_to_date', actorUserId);
-  }
+  if (round.approvals.review.at) await reviewAgain(client);
+  else if (await rounds.quiet(client)) await rounds.close(client, round.id, 'up_to_date', actorUserId);
 }
 
 // "Send til agenter" approves step 4 (FR-024), also when no artist is ready (analyse L2). The caller
@@ -97,13 +142,8 @@ export function approveStep(roundId, key, { confirm = false }, actorUserId, now 
     const step = steps.find((s) => s.key === key);
     if (step.status === 'done') throw conflict('Trinnet er allerede godkendt', []);
     if (!step.canApprove) throw conflict('Trinnet kan ikke godkendes endnu', step.blockers);
-    // Corrections not yet fixed in SystemOne go on in the task "Ret i SystemOne", which the coordinator confirms
-    const open = artists.filter((a) => a.counts.corrections > 0);
-    if (key === 'corrections' && open.length && !confirm) {
-      throw conflict(
-        'Bekræft, at rettelser, der ikke er rettet i SystemOne, fortsætter i opgaven "Ret i SystemOne"',
-        artistsBlocker(open, 'har rettelser, der ikke er rettet i SystemOne'),
-      );
+    if (step.confirm.length && !confirm) {
+      throw conflict('Bekræft, at rettelser, der ikke er rettet i SystemOne, fortsætter i opgaven "Ret i SystemOne"', step.confirm);
     }
     // Step 5 sends on every checked artist the coordinator has not already sent on one by one
     if (key === 'checkups') await rounds.release(client, roundId, artists.filter((a) => a.state === 'checked').map((a) => a.artistId), actorUserId);

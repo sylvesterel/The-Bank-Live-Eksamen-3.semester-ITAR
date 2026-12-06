@@ -8,7 +8,7 @@ const SELECT_SHOW = `
   SELECT s.id, a.name AS "artistName", s.presence, st.systemone_name AS setup, s.setup_id AS "setupId", s.venue, s.city,
          s.start_date::text AS start_date, s.end_date::text AS end_date, s.time_text, s.set_length,
          s.setup_text, s.notes, s.stage, s.systemone_status, s.fee::text AS fee,
-         s.breakeven::text AS breakeven, s.currency, s.visibility
+         s.breakeven::text AS breakeven, s.currency, s.visibility, s.send_excluded_at IS NOT NULL AS "sendExcluded"
   FROM show s
   JOIN setup st ON st.id = s.setup_id
   JOIN artist a ON a.id = st.artist_id`;
@@ -64,6 +64,22 @@ export async function setPresence(client, id, presence) {
   await client.query('UPDATE show SET presence = $2 WHERE id = $1', [id, presence]);
 }
 
+// The first who and when stand, so a show deselected again keeps its mark
+export async function excludeFromRound(client, ids, actorUserId) {
+  await client.query(
+    'UPDATE show SET send_excluded_at = now(), send_excluded_by = $2 WHERE id = ANY($1) AND send_excluded_at IS NULL',
+    [ids, actorUserId],
+  );
+}
+
+export async function includeInRound(client, id) {
+  const { rowCount } = await client.query(
+    'UPDATE show SET send_excluded_at = NULL, send_excluded_by = NULL WHERE id = $1 AND send_excluded_at IS NOT NULL',
+    [id],
+  );
+  return rowCount > 0;
+}
+
 export async function insertImport(client, importedBy) {
   const { rows } = await client.query('INSERT INTO show_import (imported_by) VALUES ($1) RETURNING id', [importedBy]);
   return rows[0].id;
@@ -91,7 +107,7 @@ const SELECT_LIST = `
          st.systemone_name AS "systemoneName", s.start_date::text AS "startDate", s.end_date::text AS "endDate",
          s.time_text AS "timeText", s.venue, s.city, s.setup_text AS "setupText", s.set_length AS "setLength",
          s.systemone_status AS "systemoneStatus", s.fee::text AS fee, s.presence, s.notes, s.stage,
-         s.freelancers_edited_at IS NOT NULL AS "freelancersEdited",
+         s.freelancers_edited_at IS NOT NULL AS "freelancersEdited", s.send_excluded_at AS "sendExcludedAt",
          ${PENDING_CHANGES} AS changes
   FROM show s
   JOIN setup st ON st.id = s.setup_id
@@ -123,6 +139,7 @@ export async function detail(client, id) {
     `SELECT l.*, s.breakeven::text AS breakeven, s.currency, s.visibility,
             (SELECT json_build_object('id', u.id, 'name', u.name)
              FROM app_user u WHERE u.id = a.agent_user_id AND u.is_active) AS agent,
+            (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = s.send_excluded_by) AS "sendExcludedBy",
             ${SHOW_FREELANCERS}
      FROM (${SELECT_LIST} WHERE s.id = $1) l
      JOIN show s ON s.id = l.id

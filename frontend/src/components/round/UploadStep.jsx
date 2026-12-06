@@ -1,15 +1,36 @@
 import { Link } from 'react-router';
-import Button from '../Button.jsx';
+import { dueText } from '../../format.js';
+import Button, { textLink } from '../Button.jsx';
+import Section from '../Section.jsx';
 
-export default function UploadStep() {
+// Efter upload er runden låst: et nyt udtræk starter den forfra, eller åbner en ny runde, når den er sendt.
+function uploadedText(upload, sent) {
+  const by = upload.approvedBy ? ` af ${upload.approvedBy.name}` : '';
+  return `Udtrækket er uploadet ${dueText(upload.approvedAt)}${by}. ${sent ? 'Et nyt udtræk åbner en ny runde.' : 'Et nyt udtræk starter runden forfra.'}`;
+}
+
+export default function UploadStep({ round }) {
+  const upload = round.steps.find((s) => s.key === 'upload');
+  const done = upload.status === 'done';
+  const sent = round.steps.find((s) => s.key === 'send').status === 'done';
   return (
-    <section className="flex flex-col items-start gap-5 border border-ink bg-paper p-7">
+    <Section label="Upload udtræk">
       <p className="max-w-prose leading-relaxed normal-case">
-        Træk et udtræk af shows fra SystemOne, og upload det. Trinnet er godkendt, når du trykker "OK" i importen.
+        {done
+          ? uploadedText(upload, sent)
+          : 'Træk et udtræk af shows fra SystemOne, og upload det. Trinnet er godkendt, når du trykker "OK" i importen.'}
       </p>
-      <Button as={Link} to="/shows/import">
-        Importér udtræk <span aria-hidden="true">→</span>
-      </Button>
-    </section>
+      <div className="flex flex-wrap items-center gap-5">
+        <Button as={Link} to="/shows/import" variant={done ? 'ghost' : 'primary'}>
+          {done ? 'Importér nyt udtræk' : 'Importér udtræk'} <span aria-hidden="true">→</span>
+        </Button>
+        {/* Et manglende show lader et nyt udtræk opdatere runden uden at starte forfra */}
+        {done && !sent && (
+          <Link to="/opgaver/ret" className={`${textLink} normal-case`}>
+            Meld et manglende show →
+          </Link>
+        )}
+      </div>
+    </Section>
   );
 }

@@ -36,7 +36,7 @@ export default function DevLoginDialog({ ref, onLoggedIn }) {
       <form onSubmit={submit} className="flex flex-col gap-6">
         <div>
           <p className="text-label text-muted">Lokal udvikling</p>
-          <h2 id={titleId} className="mt-2 font-display text-3xl leading-none font-semibold tracking-[-.03em] normal-case">
+          <h2 id={titleId} className="mt-2 font-display text-3xl leading-none font-semibold tracking-display normal-case">
             Log ind med Microsoft
           </h2>
           <p className="mt-3 text-label text-muted">Microsoft-login er ikke sat op endnu. Skriv din arbejdsmail.</p>

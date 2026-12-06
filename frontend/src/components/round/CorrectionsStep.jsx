@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
 import useList from '../../useList.js';
+import { textLink } from '../Button.jsx';
 import CorrectionList from '../CorrectionList.jsx';
 import ErrorText from '../ErrorText.jsx';
+import Section from '../Section.jsx';
 
 const muted = 'max-w-prose leading-relaxed text-muted normal-case';
 const names = (artists) => artists.map((a) => a.name).join(', ');
@@ -18,18 +20,18 @@ export default function CorrectionsStep({ round, onChanged }) {
       {pending.length > 0 && (
         <p className={muted}>
           Nye ændringer hos {names(pending)}.{' '}
-          <Link to={`?runde=${round.id}&trin=review`} className="underline underline-offset-4 hover:bg-mint">
+          <Link to={`?runde=${round.id}&trin=review`} className={textLink}>
             Gennemgå dem under trin 02 →
           </Link>
         </p>
       )}
       <ErrorText>{error}</ErrorText>
-      {list === null && !error && <p className="text-muted">Henter rettelser …</p>}
+      {list === null && !error && <p className="text-muted normal-case">Henter rettelser …</p>}
       {corrections?.length === 0 && <p className={muted}>Der er ingen åbne rettelser at rette i SystemOne.</p>}
       {corrections?.length > 0 && (
-        <section aria-label="Rettelser til SystemOne" className="border border-ink bg-paper p-7">
+        <Section label="Rettelser til SystemOne">
           <CorrectionList corrections={corrections} onChanged={() => Promise.all([load(), onChanged()])} />
-        </section>
+        </Section>
       )}
     </>
   );

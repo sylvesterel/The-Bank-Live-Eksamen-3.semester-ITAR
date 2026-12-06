@@ -14,8 +14,9 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
   const { shows, corrections, error, run, load } = useTourplan(`/api/shows?artistId=${artist.artistId}`);
   const [openId, setOpenId] = useOpenShow();
   const loaded = shows && corrections;
-  // Kun ændringer, der venter på koordinatoren; dem, der venter på agenten, er allerede godkendt.
-  const pending = loaded ? sortForReview(showsAt(shows, 'coordinator')) : [];
+  // Kun ændringer, der venter på koordinatoren; dem, der venter på agenten, er allerede godkendt. Et show taget ud af
+  // runden gennemgås ikke.
+  const pending = loaded ? sortForReview(showsAt(shows.filter((s) => !s.sendExcludedAt), 'coordinator')) : [];
   const open = pending.find((s) => s.id === openId) ?? null;
   // Rettelserne står allerede på showene og blokerer intet; de rettes i SystemOne i trin 3.
   const waiting = corrections?.filter((c) => c.artist?.id === artist.artistId && c.kind === 'coordinator') ?? [];
@@ -37,7 +38,7 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
       <div className="flex min-w-0 flex-col gap-5 p-7">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <h2 className="font-display text-2xl font-semibold tracking-[-.03em] normal-case">{artist.name}</h2>
+            <h2 className="font-display text-2xl font-semibold tracking-display normal-case">{artist.name}</h2>
             <span className="text-muted normal-case">{countsText(artist.counts) || 'Ingen ændringer'}</span>
           </div>
           {pending.length > 0 && (
@@ -52,7 +53,7 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
           )}
         </header>
         <ErrorText>{error}</ErrorText>
-        {!loaded && !error && <p className="text-muted">Henter ændringer …</p>}
+        {!loaded && !error && <p className="text-muted normal-case">Henter ændringer …</p>}
         {loaded && pending.length === 0 && (
           <p className="max-w-prose leading-relaxed text-muted normal-case">Ingen ændringer for {artist.name} venter på dig.</p>
         )}

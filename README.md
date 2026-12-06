@@ -1,6 +1,6 @@
 # The Back Office
 
-Internt back office for The Bank: brugerhåndtering, login for medarbejdere og freelancere og et dashboard, der bygges videre på.
+Internt back office for The Bank: login for medarbejdere og freelancere, brugere, artister og setups, import af shows fra SystemOne og ugens runde med gennemgang, rettelser og agenternes tjek-up.
 
 ## Start
 

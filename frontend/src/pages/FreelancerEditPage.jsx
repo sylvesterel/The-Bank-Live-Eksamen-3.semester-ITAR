@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router';
 import { api } from '../api.js';
-import Button from '../components/Button.jsx';
+import Button, { actionLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import PageHead from '../components/PageHead.jsx';
 import useList from '../useList.js';
-
-const textLink = 'cursor-pointer uppercase underline underline-offset-4 hover:bg-mint';
 
 export default function FreelancerEditPage() {
   const { id } = useParams();
@@ -47,7 +45,6 @@ export default function FreelancerEditPage() {
           [back, freelancer?.name ?? 'Freelancer'],
         ]}
         title={`Rediger ${freelancer?.name ?? 'freelancer'}`}
-        compact
         action={
           <>
             <Button as={Link} to={back} variant="ghost">
@@ -74,17 +71,17 @@ export default function FreelancerEditPage() {
           </label>
           {/* Kun UX: backend afviser sletning fra alle andre end administratorer. */}
           {me.role === 'admin' && !confirming && (
-            <button type="button" onClick={() => setConfirming(true)} className={`self-start ${textLink}`}>
+            <button type="button" onClick={() => setConfirming(true)} className={`self-start ${actionLink}`}>
               Slet permanent
             </button>
           )}
           {me.role === 'admin' && confirming && (
             <p className="flex flex-wrap items-center gap-3 normal-case">
               Slet {freelancer.name} permanent? Alle oplysninger om personen slettes og kan ikke gendannes.
-              <button type="button" className={textLink} onClick={() => request('DELETE', undefined, '/freelancere', `${freelancer.name} er slettet.`)}>
+              <button type="button" className={actionLink} onClick={() => request('DELETE', undefined, '/freelancere', `${freelancer.name} er slettet.`)}>
                 Slet
               </button>
-              <button type="button" className={textLink} onClick={() => setConfirming(false)}>
+              <button type="button" className={actionLink} onClick={() => setConfirming(false)}>
                 Annullér
               </button>
             </p>

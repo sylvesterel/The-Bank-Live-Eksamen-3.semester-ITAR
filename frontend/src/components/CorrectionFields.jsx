@@ -111,7 +111,6 @@ export default function CorrectionFields({ show, corrections, checkup, onSaved }
     }
     setEditing(null);
     setSaved(field);
-    // Et nyt setup giver showet setuppets freelancere, så snart rettelsen står på showet (agentens gør det med det samme).
     setNotice('Rettelsen er gemt.');
     await onSaved?.();
     return true;

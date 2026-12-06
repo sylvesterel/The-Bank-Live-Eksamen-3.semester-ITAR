@@ -10,5 +10,5 @@ showImportRouter.post('/api/show-imports/preview', requireInternal, async (req, 
 });
 
 showImportRouter.post('/api/show-imports/apply', requireInternal, async (req, res) => {
-  res.json(await applyShowImport(req.body, req.query.token, req.query.matches, req.user.id));
+  res.json(await applyShowImport(req.body, req.query, req.user.id));
 });

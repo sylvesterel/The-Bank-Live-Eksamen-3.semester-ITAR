@@ -75,16 +75,18 @@ export default function Layout() {
   const tasks = useMyTasks();
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[248px_1fr]">
-      <aside className="flex flex-col gap-11 bg-ink px-6 py-7 text-paper lg:sticky lg:top-0 lg:h-screen">
-        <Logo className="-ml-6 w-60" />
+    // bg-ink på rammen, så sidebarens sorte flade fortsætter under den sticky sidebar på lange sider.
+    // Under lg er menuen én vandret række, så indholdet starter øverst på skærmen.
+    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] bg-ink lg:grid-cols-[248px_1fr] lg:grid-rows-none">
+      <aside className="flex flex-wrap items-center gap-x-4 gap-y-3 bg-ink px-5 py-4 text-paper lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-11 lg:px-6 lg:py-7">
+        <Logo className="-ml-5 w-40 lg:-ml-6 lg:w-60" />
 
-        <nav aria-label="Hovedmenu" className="flex flex-col gap-7">
+        <nav aria-label="Hovedmenu" className="order-last flex w-full overflow-x-auto lg:order-none lg:flex-col lg:gap-7 lg:overflow-visible">
           {groups
             .filter((group) => !group.role || group.role === me.role)
             .map((group) => (
-              <section key={group.label} aria-labelledby={`menu-${group.label}`} className="flex flex-col">
-                <h2 id={`menu-${group.label}`} className="pb-2 text-label text-paper/60">
+              <section key={group.label} aria-labelledby={`menu-${group.label}`} className="flex lg:flex-col">
+                <h2 id={`menu-${group.label}`} className="sr-only pb-2 text-label text-paper/60 lg:not-sr-only">
                   {group.label}
                 </h2>
                 {group.items.map((item) => (
@@ -94,10 +96,10 @@ export default function Layout() {
                     // Kun forsiden kræver eksakt match; ellers er Artister ikke markeret på /artister/:id.
                     end={item.to === '/'}
                     className={({ isActive }) =>
-                      `-mx-2 flex items-center gap-3 border-b border-paper/15 px-2 py-2.5 ${isActive ? 'bg-mint font-medium text-ink' : 'hover:bg-paper/10'}`
+                      `flex items-center gap-3 px-3 py-2 whitespace-nowrap lg:-mx-2 lg:border-b lg:border-paper/15 lg:px-2 lg:py-2.5 ${isActive ? 'bg-mint font-medium text-ink' : 'hover:bg-paper/10'}`
                     }
                   >
-                    <span className="w-7 text-label opacity-60">{num(menu.indexOf(item))}</span>
+                    <span className="hidden w-7 text-label opacity-60 lg:inline">{num(menu.indexOf(item))}</span>
                     {item.label}
                     {item.counter && <Counter tasks={tasks} />}
                   </NavLink>
@@ -106,9 +108,9 @@ export default function Layout() {
             ))}
         </nav>
 
-        <div className="mt-auto flex flex-col gap-2.5 border-t border-paper/15 pt-5">
-          <span className="text-label text-paper/60">Logget ind som</span>
-          <span>
+        <div className="ml-auto flex items-center gap-3 lg:mt-auto lg:ml-0 lg:flex-col lg:items-stretch lg:gap-2.5 lg:border-t lg:border-paper/15 lg:pt-5">
+          <span className="hidden text-label text-paper/60 lg:inline">Logget ind som</span>
+          <span className="hidden sm:inline">
             {me.name}
             {me.roleName && ` — ${me.roleName}`}
           </span>
