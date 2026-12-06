@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import useMe from '../auth/useMe.js';
 import Button from '../components/Button.jsx';
 import Logo from '../components/Logo.jsx';
@@ -55,10 +55,12 @@ export default function LoginPage() {
   const [tab, setTab] = useState('employee');
   const { reload } = useMe();
   const navigate = useNavigate();
+  // Siden, der krævede login. Hører den til den anden slags bruger, sender RequireUser videre til brugerens forside.
+  const from = useLocation().state?.from;
 
   async function onLoggedIn(to) {
     await reload();
-    navigate(to, { replace: true });
+    navigate(from ?? to, { replace: true });
   }
 
   return (
