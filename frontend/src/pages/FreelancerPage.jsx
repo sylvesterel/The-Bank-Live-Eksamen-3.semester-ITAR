@@ -21,13 +21,15 @@ function FormerAnswer({ answer }) {
   );
 }
 
-// Hvem der kan hvornår (003 FR-014): svaret, der gælder, for hvert show i produktionen, udledt som på bemandingen, og det
-// sidste svar på shows, freelanceren er fjernet fra.
+// Hvem der kan hvornår (003 FR-014): svaret, der gælder, for hvert kommende show i produktionen, udledt som på
+// bemandingen, og det sidste svar på shows, freelanceren er fjernet fra. Afholdte shows står kun i listen nedenfor.
 function Answers({ shows }) {
-  const asked = shows.filter((s) => s.productionAt || s.answer);
+  // sv-SE giver dagens dato som "YYYY-MM-DD" i browserens tidszone, samme form som showets datoer
+  const today = new Date().toLocaleDateString('sv-SE');
+  const asked = shows.filter((s) => (s.productionAt || s.answer) && (s.endDate ?? s.startDate) >= today);
   if (asked.length === 0) return null;
   return (
-    <Section title="Svar">
+    <Section title="Svar på kommende shows">
       <Table label="Freelancerens svar" headers={['Dato', 'Show', 'Svar']}>
         {asked.map((s) => (
           <tr key={s.id} className="normal-case">
@@ -93,7 +95,12 @@ export default function FreelancerPage() {
       {shows === null && !showsError && <p className="text-muted normal-case">Henter shows …</p>}
       {shows?.length === 0 && <EmptyState>Freelanceren er ikke knyttet til nogen shows.</EmptyState>}
       {shows?.length > 0 && <Answers shows={shows} />}
-      {shows?.length > 0 && <ShowTable label="Freelancerens shows" shows={shows} />}
+      {shows?.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-2xl font-semibold tracking-display normal-case">Alle shows</h2>
+          <ShowTable label="Freelancerens shows" shows={shows} />
+        </section>
+      )}
     </>
   );
 }
