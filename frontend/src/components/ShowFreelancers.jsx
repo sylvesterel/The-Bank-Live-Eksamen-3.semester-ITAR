@@ -4,12 +4,12 @@ import { api } from '../api.js';
 import { dueText } from '../format.js';
 import AddShowFreelancer, { SwapRow } from './AddShowFreelancer.jsx';
 import { MemberAnswer } from './AnswerState.jsx';
-import Button, { actionLink, quietLink } from './Button.jsx';
+import { quietLink } from './Button.jsx';
+import FreelancersDiff from './FreelancersDiff.jsx';
 import Notice from './Notice.jsx';
 import Section from './Section.jsx';
 import Table, { Status } from './Table.jsx';
 
-const person = (m) => `${m.name} · ${m.relation}`;
 const who = (user) => user?.name ?? 'en slettet bruger';
 
 // Kun fakta om listen; intet vises, når den bare er kopieret fra setuppet.
@@ -25,63 +25,10 @@ function Origin({ show }) {
   return <p className="text-muted normal-case">{parts.join(' · ')}</p>;
 }
 
-// Showets egen liste. En ny freelancerliste ændrer kun setuppet, så forskellen vises roligt (den kræver ikke handling nu).
-// Et manuelt ændret show afviger fra setuppet med vilje, så opdateringen kræver en bekræftelse (den sletter ændringerne).
-function Diff({ show, onSync }) {
-  const [confirming, setConfirming] = useState(false);
-  const { added, removed } = show.freelancersDiff;
-  if (added.length + removed.length === 0) return null;
-  const edited = Boolean(show.freelancersEditedAt);
-  return (
-    <div className="flex flex-col gap-3 normal-case">
-      <h3 className="border-b border-ink pb-2 text-label text-muted uppercase">Afviger fra setuppet</h3>
-      <ul className="flex flex-col gap-1">
-        {added.map((m) => (
-          <li key={`+${m.freelancerId}`}>
-            <span aria-hidden="true">+ </span>
-            <span className="sr-only">Kommer til: </span>
-            {person(m)}
-          </li>
-        ))}
-        {removed.map((m) => (
-          <li key={`-${m.freelancerId}`} className="text-muted">
-            <span aria-hidden="true">− </span>
-            <span className="sr-only">Går fra: </span>
-            {person(m)}
-          </li>
-        ))}
-      </ul>
-      {confirming ? (
-        <p className="flex flex-wrap items-center gap-3">
-          Erstat de manuelle ændringer med setuppets freelancere?
-          <button type="button" className={actionLink} onClick={onSync}>
-            Erstat
-          </button>
-          <button type="button" className={actionLink} onClick={() => setConfirming(false)}>
-            Annullér
-          </button>
-        </p>
-      ) : (
-        <Button variant="ghost" size="sm" className="self-start" onClick={() => (edited ? setConfirming(true) : onSync())}>
-          Opdatér til setuppets freelancere <span aria-hidden="true">→</span>
-        </Button>
-      )}
-    </div>
-  );
-}
-
 export default function ShowFreelancers({ show, run }) {
   const [notice, setNotice] = useState('');
   const [swapping, setSwapping] = useState(null);
   const answers = new Map(show.staffing?.members.map((m) => [m.freelancerId, m]));
-
-  async function sync() {
-    let counts;
-    const ok = await run(async () => {
-      counts = await api(`/api/shows/${show.id}/freelancers/sync`, { method: 'POST' });
-    });
-    if (ok) setNotice(`Freelancerne er opdateret: ${counts.added} kom til, ${counts.removed} gik fra.`);
-  }
 
   async function accept(m) {
     setNotice('');
@@ -99,7 +46,7 @@ export default function ShowFreelancers({ show, run }) {
     <Section title="Freelancere">
       <Origin show={show} />
       <Notice>{notice}</Notice>
-      <Diff show={show} onSync={sync} />
+      <FreelancersDiff show={show} run={run} onSynced={setNotice} />
       {show.members.length === 0 && <p className="text-muted normal-case">Der er ingen freelancere på showet.</p>}
       {show.members.length > 0 && (
         <Table label="Freelancere på showet" headers={['Navn', 'Relation', 'Mail', 'Telefon', 'Status', 'Svar', '']}>
