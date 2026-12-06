@@ -38,11 +38,13 @@ Kun beslutninger, som koden ikke selv viser. Ingen nye dependencies.
 
 **Hvorfor**: "Mail mellem freelancer og produktionsansvarlig": den produktionsansvarlige kan svare direkte. Notifikationen bruger samme opgavemodel som tjek-up og har dermed en ansvarlig og en frist (constitution I).
 
-## 6. Link til freelanceren uden token
+## 6. Svar-link med token (ændret i Session 2026-12-06 (4))
 
-**Beslutning**: Mailen linker til `/mine-shows?artist=<id>`. Freelanceren logger ind med 001's kode. Login-siden sender brugeren tilbage til den side, der krævede login.
+**Beslutning**: Hver mail med shows at svare på får et link `/svar/<token>`. Tokenet er 32 tilfældige bytes som base64url; kun SHA-256 gemmes (`answer_link`), og `answer_link_show` binder det til mailens shows. Det udløber ved første registrerede svar og senest efter 14 dage. Ruten er offentlig og rate-limited som login. Et ukendt token giver 404, et brugt eller udløbet 410 med en henvisning til login.
 
-**Hvorfor**: En token i linket ville kræve en ny tokenmekanisme. Koden er allerede uforudsigelig, tidsbegrænset og giver kun adgang til egne data (constitution III).
+**Hvorfor**: Constitution I (svar via mail og link uden konto) og III (uforudsigeligt, tidsbegrænset og kun egne datoer). SHA-256 uden salt er nok, fordi tokenet har 256 bit tilfældighed, og samme mønster bruges til sessioner.
+
+**Fravalgt**: Login-link, der starter en session. Det ville give adgang til alle freelancerens shows, ikke kun mailens.
 
 ## 7. Opdatering til setuppets freelancere bevarer svar
 

@@ -23,6 +23,10 @@ Følgende gælder alle endpoints:
 | `POST /rounds/{id}/steps/production/approve` | Interne | `{}` | 204. Sender alle tjekkede artister videre og til produktion og lukker runden | FR-021 |
 | `PUT /shows/{id}/freelancers/{freelancerId}` | Interne | `{ freelancerId: int, relation: Relation }` | `Member`. 400 for en ukendt eller deaktiveret ny freelancer, 404 hvis den gamle ikke er på showet, 409 hvis den nye allerede er det | FR-025 |
 
+| `POST /shows/{id}/freelancers/{freelancerId}/accept` | Interne | | 204. 404, hvis freelanceren ikke er på showet | FR-027 |
+| `GET /answer-links/{token}` | Offentlig (token) | `token`: `^[A-Za-z0-9_-]{43}$` | `{ name, expiresAt, shows: MyShow[] }`. 404 ukendt, 410 brugt eller udløbet | FR-028 |
+| `POST /answer-links/{token}/answers` | Offentlig (token) | `{ accepted: int[], declined: int[], reason?: string }` | `{ answered }`. 400 uden valg, med samme show to gange eller afvisning uden begrundelse. 404 for et show uden for mailen. 410 brugt eller udløbet | FR-028 |
+
 Interne får 403 på `/my/*`. Freelancere får 403 på resten. `permissions.test.js` udvides tabeldrevet med de nye rækker (SC-005).
 
 ## Skemaer (komponenter)

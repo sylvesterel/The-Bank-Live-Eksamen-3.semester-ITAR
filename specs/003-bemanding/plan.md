@@ -31,6 +31,12 @@ Når koordinatoren sender en artist videre i ugens runde (002, trin 5), får art
 - **Bemanding** (FR-024): `staffing.shows` får showets øvrige felter; brødkrummen kommer fra linkets `state`.
 - **Skift** (FR-025): `PUT /shows/{id}/freelancers/{freelancerId}` er `remove` og `add` i én transaktion, så fjernelsen gemmes som i FR-020. Frontend genbruger formularen fra "Tilføj freelancer".
 
+## Udvidelse 2026-12-06 (4): Skift, "Kan" for freelanceren og svar-link
+
+- **"Kan" registreret af en medarbejder** (FR-027): `answers.acceptFor` sætter `requested_at`, hvis freelanceren ikke er spurgt, og gemmer svaret med `answered_by`. "Skift" kalder den for den nye freelancer i samme transaktion.
+- **Svar-link** (FR-028, research §6): `answerLinks.service` laver tokenet i "Send mail"-transaktionen og registrerer svaret med samme `register` som "Mine shows", så afvisningsmails og validering er ét sted. Ruten er offentlig og rate-limited i `app.js`.
+- **Fejlen i "Skift"**: rodårsagen var udviklingsserverens watch, ikke koden; `package.json` overvåger nu også `openapi.yaml`.
+
 ## Technical Context
 
 **Language/Version**: Node.js 26 (ES modules), React 19 + Vite

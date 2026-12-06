@@ -93,6 +93,15 @@ Som 002 (tasks.md, "Regler for hver opgave"): læs constitution og den kode, der
 - [X] T039 [US2] Showsiden viser bemandingen: hvem der er spurgt, hvem der har sagt ja og nej, fjernede afvisninger, og hvem der godkendte freelancerne (FR-026).
 - [X] T037 Tests: trin 7 per artist og samlet, bekræftelse ved åbne agentrettelser, "Ikke løst" med flyt til den nye runde, skift af freelancer. Ret eksisterende rundetests til syv trin.
 
+## Phase 11: Skift, "Kan" for freelanceren og svar-link (Session 2026-12-06 (4))
+
+- [X] T040 Udviklingsserveren genstarter, når `openapi.yaml` ændres (`--watch-path`), så en ny rute ikke afvises som ukendt.
+- [X] T041 [US2] Migration `014_answer_on_behalf.sql`, `answers.acceptFor` og `POST /shows/{id}/freelancers/{freelancerId}/accept`. "Skift" registrerer den nye som "Kan" (FR-025, FR-027).
+- [X] T042 [P] [US2] "Kan" og "Registreret af" på bemandingssiden og showsiden (`MemberAnswer` i `AnswerState.jsx`).
+- [X] T043 [US4] Migration `015_answer_links.sql`, `answerLinks.service.js` og -route, link i mailen, fælles `register` med freelancerens egne svar, rate limit og 410 (FR-028).
+- [X] T044 [US4] `/svar/:token` (`AnswerLinkPage.jsx`) og `FreelancerFrame.jsx` delt med "Mine shows".
+- [X] T045 Tests: "Kan" for en freelancer, skift som "Kan", svar-linket (kun mailens shows, ét svar, 410 bagefter) og rækker i `permissions.test.js`.
+
 ## Dependencies
 
 - Phase 1–2 før alt andet. US1 før US2 (shows skal være i produktionen). US2 før US3. US3 før US4 (freelanceren ser kun spurgte shows). US4 før US5.

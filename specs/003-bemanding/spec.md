@@ -46,6 +46,13 @@
 - Q: Kan man se svarene på showet? → A: Ja. Showsiden viser for hver freelancer, om den er spurgt, og hvad den har svaret, og hvem der godkendte freelancerne (FR-026).
 - Q: Skal man kunne skifte en freelancer? → A: Ja. "Skift" erstatter en freelancer med en anden i ét trin; relationen følger med og kan rettes. Den gamle får en fjernelse (FR-020), og den nye står som "Ikke sendt".
 
+### Session 2026-12-06 (4): Skift, "Kan" for freelanceren og svar-link uden login
+
+- Q: Hvad sker der med den nye freelancer ved "Skift"? → A: Den produktionsansvarlige har aftalt det, så den nye står som "Kan" med det samme og spørges ikke (FR-025, FR-027).
+- Q: Kan den produktionsansvarlige svare for en freelancer? → A: Ja, "Kan" kan registreres for en freelancer på showet, fx efter et opkald. Det gemmes, hvem der registrerede svaret (FR-027).
+- Q: Skal freelanceren logge ind for at svare? → A: Nej. Mailens link indeholder et token, der kun giver adgang til den freelancers shows fra mailen, og som udløber, når svaret er registreret, eller senest efter 14 dage (FR-028, constitution I og III). "Mine shows" med login findes stadig.
+- Q: Hvorfor virkede "Skift" ikke? → A: Udviklingsserveren læste kontrakten ved opstart og genstartede kun ved ændringer i koden, så den nye rute blev afvist. Den genstarter nu også, når kontrakten ændres.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Artisten har en produktionsansvarlig, og sendte artister går til produktionen (Priority: P1)
@@ -236,7 +243,9 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **FR-023**: Når en ny uges runde åbner, MUST hver åben, sendt runde fra en tidligere uge lukkes som "Ikke løst" af systemet. Dens ændringer uden agentens godkendelse MUST sættes tilbage til godkendt og ikke sendt. Dens tjekkede ændringer, videresendte artister og åbne agentrettelser for artister, der ikke er sendt til produktion, MUST flyttes til den nye runde. En artist, der sendes til agenten igen i den nye runde, MUST sendes videre igen. Hændelsen MUST logges.
 - **FR-024**: Bemandingens show-kort MUST vise setlængde, scene, noter, setup-tekst og SystemOne-status. Et show åbnet fra bemandingen MUST have en brødkrumme tilbage til bemandingen.
 - **FR-026**: Showsiden MUST vise showets bemanding: om showet er sendt til produktion, hvem der godkendte freelancerne og hvornår, og for hver freelancer om den er spurgt, og hvad den har svaret med begrundelse og tidspunkt. Afvisninger fra freelancere, der er fjernet, MUST også stå der.
-- **FR-025**: Interne MUST kunne skifte en freelancer på et show med en anden aktiv freelancer i ét trin. Relationen følger med og kan rettes. Skiftet MUST behandles som en fjernelse (FR-020) og en tilføjelse, og showet markeres som manuelt ændret (002 FR-054).
+- **FR-025**: Interne MUST kunne skifte en freelancer på et show med en anden aktiv freelancer i ét trin. Relationen følger med og kan rettes. Skiftet MUST behandles som en fjernelse (FR-020) og en tilføjelse, hvor den nye står som "Kan" uden at blive spurgt (FR-027), og showet markeres som manuelt ændret (002 FR-054).
+- **FR-027**: Interne MUST kunne registrere "Kan" for en freelancer på et show uden at spørge. En freelancer, der ikke er spurgt, regnes som spurgt, ser showet og får ingen mail om det. Svaret MUST gemmes med hvem der registrerede det, og det MUST vises.
+- **FR-028**: Hver mail med shows at svare på MUST have et link med et uforudsigeligt token (32 tilfældige bytes; kun en hash gemmes), der uden login viser og kun kan besvare den freelancers shows fra mailen. Linket MUST udløbe, når svaret er registreret, og senest efter 14 dage, og forespørgsler MUST være rate-limited. Svaret gælder alle mailens shows på én gang og behandles som FR-010 og FR-013. Mailen MUST også linke til "Mine shows".
 
 **Adgang og sikkerhed**
 
@@ -253,6 +262,8 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 | Markere afvisninger som set | Ja | Ja | Nej |
 | Sende en artist til produktion og godkende trin 7 | Ja | Ja | Nej |
 | Skifte en freelancer på et show | Ja | Ja | Nej |
+| Registrere "Kan" for en freelancer | Ja | Ja | Nej |
+| Svare via mailens link (uden login) | – | – | Ja, kun mailens shows |
 | Se egne shows og svare | Nej | Nej | Ja, kun egne |
 
 ### Key Entities *(include if feature involves data)*
@@ -276,7 +287,7 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 
 ## Assumptions
 
-- **Freelancerlogin er 001's kode på mail.** Linket i mailen fører til "Mine shows" efter login og bærer ingen token, så constitution III's krav til links (uforudsigelige, tidsbegrænsede, kun egne datoer) opfyldes af koden og sessionen.
+- **Svar uden login via token** (FR-028). "Mine shows" bruger stadig 001's kode på mail.
 - **"Sendt videre" i runden er overdragelsen til produktionen.** Koordinatorens OK på agentens tjek og rettelser er trin 5; agentrettelser rettes i SystemOne parallelt (002, BPMN).
 - **Ledig efter fristen er kun en visning.** Systemet ændrer ikke svaret og sender ingen påmindelser.
 - **Uden for scope**: tourplan-PDF og weblink til band og crew (F16, F17), påmindelser, besked til freelancere om aflyste shows, honorar til freelancere og statistik over svar.
