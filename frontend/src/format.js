@@ -56,3 +56,6 @@ export const monthText = (date) => monthFormat.format(utc(date));
 export const place = (show) => [show.venue, show.city].filter(Boolean).join(', ');
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// Den, der gjorde noget, kan være slettet siden; teksten står i stedet for navnet.
+export const who = (user) => user?.name ?? 'en slettet bruger';
