@@ -256,7 +256,7 @@ operations.push(
     method: 'POST',
     path: '/api/artists/:artistId/staffing/declines/seen',
     target: createSetup,
-    body: () => ({ declines: [{ showId: 1, freelancerId: 1 }] }),
+    body: () => ({ declines: [{ showId: 1, freelancerId: 1, answeredAt: '2030-01-01T00:00:00Z' }] }),
     expect: internal(200),
   },
   // 003 FR-016: a freelancer's own; another's show is refused like an unknown one

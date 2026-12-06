@@ -4,6 +4,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { dueAfter } from '../src/config/tasks.js';
 import { getPool } from '../src/db/pool.js';
 import * as setups from '../src/repositories/setups.js';
+import * as staffingRepo from '../src/repositories/staffing.js';
 import { memberState } from '../src/staffing/memberState.js';
 import {
   api,
@@ -51,7 +52,9 @@ beforeEach(async () => {
   await addToSetup('Testartist - Band', freelancers.a, 'Bassist');
   await addToSetup('Testartist - Band', freelancers.b, 'Trommeslager');
   await addToSetup('Testartist - Duo', freelancers.a, 'Bassist');
+  await addToSetup('Anden Artist - Band', freelancers.a, 'Bassist');
   await call(`/api/artists/${testartist}/freelancers/sync`, { method: 'POST' });
+  await call(`/api/artists/${await artistId('Anden Artist')}/freelancers/sync`, { method: 'POST' });
 
   await approveAllArtists(call);
   await as.approveStep(roundId, 'review');
@@ -65,10 +68,13 @@ async function addToSetup(systemoneName, freelancer, relation) {
   await setups.addMember(getPool(), id, freelancer.id, relation);
 }
 
-const release = () => call(`/api/rounds/${roundId}/artists/${testartist}/release`, { method: 'POST' });
+const release = (id = testartist) => call(`/api/rounds/${roundId}/artists/${id}/release`, { method: 'POST' });
 const staffing = async () => (await call(`/api/artists/${testartist}/staffing`)).body;
-const approve = (showIds) => call(`/api/artists/${testartist}/staffing/approve`, { method: 'POST', body: { showIds } });
-const send = (message) => call(`/api/artists/${testartist}/staffing/send`, { method: 'POST', body: { message } });
+const approve = (showIds, id = testartist) => call(`/api/artists/${id}/staffing/approve`, { method: 'POST', body: { showIds } });
+const send = (message, id = testartist) => call(`/api/artists/${id}/staffing/send`, { method: 'POST', body: { message } });
+const seen = (declines) => call(`/api/artists/${testartist}/staffing/declines/seen`, { method: 'POST', body: { declines } });
+const setProduction = (id, user) => call(`/api/artists/${id}/production`, { method: 'PUT', body: { userId: user.id } });
+const showOf = async (venue) => (await staffing()).shows.find((s) => s.venue === venue);
 const as = async (user) => api(app.baseUrl, await sessionFor(user.id));
 const answer = async (user, body) => (await as(user))('/api/my/answers', { method: 'POST', body });
 const myShows = async (user) => (await (await as(user))('/api/my/shows')).body;
@@ -141,7 +147,7 @@ test('godkendelse er alt eller intet og kun for shows til bemanding', async () =
 test('"Send mail" giver hver freelancer én mail per artist uden honorar, og kun spurgte shows er synlige', async () => {
   await call(`/api/artists/${testartist}/production`, { method: 'PUT', body: { userId: production.id } });
   await release();
-  assert.deepEqual((await sendThree()).body, { freelancers: 2, shows: 3 });
+  assert.deepEqual((await sendThree()).body, { freelancers: 2, shows: 3, removed: 0 });
 
   const sent = await mails();
   assert.equal(sent.length, 2);
@@ -198,11 +204,11 @@ test('svar for mange shows; afvisning kræver begrundelse og giver én mail per 
   assert.deepEqual(page.declines.map((d) => [d.venue, d.reason]), [['Engsalen', reason], ['Kornhuset', reason]]);
   assert.deepEqual(page.shows.find((s) => s.id === engsalen).members.map((m) => m.state), ['accepted', 'declined']);
 
-  const seen = (declines) => call(`/api/artists/${testartist}/staffing/declines/seen`, { method: 'POST', body: { declines } });
-  assert.deepEqual((await seen([{ showId: engsalen, freelancerId: freelancers.b.id }])).body, { seen: 1 });
+  const [first] = page.declines;
+  assert.deepEqual((await seen([{ showId: first.showId, freelancerId: first.freelancerId, answeredAt: first.answeredAt }])).body, { seen: 1 });
   [notice] = await tasksOf(production, 'declines');
   assert.equal(notice.counts.declines, 1);
-  await seen(page.declines.map(({ showId: id, freelancerId }) => ({ showId: id, freelancerId })));
+  await seen(page.declines.map(({ showId: id, freelancerId, answeredAt }) => ({ showId: id, freelancerId, answeredAt })));
   assert.deepEqual(await tasksOf(production, 'declines'), []);
 
   // A decline stays with the freelancer after the production manager replaces them (FR-014)
@@ -223,4 +229,88 @@ test('uden produktionsansvarlig går afvisningen til koordinatoren', async () =>
   assert.deepEqual(to(mail), [coordinator.email]);
   const [notice] = await tasksOf(coordinator, 'declines');
   assert.equal(notice.assignee.id, coordinator.id);
+});
+
+test('en ny overdragelse kræver ny godkendelse, og freelancerne spørges igen (FR-012)', async () => {
+  await release();
+  await sendThree();
+  const engsalen = await showId('Engsalen');
+  await answer(freelancers.a, { showIds: [engsalen], answer: 'accepted' });
+
+  // The next round's "send videre" of the same show
+  await staffingRepo.release(getPool(), roundId, [testartist]);
+  const show = await showOf('Engsalen');
+  assert.deepEqual([show.state, show.members.map((m) => m.state)], ['approve', ['unsent', 'unsent']]);
+  // The freelancer keeps the show and the answer until asked again
+  assert.equal((await myShows(freelancers.a)).find((s) => s.id === engsalen).state, 'accepted');
+
+  await approve([engsalen]);
+  await clearMail();
+  assert.deepEqual((await send()).body, { freelancers: 2, shows: 1, removed: 0 });
+  assert.equal((await mails()).length, 2);
+  assert.equal((await myShows(freelancers.a)).find((s) => s.id === engsalen).state, 'awaiting');
+});
+
+test('afvisninger for to artister i ét svar giver én mail til hver artists produktionsansvarlige', async () => {
+  const anden = await artistId('Anden Artist');
+  const otherProduction = await createEmployee();
+  await setProduction(testartist, production);
+  await setProduction(anden, otherProduction);
+  await call('/api/show-changes/approve', { method: 'POST', body: { stage: 'agent', artistId: anden } });
+  await release();
+  await release(anden);
+  const [engsalen, kornhuset, strandhallen] = [await showId('Engsalen'), await showId('Kornhuset'), await showId('Strandhallen')];
+  await approve([engsalen, kornhuset]);
+  await approve([strandhallen], anden);
+  await send();
+  await send(undefined, anden);
+  await clearMail();
+
+  await answer(freelancers.a, { showIds: [engsalen, kornhuset, strandhallen], answer: 'declined', reason: 'Turné i udlandet' });
+  const sent = await mails();
+  assert.deepEqual(sent.map(to).sort(), [[otherProduction.email], [production.email]].sort());
+  const mine = sent.find((m) => to(m)[0] === production.email);
+  assert.match(mine.Text, /Engsalen[\s\S]*Kornhuset/);
+  assert.doesNotMatch(mine.Text, /Strandhallen/);
+});
+
+test('en spurgt freelancer, der fjernes, får besked med næste mail; tilføjes igen, spørges freelanceren i stedet (FR-020)', async () => {
+  await setProduction(testartist, production);
+  await release();
+  await sendThree();
+  const [engsalen, kornhuset] = [await showId('Engsalen'), await showId('Kornhuset')];
+
+  await call(`/api/shows/${kornhuset}/freelancers/${freelancers.a.id}`, { method: 'DELETE' });
+  const show = await showOf('Kornhuset');
+  assert.deepEqual([show.state, show.removals.map((r) => r.name)], ['send', [freelancers.a.name]]);
+  assert.equal((await tasksOf(production, 'staffing'))[0].counts.shows, 6);
+  assert.ok(!(await myShows(freelancers.a)).some((s) => s.id === kornhuset));
+
+  // Back before the mail: no removal, a new question
+  await call(`/api/shows/${engsalen}/freelancers/${freelancers.b.id}`, { method: 'DELETE' });
+  await call(`/api/shows/${engsalen}/freelancers`, { method: 'POST', body: { freelancerId: freelancers.b.id, relation: 'Trommeslager' } });
+  const back = await showOf('Engsalen');
+  assert.deepEqual([back.removals, back.members.find((m) => m.freelancerId === freelancers.b.id).state], [[], 'unsent']);
+
+  await clearMail();
+  assert.deepEqual((await send()).body, { freelancers: 2, shows: 1, removed: 1 });
+  const mailA = (await mails()).find((m) => to(m)[0] === freelancers.a.email);
+  assert.equal(mailA.Subject, 'Ændring: Testartist');
+  assert.match(mailA.Text, /ikke længere med på[\s\S]*Kornhuset/);
+  assert.deepEqual((await showOf('Kornhuset')).removals, []);
+  assert.equal((await send()).status, 409);
+});
+
+test('"Set" rammer kun den viste afvisning, ikke en ny af samme show (analyse H1)', async () => {
+  await release();
+  await sendThree();
+  const engsalen = await showId('Engsalen');
+  await answer(freelancers.b, { showIds: [engsalen], answer: 'declined', reason: 'Syg' });
+  const [shown] = (await staffing()).declines;
+  await answer(freelancers.b, { showIds: [engsalen], answer: 'declined', reason: 'Stadig syg' });
+
+  assert.deepEqual((await seen([{ showId: engsalen, freelancerId: freelancers.b.id, answeredAt: shown.answeredAt }])).body, { seen: 0 });
+  const [fresh] = (await staffing()).declines;
+  assert.equal(fresh.reason, 'Stadig syg');
+  assert.deepEqual((await seen([{ showId: engsalen, freelancerId: freelancers.b.id, answeredAt: fresh.answeredAt }])).body, { seen: 1 });
 });
