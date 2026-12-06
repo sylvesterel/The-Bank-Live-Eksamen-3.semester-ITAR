@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button, { actionLink, textLink } from '../components/Button.jsx';
 import CorrectionPanel from '../components/CorrectionPanel.jsx';
@@ -93,11 +93,13 @@ export default function ShowPage() {
   const { id } = useParams();
   const { list: show, error, load, run } = useList(`/api/shows/${id}`);
   const [correcting, setCorrecting] = useState(false);
+  // Åbnet fra bemandingen fører brødkrummen tilbage dertil (003 FR-024)
+  const from = useLocation().state?.from;
 
   return (
     <>
       <PageHead
-        crumbs={[['/shows', 'Shows']]}
+        crumbs={[from ?? ['/shows', 'Shows']]}
         title={show?.venue || 'Show'}
         action={
           show && (

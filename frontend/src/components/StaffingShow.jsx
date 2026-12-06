@@ -1,19 +1,24 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { Fragment, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { api } from '../api.js';
 import { dateText, dueText, place, weekday } from '../format.js';
-import AddShowFreelancer from './AddShowFreelancer.jsx';
+import AddShowFreelancer, { SwapRow } from './AddShowFreelancer.jsx';
 import AnswerState from './AnswerState.jsx';
 import Button, { quietLink } from './Button.jsx';
 import Notice from './Notice.jsx';
 import Table from './Table.jsx';
 
-// Showets trin hos den produktionsansvarlige. Intet er alert: et show, der venter, er arbejde, ikke en fejl.
+// Showets trin hos den produktionsansvarlige. Kun en afvisning er alert, fordi den kræver en afløser (FR-015); et show,
+// der venter, er arbejde, ikke en fejl.
 const showStates = {
   approve: { label: 'Til godkendelse', className: 'border border-dashed border-ink' },
   send: { label: 'Klar til afsendelse', className: 'border border-ink' },
+  replace: { label: 'Find afløser', className: 'bg-alert' },
   sent: { label: 'Sendt', className: 'bg-mint' },
 };
+
+// Det, den produktionsansvarlige skal vide om showet for at vælge folk (FR-024); honoraret hører ikke til her.
+const details = (show) => [show.setLength, show.stage, show.setupText, show.systemoneStatus, show.notes].filter(Boolean).join(' · ');
 
 const who = (user) => user?.name ?? 'en slettet bruger';
 
@@ -30,8 +35,10 @@ function Answer({ member: m }) {
 }
 
 // Et show med sine freelancere. Freelancerne rettes her som på showsiden (002 FR-054); setuppet rettes på artistsiden.
-export default function StaffingShow({ show, run, onApprove }) {
+export default function StaffingShow({ show, run, onApprove, from }) {
   const [notice, setNotice] = useState('');
+  const [swapping, setSwapping] = useState(null);
+  const { pathname } = useLocation();
   const look = showStates[show.state];
 
   async function remove(m) {
@@ -44,7 +51,8 @@ export default function StaffingShow({ show, run, onApprove }) {
     <section aria-label={`${dateText(show.startDate, show.endDate)} ${place(show)}`} className="flex flex-col gap-4 border border-ink bg-paper p-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 normal-case">
-          <Link to={`/shows/${show.id}`} className="font-display text-lg font-semibold hover:bg-mint">
+          {/* Brødkrummen på showet fører tilbage hertil, ikke til showlisten */}
+          <Link to={`/shows/${show.id}`} state={{ from: [pathname, from] }} className="font-display text-lg font-semibold hover:bg-mint">
             {weekday(show.startDate, show.endDate)} {dateText(show.startDate, show.endDate)}
           </Link>
           <span>{[show.timeText, place(show)].filter(Boolean).join(' · ')}</span>
@@ -60,6 +68,7 @@ export default function StaffingShow({ show, run, onApprove }) {
           )}
         </div>
       </header>
+      {details(show) && <p className="max-w-prose normal-case">{details(show)}</p>}
       {show.approvedAt && (
         <p className="text-muted normal-case">
           Godkendt {dueText(show.approvedAt)} af {who(show.approvedBy)}
@@ -71,23 +80,33 @@ export default function StaffingShow({ show, run, onApprove }) {
       ) : (
         <Table label="Freelancere på showet" headers={['Navn', 'Relation', 'Svar', '']} fixed>
           {show.members.map((m) => (
-            <tr key={m.freelancerId} className="normal-case">
-              <td className="font-medium">
-                <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
-                  {m.name}
-                </Link>
-                {!m.isActive && <span className="text-muted"> (deaktiveret)</span>}
-              </td>
-              <td>{m.relation}</td>
-              <td>
-                <Answer member={m} />
-              </td>
-              <td className="text-right">
-                <button type="button" className={quietLink} onClick={() => remove(m)}>
-                  Fjern<span className="sr-only"> {m.name} fra showet</span>
-                </button>
-              </td>
-            </tr>
+            <Fragment key={m.freelancerId}>
+              <tr className="normal-case">
+                <td className="font-medium">
+                  <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
+                    {m.name}
+                  </Link>
+                  {!m.isActive && <span className="text-muted"> (deaktiveret)</span>}
+                </td>
+                <td>{m.relation}</td>
+                <td>
+                  <Answer member={m} />
+                </td>
+                <td className="text-right">
+                  <span className="flex justify-end gap-4">
+                    <button type="button" className={quietLink} onClick={() => setSwapping(m.freelancerId)}>
+                      Skift<span className="sr-only"> {m.name}</span>
+                    </button>
+                    <button type="button" className={quietLink} onClick={() => remove(m)}>
+                      Fjern<span className="sr-only"> {m.name} fra showet</span>
+                    </button>
+                  </span>
+                </td>
+              </tr>
+              {swapping === m.freelancerId && (
+                <SwapRow colSpan={4} show={show} member={m} run={run} onDone={setNotice} onClose={() => setSwapping(null)} />
+              )}
+            </Fragment>
           ))}
         </Table>
       )}

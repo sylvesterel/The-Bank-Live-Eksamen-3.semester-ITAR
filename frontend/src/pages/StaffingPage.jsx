@@ -147,7 +147,7 @@ export default function StaffingPage() {
       {data && <Setups artistId={artistId} onChanged={load} />}
       {data && shows.length === 0 && <EmptyState>Der er ingen kommende shows til bemanding for {name}.</EmptyState>}
       {shows.map((show) => (
-        <StaffingShow key={show.id} show={show} run={run} onApprove={approve} />
+        <StaffingShow key={show.id} show={show} run={run} onApprove={approve} from={`Bemanding: ${name}`} />
       ))}
     </>
   );
