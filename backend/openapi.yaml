@@ -3,7 +3,8 @@ info:
   title: The Back Office API
   version: 0.1.0
   description: >
-    Login, sessioner, brugere, artister (001) og shows, rettelser, opgaver og indstillinger (002).
+    Login, sessioner, brugere, artister (001), shows, rettelser, opgaver og indstillinger (002) og
+    bemanding og freelancernes svar (003).
     Denne fil er eneste kilde til request-validering og Swagger UI.
     Rettigheder: se spec.md "Rettigheder". Alle fejl har formen Error.
     Swagger UI er kun dokumentation; "Try it out" virker ikke på tværs af origin (CORS kun for frontend).
@@ -268,6 +269,28 @@ paths:
       - $ref: '#/components/parameters/Id'
     put:
       summary: 'Vælg artistens agent, en aktiv medarbejder, eller null for ingen. Har artisten en åben tjek-up, får en ny agent tjek-up-mailen (interne)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId]
+              properties:
+                userId: { type: integer, format: int64, minimum: 1, nullable: true }
+      responses:
+        '204': { description: Gemt }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /artists/{id}/production:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      summary: 'Vælg artistens produktionsansvarlige, en aktiv medarbejder, eller null for ingen (003 FR-001, interne)'
       requestBody:
         required: true
         content:
@@ -1189,7 +1212,7 @@ components:
               memberCount: { type: integer }
     ArtistDetail:
       type: object
-      required: [id, name, setups, agent, showsOutOfSync, showsFreelancersEdited]
+      required: [id, name, setups, agent, production, showsOutOfSync, showsFreelancersEdited]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
@@ -1199,6 +1222,15 @@ components:
           type: object
           nullable: true
           description: 'Artistens agent. active false betyder deaktiveret, og den tæller som ingen agent'
+          required: [id, name, active]
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+            active: { type: boolean }
+        production:
+          type: object
+          nullable: true
+          description: 'Artistens produktionsansvarlige (003). active false betyder deaktiveret og tæller som ingen'
           required: [id, name, active]
           properties:
             id: { type: integer, format: int64 }

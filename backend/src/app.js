@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { agentRouter } from './artists/agent.route.js';
 import { artistsRouter } from './artists/artists.route.js';
 import { importRouter } from './artists/import/import.route.js';
+import { productionRouter } from './artists/production.route.js';
 import { setupsRouter } from './artists/setups.route.js';
 import { devLoginRouter } from './auth/employee/devLogin.route.js';
 import { freelancerCodeRouter } from './auth/freelancer/code.route.js';
@@ -89,6 +90,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(freelancersRouter);
   app.use(artistsRouter);
   app.use(agentRouter);
+  app.use(productionRouter);
   app.use(setupsRouter);
   app.use(importRouter);
   app.use(showImportRouter);

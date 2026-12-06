@@ -52,7 +52,9 @@ export async function findDetail(client, id) {
        ) x
      ), '[]') AS setups,
      (SELECT json_build_object('id', u.id, 'name', u.name, 'active', u.is_active)
-      FROM app_user u WHERE u.id = a.agent_user_id) AS agent
+      FROM app_user u WHERE u.id = a.agent_user_id) AS agent,
+     (SELECT json_build_object('id', u.id, 'name', u.name, 'active', u.is_active)
+      FROM app_user u WHERE u.id = a.production_user_id) AS production
      FROM artist a
      WHERE a.id = $1`,
     [id],
@@ -62,6 +64,11 @@ export async function findDetail(client, id) {
 
 export async function setAgent(client, id, userId) {
   const { rowCount } = await client.query('UPDATE artist SET agent_user_id = $2 WHERE id = $1', [id, userId]);
+  return rowCount === 1;
+}
+
+export async function setProduction(client, id, userId) {
+  const { rowCount } = await client.query('UPDATE artist SET production_user_id = $2 WHERE id = $1', [id, userId]);
   return rowCount === 1;
 }
 
