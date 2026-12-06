@@ -7,6 +7,10 @@ const UNSENT = '(m.requested_at IS NULL OR m.requested_at < s.production_at)';
 const NEEDS_SEND = `EXISTS (SELECT 1 FROM show_freelancer m JOIN app_user u ON u.id = m.freelancer_user_id
   WHERE m.show_id = s.id AND u.is_active AND ${UNSENT})`;
 
+// A removal not yet told (FR-020); a deactivated freelancer gets no mail, so nothing waits for them
+const PENDING_REMOVAL = `EXISTS (SELECT 1 FROM show_removal r JOIN app_user u ON u.id = r.freelancer_user_id
+  WHERE r.show_id = s.id AND r.notified_at IS NULL AND u.is_active)`;
+
 const userRef = (id) => `(SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = ${id})`;
 // A deactivated production manager counts as none (FR-001)
 const PRODUCTION = `CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END`;
@@ -38,7 +42,7 @@ export async function shows(client, artistId, today) {
   const { rows } = await client.query(
     `SELECT s.id, s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText",
             s.venue, s.city, st.name AS "setupName", s.production_at AS "productionAt",
-            CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} THEN 'send' ELSE 'sent' END AS state,
+            CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} OR ${PENDING_REMOVAL} THEN 'send' ELSE 'sent' END AS state,
             s.staffing_approved_at AS "approvedAt", ${userRef('s.staffing_approved_by')} AS "approvedBy",
             COALESCE((
               SELECT json_agg(x ORDER BY x.name, x."freelancerId") FROM (
@@ -56,7 +60,12 @@ export async function shows(client, artistId, today) {
               FROM show_answer a JOIN app_user u ON u.id = a.freelancer_user_id
               WHERE a.show_id = s.id AND a.answer = 'declined'
                 AND NOT EXISTS (SELECT 1 FROM show_freelancer m WHERE m.show_id = s.id AND m.freelancer_user_id = a.freelancer_user_id)
-            ), '[]') AS "formerDeclines"
+            ), '[]') AS "formerDeclines",
+            COALESCE((
+              SELECT json_agg(json_build_object('freelancerId', u.id, 'name', u.name, 'removedAt', r.removed_at) ORDER BY u.name)
+              FROM show_removal r JOIN app_user u ON u.id = r.freelancer_user_id
+              WHERE r.show_id = s.id AND r.notified_at IS NULL AND u.is_active
+            ), '[]') AS removals
      FROM show s JOIN setup st ON st.id = s.setup_id
      WHERE st.artist_id = $1 AND ${toStaff('$2')}
      ORDER BY s.start_date, s.time_text, s.id`,
@@ -101,6 +110,21 @@ export async function request(client, artistId, today) {
   return rows;
 }
 
+// FR-020: told in the same send and mail as new shows, whether or not the show is approved, since the
+// freelancer is already off it
+export async function notifyRemovals(client, artistId, today) {
+  const { rows } = await client.query(
+    `UPDATE show_removal r SET notified_at = now()
+     FROM show s, setup st, artist ar, app_user u
+     WHERE s.id = r.show_id AND st.id = s.setup_id AND ar.id = st.artist_id AND u.id = r.freelancer_user_id
+       AND st.artist_id = $1 AND ${toStaff('$2')} AND r.notified_at IS NULL AND u.is_active
+     RETURNING u.id AS "freelancerId", u.name, u.email, ar.name AS "artistName", s.id AS "showId",
+               s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText", s.venue, s.city`,
+    [artistId, today],
+  );
+  return rows;
+}
+
 export async function unseenDeclines(client, artistId) {
   const { rows } = await client.query(
     `SELECT a.show_id AS "showId", u.id AS "freelancerId", u.name, s.start_date::text AS "startDate",
@@ -116,15 +140,17 @@ export async function unseenDeclines(client, artistId) {
   return rows;
 }
 
-// Only the declines the page showed, so one that came in meanwhile is not marked unseen (FR-019)
+// Only the declines the page showed, at the time it showed them, so a new decline of the same show is never
+// marked unseen (FR-019, analyse H1). JSON has milliseconds and the column microseconds, hence the margin.
 export async function markSeen(client, artistId, declines, actorUserId) {
   const { rowCount } = await client.query(
-    `UPDATE show_answer a SET seen_at = now(), seen_by = $4
-     FROM show s, setup st
+    `UPDATE show_answer a SET seen_at = now(), seen_by = $5
+     FROM show s, setup st, unnest($2::bigint[], $3::bigint[], $4::timestamptz[]) AS shown(show_id, freelancer_id, answered_at)
      WHERE s.id = a.show_id AND st.id = s.setup_id AND st.artist_id = $1
-       AND (a.show_id, a.freelancer_user_id) IN (SELECT * FROM unnest($2::bigint[], $3::bigint[]))
+       AND a.show_id = shown.show_id AND a.freelancer_user_id = shown.freelancer_id
+       AND abs(extract(epoch FROM a.answered_at - shown.answered_at)) < 0.001
        AND a.answer = 'declined' AND a.seen_at IS NULL`,
-    [artistId, declines.map((d) => d.showId), declines.map((d) => d.freelancerId), actorUserId],
+    [artistId, declines.map((d) => d.showId), declines.map((d) => d.freelancerId), declines.map((d) => d.answeredAt), actorUserId],
   );
   return rowCount;
 }
@@ -135,7 +161,7 @@ export async function openStaffing(client, today) {
     `SELECT ar.id, ar.name, min(s.production_at) AS "oldestAt", count(*)::int AS shows, ${PRODUCTION} AS production
      FROM show s JOIN setup st ON st.id = s.setup_id JOIN artist ar ON ar.id = st.artist_id
      LEFT JOIN app_user p ON p.id = ar.production_user_id AND p.is_active
-     WHERE ${toStaff('$1')} AND (s.staffing_approved_at IS NULL OR ${NEEDS_SEND})
+     WHERE ${toStaff('$1')} AND (s.staffing_approved_at IS NULL OR ${NEEDS_SEND} OR ${PENDING_REMOVAL})
      GROUP BY ar.id, p.id
      ORDER BY ar.name, ar.id`,
     [today],

@@ -56,28 +56,37 @@ export function approve(artistId, showIds, actorUserId, now = new Date()) {
 
 const myShowsLink = (artistId) => `${getConfig().frontendOrigin}/mine-shows?artist=${artistId}`;
 
-// FR-007, FR-008: the requests are stored first; the mails go after commit, one per freelancer, and a
-// failed one is logged, since the freelancer sees the shows at login anyway
+// FR-007, FR-008, FR-020: the requests and removals are stored first; the mails go after commit, one per
+// freelancer, and a failed one is logged, since the freelancer sees the shows at login anyway
 export async function send(artistId, message, actorUserId, now = new Date()) {
-  const rows = await withTransaction(async (client) => {
-    const requested = await staffing.request(client, artistId, localToday(now));
-    if (!requested.length) {
-      throw new HttpError(409, 'conflict', 'Der er ingen freelancere at sende til. Godkend et show med freelancere først.');
+  const { requested, removed } = await withTransaction(async (client) => {
+    const today = localToday(now);
+    const result = { requested: await staffing.request(client, artistId, today), removed: await staffing.notifyRemovals(client, artistId, today) };
+    if (!result.requested.length && !result.removed.length) {
+      throw new HttpError(409, 'conflict', 'Der er intet at sende. Godkend et show med freelancere først.');
     }
     await securityEvents.record(client, 'freelancers_requested', { actorUserId });
-    return requested;
+    return result;
   });
-  const perFreelancer = Map.groupBy(rows, (r) => r.freelancerId);
+  const perFreelancer = Map.groupBy([...requested, ...removed], (r) => r.freelancerId);
   const due = dueText(dueAfter(now, ANSWER_WORKDAYS));
   const text = message?.trim();
   await Promise.all(
-    [...perFreelancer.values()].map((shows) => {
-      const [{ email, name, artistName }] = shows;
-      const mail = staffingRequestMail({ name, artistName, message: text, shows, due, link: myShowsLink(artistId) });
+    [...perFreelancer.values()].map((rows) => {
+      const [{ email, name, artistName }] = rows;
+      const mail = staffingRequestMail({
+        name,
+        artistName,
+        message: text,
+        shows: rows.filter((r) => requested.includes(r)),
+        removed: rows.filter((r) => removed.includes(r)),
+        due,
+        link: myShowsLink(artistId),
+      });
       return sendMail({ to: email, ...mail }).catch((err) => console.error(`Bemandingsmail for artist ${artistId} fejlede`, err));
     }),
   );
-  return { freelancers: perFreelancer.size, shows: new Set(rows.map((r) => r.showId)).size };
+  return { freelancers: perFreelancer.size, shows: new Set(requested.map((r) => r.showId)).size, removed: removed.length };
 }
 
 export function markSeen(artistId, declines, actorUserId) {
