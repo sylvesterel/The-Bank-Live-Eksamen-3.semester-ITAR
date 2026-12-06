@@ -86,6 +86,12 @@ const staffedShow = async () => {
   return { id, artistId };
 };
 const myAnswer = () => ({ showIds: [1], answer: 'accepted' });
+// 003 FR-025: a show with a freelancer to swap for another
+const swapTarget = async () => {
+  const show = await staffedShow();
+  const [{ freelancerId }] = (await query('SELECT freelancer_user_id AS "freelancerId" FROM show_freelancer WHERE show_id = $1', [show.id])).rows;
+  return { ...show, freelancerId, newId: (await createFreelancer()).id };
+};
 
 const actors = {
   anonym: async () => undefined,
@@ -259,6 +265,16 @@ operations.push(
     body: () => ({ declines: [{ showId: 1, freelancerId: 1, answeredAt: '2030-01-01T00:00:00Z' }] }),
     expect: internal(200),
   },
+  {
+    method: 'PUT',
+    path: '/api/shows/:id/freelancers/:freelancerId',
+    target: swapTarget,
+    body: (t) => ({ freelancerId: t.newId, relation: 'Bassist' }),
+    expect: internal(200),
+  },
+  // 003 FR-021: a round sent without artists has none to send to production, so an employee gets past the check to 409
+  { method: 'POST', path: '/api/rounds/:id/artists/1/production', target: sentRound, body: () => ({}), expect: internal(409) },
+  { method: 'POST', path: '/api/rounds/:id/steps/production/approve', target: sentRound, body: () => ({}), expect: internal(409) },
   // 003 FR-016: a freelancer's own; another's show is refused like an unknown one
   { method: 'GET', path: '/api/my/shows', expect: { anonym: 401, freelancer: 200, medarbejder: 403, administrator: 403 } },
   { method: 'POST', path: '/api/my/answers', body: myAnswer, expect: { anonym: 401, freelancer: 404, medarbejder: 403, administrator: 403 } },

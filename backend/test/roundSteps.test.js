@@ -105,10 +105,10 @@ test('trin 3 kræver bekræftelse, når rettelser fortsætter i "Ret i SystemOne
   // The correction is still open, for "Ret i SystemOne"
   assert.deepEqual(await rows('SELECT resolution FROM correction'), [{ resolution: null }]);
 
-  // A round on step 5 does not keep Monday's round from opening
+  // A round on step 5 does not keep Monday's round from opening; it closes as unresolved (003 FR-023)
   const next = await roundsAt(NEXT_MONDAY);
   assert.equal(next.active.weekStart, '2020-01-13');
-  assert.deepEqual(next.followUp.map((r) => r.id), [roundId]);
+  assert.deepEqual([next.followUp, next.latest.id, next.latest.outcome], [[], roundId, 'unresolved']);
 });
 
 test('afsendelse uden klare artister godkender trin 4, og trin 5-6 kan godkendes med det samme (L2)', async () => {
@@ -124,10 +124,12 @@ test('afsendelse uden klare artister godkender trin 4, og trin 5-6 kan godkendes
   assert.deepEqual([step(sent, 'send').status, step(sent, 'checkups').canApprove], ['done', true]);
   assert.equal((await as.approveStep(roundId, 'checkups')).status, 204);
   assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 204);
+  assert.equal((await round()).outcome, null);
+  assert.equal((await as.approveStep(roundId, 'production')).status, 204);
   assert.equal((await round()).outcome, 'done');
 });
 
-test('runden lukker ikke, før agenterne har godkendt og trin 6 er godkendt', async () => {
+test('runden lukker ikke, før agenterne har godkendt og trin 6 og 7 er godkendt', async () => {
   assert.equal((await sendAll()).length, 2);
   let res = await as.approveStep(roundId, 'checkups');
   assert.equal(res.status, 409);
@@ -140,18 +142,21 @@ test('runden lukker ikke, før agenterne har godkendt og trin 6 er godkendt', as
   assert.equal((await as.approveStep(roundId, 'checkups')).status, 204);
   assert.equal((await round()).outcome, null);
   // Step 5 sends on every checked artist
-  assert.deepEqual(await states(), [['Anden Artist', 'released'], ['Testartist', 'released']]);
+  assert.deepEqual(await states(), [['Anden Artist', 'ready'], ['Testartist', 'ready']]);
   assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 204);
+  assert.equal((await round()).outcome, null);
+  // Step 7 hands every artist to production and closes the round (003 FR-021)
+  assert.equal((await as.approveStep(roundId, 'production')).status, 204);
   const done = await round();
-  assert.deepEqual([done.outcome, step(done, 'agentCorrections').status], ['done', 'done']);
-  assert.equal((await as.approveStep(roundId, 'agentCorrections')).status, 404);
+  assert.deepEqual([done.outcome, step(done, 'agentCorrections').status, step(done, 'production').status], ['done', 'done', 'done']);
+  assert.equal((await as.approveStep(roundId, 'production')).status, 404);
 
   // The history keeps the closed round with what was sent in it, also after a later import
   await importAt(csv.replace(';21.30;', ';22.00;'), employee.id, TUESDAY);
   const { body: history } = await call('/api/rounds');
   assert.deepEqual(history.map((r) => [r.outcome, r.activeStep?.key ?? null, r.sentAt !== null]), [[null, 'review', false], ['done', null, true]]);
   const { body: closed } = await call(`/api/rounds/${roundId}`);
-  assert.deepEqual([closed.outcome, closed.artists.map((a) => [a.name, a.state])], ['done', [['Anden Artist', 'released'], ['Testartist', 'released']]]);
+  assert.deepEqual([closed.outcome, closed.artists.map((a) => [a.name, a.state])], ['done', [['Anden Artist', 'production'], ['Testartist', 'production']]]);
   assert.equal((await call('/api/rounds/999999')).status, 404);
 });
 
@@ -165,8 +170,8 @@ test('koordinatoren sender en tjekket artist videre uden at vente på de andre a
 
   await as.approveAgent(testartist);
   assert.equal((await release()).status, 204);
-  assert.deepEqual(await states(), [['Anden Artist', 'sent'], ['Testartist', 'released']]);
-  const [released] = (await round()).artists.filter((a) => a.state === 'released');
+  assert.deepEqual(await states(), [['Anden Artist', 'sent'], ['Testartist', 'ready']]);
+  const [released] = (await round()).artists.filter((a) => a.state === 'ready');
   assert.deepEqual(released.releasedBy, { id: employee.id, name: employee.name });
   assert.equal(await events('round_artist_released', employee.id), 1);
   assert.match((await release()).body.error.blockers.join(), /allerede sendt videre/);

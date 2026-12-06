@@ -68,7 +68,11 @@ async function addToSetup(systemoneName, freelancer, relation) {
   await setups.addMember(getPool(), id, freelancer.id, relation);
 }
 
-const release = (id = testartist) => call(`/api/rounds/${roundId}/artists/${id}/release`, { method: 'POST' });
+// Sent on and to production, as the coordinator does in steps 5-7 (FR-021)
+async function release(id = testartist) {
+  await call(`/api/rounds/${roundId}/artists/${id}/release`, { method: 'POST' });
+  return call(`/api/rounds/${roundId}/artists/${id}/production`, { method: 'POST', body: {} });
+}
 const staffing = async () => (await call(`/api/artists/${testartist}/staffing`)).body;
 const approve = (showIds, id = testartist) => call(`/api/artists/${id}/staffing/approve`, { method: 'POST', body: { showIds } });
 const send = (message, id = testartist) => call(`/api/artists/${id}/staffing/send`, { method: 'POST', body: { message } });
@@ -107,7 +111,7 @@ test('memberState: spørgsmål, svar, frist og ny overdragelse', () => {
   assert.equal(memberState({ requestedAt, answer: 'accepted', answeredAt: new Date('2030-01-06T00:00:00Z') }, before).state, 'awaiting');
 });
 
-test('en artist sendt videre giver bemanding hos den produktionsansvarlige, ellers hos koordinatoren', async () => {
+test('en artist sendt til produktion giver bemanding hos den produktionsansvarlige, ellers hos koordinatoren', async () => {
   assert.equal((await call(`/api/artists/${testartist}/production`, { method: 'PUT', body: { userId: production.id } })).status, 204);
   assert.deepEqual((await call(`/api/artists/${testartist}`)).body.production, { id: production.id, name: production.name, active: true });
   assert.equal((await call(`/api/artists/${testartist}/production`, { method: 'PUT', body: { userId: freelancers.a.id } })).status, 400);
@@ -313,4 +317,49 @@ test('"Set" rammer kun den viste afvisning, ikke en ny af samme show (analyse H1
   const [fresh] = (await staffing()).declines;
   assert.equal(fresh.reason, 'Stadig syg');
   assert.deepEqual((await seen([{ showId: engsalen, freelancerId: freelancers.b.id, answeredAt: fresh.answeredAt }])).body, { seen: 1 });
+});
+
+test('en afvisning åbner bemandingen igen, indtil freelanceren er skiftet, og showet viser svarene (FR-015, FR-025, FR-026)', async () => {
+  await setProduction(testartist, production);
+  await release();
+  await sendThree();
+  const engsalen = await showId('Engsalen');
+  assert.equal((await tasksOf(production, 'staffing'))[0].counts.shows, 5);
+
+  await answer(freelancers.a, { showIds: [engsalen], answer: 'accepted' });
+  await answer(freelancers.b, { showIds: [engsalen], answer: 'declined', reason: 'Bryllup' });
+  assert.equal((await showOf('Engsalen')).state, 'replace');
+  assert.equal((await tasksOf(production, 'staffing'))[0].counts.shows, 6);
+
+  // The show page shows who said yes and no, and what was sent
+  const { body: detail } = await call(`/api/shows/${engsalen}`);
+  assert.equal(detail.staffing.state, 'replace');
+  assert.deepEqual(detail.staffing.members.map((m) => [m.name, m.state, m.reason]), [
+    [freelancers.a.name, 'accepted', null],
+    [freelancers.b.name, 'declined', 'Bryllup'],
+  ]);
+  assert.deepEqual(detail.staffing.approvedBy, { id: employee.id, name: employee.name });
+
+  // Swapped in one step; the freelancer who declined gets no removal, the new one is asked at the next send
+  const swap = (from, to, relation) => call(`/api/shows/${engsalen}/freelancers/${from.id}`, { method: 'PUT', body: { freelancerId: to.id, relation } });
+  assert.equal((await swap(freelancers.b, freelancers.a, 'Trommeslager')).status, 409);
+  assert.equal((await swap(freelancers.c, freelancers.a, 'Trommeslager')).status, 404);
+  const swapped = await swap(freelancers.b, freelancers.c, 'Trommeslager');
+  assert.deepEqual([swapped.status, swapped.body.name, swapped.body.relation], [200, freelancers.c.name, 'Trommeslager']);
+  const show = await showOf('Engsalen');
+  assert.deepEqual([show.state, show.removals, show.members.map((m) => [m.name, m.state])], [
+    'send', [], [[freelancers.a.name, 'accepted'], [freelancers.c.name, 'unsent']],
+  ]);
+  assert.equal(show.formerDeclines[0].reason, 'Bryllup');
+
+  // A swap of someone who did not decline is a removal like any other
+  await swap(freelancers.a, freelancers.b, 'Bassist');
+  assert.deepEqual((await showOf('Engsalen')).removals.map((r) => r.name), [freelancers.a.name]);
+  assert.equal(await events('show_freelancer_replaced', employee.id), 2);
+});
+
+test('show-kortet har showets øvrige felter (FR-024)', async () => {
+  await release();
+  const show = await showOf('Engsalen');
+  assert.deepEqual([show.setLength, show.stage, show.setupText, show.systemoneStatus], ['90 min', 'Store sal', 'Fuldt band', 'Bekræftet']);
 });
