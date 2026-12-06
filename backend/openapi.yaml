@@ -1279,6 +1279,63 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /answer-links/{token}:
+    parameters:
+      - $ref: '#/components/parameters/AnswerToken'
+    get:
+      summary: 'Mailens shows for svar-linket uden login. 410, når linket er brugt eller udløbet (003 FR-028, offentlig, rate-limited)'
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, expiresAt, shows]
+                properties:
+                  name: { type: string, description: 'Freelancerens navn' }
+                  expiresAt: { type: string, format: date-time }
+                  shows:
+                    type: array
+                    items: { $ref: '#/components/schemas/MyShow' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /answer-links/{token}/answers:
+    parameters:
+      - $ref: '#/components/parameters/AnswerToken'
+    post:
+      summary: 'Svar på mailens shows uden login. Alt eller intet; derefter er linket brugt. Afvisninger mailes som FR-013 (003 FR-028, offentlig, rate-limited)'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                accepted: { type: array, maxItems: 500, items: { type: integer, format: int64, minimum: 1 } }
+                declined: { type: array, maxItems: 500, items: { type: integer, format: int64, minimum: 1 } }
+                reason: { type: string, maxLength: 500, description: 'Påkrævet, når declined ikke er tom' }
+      responses:
+        '200':
+          description: Registreret
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [answered]
+                properties:
+                  answered: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     session:
@@ -1290,6 +1347,12 @@ components:
         Kun dokumentation: håndhæves af backendens requireAuth, ikke af validatoren (validateSecurity: false).
 
   parameters:
+    AnswerToken:
+      name: token
+      in: path
+      required: true
+      description: '32 tilfældige bytes som base64url fra mailen (003 FR-028)'
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
     Id:
       name: id
       in: path
