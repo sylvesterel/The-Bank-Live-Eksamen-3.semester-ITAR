@@ -69,6 +69,16 @@ Som 002 (tasks.md, "Regler for hver opgave"): læs constitution og den kode, der
 - [X] T020 Integrationstest `backend/test/staffing.test.js` for hele flowet (overdragelse, godkendelse, én mail per freelancer per artist, synlighed uden honorar, massesvar, begrundelse, afvisningsmail per artist, opgaver og "Set") og nye rækker i `backend/test/permissions.test.js`.
 - [X] T021 README og `openapi.yaml`-beskrivelsen nævner 003. Kør `make lint` og `make test`.
 
+## Phase 9: Rettelser fra analyse (spec.md, Session 2026-12-06 (2))
+
+- [ ] T022 [C1] Migration `backend/migrations/012_show_removals.sql` (data-model.md "show_removal"). `remove` og `copyFromSetup` i `backend/src/repositories/showFreelancers.js` gemmer fjernelsen af en spurgt freelancer i samme statement som sletningen; `add` sletter en fjernelse, der ikke er sendt.
+- [ ] T023 [C1] Fjernelser i `staffing.shows`, `staffing.openStaffing` og showets status. `staffing.notifyRemovals` og "Send mail" med nye shows og fjernelser i én mail (`staffingRequestMail.js`). Kontrakt i `openapi.yaml`.
+- [ ] T024 [C1] Fjernelser, der venter, på `StaffingShow.jsx`, og i antallet på "Send mail".
+- [ ] T025 [H1] `answeredAt` i `POST .../declines/seen` (`staffing.markSeen`, `openapi.yaml`, `StaffingPage.jsx`).
+- [ ] T026 [P] [H2] Flyt setuppets freelancere og masseopdateringen fra `ArtistPage.jsx` til `frontend/src/components/SetupMembers.jsx` og `OutOfSync.jsx`, og brug dem på `StaffingPage.jsx`.
+- [ ] T027 [P] [M1] `AddShowFreelancer.jsx` henter freelancere i den åbne formular.
+- [ ] T028 [M2] Tests i `backend/test/staffing.test.js`: spurgt igen efter en ny overdragelse, én afvisningsmail per artist på tværs af artister, fjernelse i næste mail, og "Set" med et forældet tidspunkt.
+
 ## Dependencies
 
 - Phase 1–2 før alt andet. US1 før US2 (shows skal være i produktionen). US2 før US3. US3 før US4 (freelanceren ser kun spurgte shows). US4 før US5.

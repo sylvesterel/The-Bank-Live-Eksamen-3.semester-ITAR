@@ -23,6 +23,17 @@
 - Q: Hvordan får den produktionsansvarlige besked om afvisninger i systemet? → A: Som én notifikation per artist i Opgaver. Den forsvinder, når den produktionsansvarlige trykker "Set".
 - Q: Ændrer et show sig efter afsendelsen (ny runde), skal freelancerne så svare igen? → A: Ja. Showet kommer tilbage til den produktionsansvarlige, og ved næste afsendelse bliver freelancerne spurgt igen, så ingen har sagt ja til en dato, der ikke gælder længere (constitution I: korrekthed).
 
+### Session 2026-12-06 (2): Analyse
+
+`/speckit-analyze` fandt seks fund (1 kritisk, 2 høje, 2 mellem, 1 lav). De rettes ved rodårsagen:
+
+- **C1** (constitution I: korrekthed, mennesket bevares): En freelancer, der fjernes fra et show efter at være spurgt, forsvinder uden besked, også efter at have svaret "Kan". → A: Fjernelsen gemmes og sendes med næste "Send mail" som "Du er ikke længere med på" (FR-020). Intet sendes uden den produktionsansvarliges afsendelse.
+- **H1** (FR-019, edge case): "Set" markerede afvisninger ud fra show og freelancer. En ny afvisning af samme show, mens siden var åben, blev markeret som set uden at være vist. → A: "Set" sender også afvisningens tidspunkt og rammer kun præcis den viste.
+- **H2** (FR-006, brugerens beskrivelse): Setuppets freelancere kunne kun ændres via et link til artistsiden, ikke "mens de godkender". → A: Bemandingssiden kan rette setuppets freelancere og opdatere artistens kommende shows, med samme komponenter som artistsiden (constitution II).
+- **M1** (SC-002, plan "Performance Goals"): Hvert show-kort hentede alle freelancere (ca. 500) til "Tilføj freelancer". → A: Listen hentes først, når formularen åbnes.
+- **M2** (constitution VI): Ingen test af, at freelancere spørges igen efter en ny overdragelse (FR-012, US3 scenarie 6), eller af én afvisningsmail per artist på tværs af artister (US5 scenarie 2). → A: Tests tilføjes.
+- **L1** (constitution II): Reglen "ikke spurgt siden overdragelsen" står både i SQL (`staffing.js`) og i `memberState`. → A: Accepteret. SQL'en skal bruge den til opgaver og afsendelse, og JS'en til frist og visning. Begge steder henviser til hinanden.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Artisten har en produktionsansvarlig, og sendte artister går til produktionen (Priority: P1)
@@ -82,6 +93,7 @@ Bemandingssiden viser én artist ad gangen. Hvert show har dato, tid, venue, by,
 4. **Given** et show, der ikke er godkendt, **When** der sendes, **Then** kommer det ikke med, og dets freelancere kan ikke se det.
 5. **Given** en deaktiveret freelancer på et godkendt show, **When** der sendes, **Then** får den freelancer ingen mail.
 6. **Given** et sendt show, der får ændringer i en senere runde og sendes videre igen, **When** den produktionsansvarlige godkender og sender igen, **Then** bliver freelancerne spurgt igen, og deres tidligere svar gælder ikke længere.
+7. **Given** en spurgt freelancer, der fjernes fra et show, **When** den produktionsansvarlige trykker "Send mail", **Then** står showet under "Du er ikke længere med på" i freelancerens mail for artisten, også når der ikke er nye shows.
 
 ---
 
@@ -131,12 +143,12 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 ### Edge Cases
 
 - Koordinatoren sender artisten videre, mens den produktionsansvarlige er midt i en bemanding. Shows fra runden, der allerede er godkendt, mister godkendelsen, fordi de kan være ændret, og venter igen.
-- En freelancer fjernes fra et show efter afsendelsen. Freelanceren kan ikke længere se showet. Den produktionsansvarlige giver selv besked; intet sendes automatisk (constitution I).
+- En freelancer fjernes fra et show efter afsendelsen (enkeltvis eller ved en opdatering til setuppets freelancere). Freelanceren kan ikke længere se showet og får besked med næste "Send mail" (FR-020). Tilføjes freelanceren igen før afsendelsen, sendes ingen fjernelse, og freelanceren spørges igen.
 - Showets freelancere opdateres til setuppets (002 FR-048). Freelancere, der stadig er på showet med samme relation, beholder deres svar.
 - Et show uden freelancere kan godkendes, men giver ingen mail.
 - Mailen fejler. Afsendelsen er gemt, og freelanceren ser showene ved login; fejlen logges.
 - Den produktionsansvarlige deaktiveres. Artisten har så ingen produktionsansvarlig, og opgaven går til koordinatoren som "Vælg produktionsansvarlig".
-- En freelancer afviser, og den produktionsansvarlige har siden åben. "Set" markerer kun de afvisninger, siden viste, så en ny afvisning ikke forsvinder uset.
+- En freelancer afviser, og den produktionsansvarlige har siden åben. "Set" markerer kun de afvisninger, siden viste, også når freelanceren afviser det samme show igen imens, så en ny afvisning ikke forsvinder uset.
 - En freelancer slettes (GDPR, 001). Svar og afvisninger slettes med freelanceren.
 
 ## Requirements *(mandatory)*
@@ -153,9 +165,10 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 
 - **FR-004**: Interne MUST kunne se en artists shows til bemanding med showets freelancere, relation, svar og status per show: "Til godkendelse" (ikke godkendt), "Klar til afsendelse" (godkendt, og mindst én aktiv freelancer er ikke spurgt) eller "Sendt".
 - **FR-005**: Interne MUST kunne godkende freelancerne på ét eller flere shows for én artist ad gangen. Kun shows, der skal bemandes (FR-003), MUST kunne godkendes. Godkendelsen MUST gemmes med hvem og hvornår.
-- **FR-006**: Freelancerne på et show MUST kunne ændres som i 002 FR-054 og for hele setuppet som i 002 FR-048. En freelancer, der tilføjes et godkendt show, MUST stå som "Ikke sendt". En opdatering til setuppets freelancere MUST bevare svar og afsendelse for freelancere, der bliver på showet med samme relation.
+- **FR-006**: Freelancerne på et show MUST kunne ændres som i 002 FR-054 og for hele setuppet som i 002 FR-048, begge direkte på bemandingssiden. En freelancer, der tilføjes et godkendt show, MUST stå som "Ikke sendt". En opdatering til setuppets freelancere MUST bevare svar og afsendelse for freelancere, der bliver på showet med samme relation.
 - **FR-007**: "Send mail" MUST for én artist spørge alle aktive freelancere på artistens godkendte shows, der skal bemandes, og som ikke er spurgt, siden showet sidst blev sendt til produktionen. Hver freelancer MUST få præcis én mail per afsendelse med sine shows for artisten (dato, tid, venue, by, relation), svarfristen, den produktionsansvarliges valgfrie personlige tekst (højst 2000 tegn) og et link til "Mine shows" filtreret på artisten. Mailen MUST ikke indeholde honorar, breakeven eller login-oplysninger. Er der ingen at spørge, MUST "Send mail" afvises med 409. Afsendelsen MUST logges.
 - **FR-008**: Mails MUST sendes efter, at afsendelsen er gemt, så en fejlet mail aldrig ruller arbejdet tilbage (som 002).
+- **FR-020**: En spurgt freelancer, der fjernes fra et kommende show, der ikke er aflyst, MUST få besked med næste "Send mail" for artisten, i samme mail som eventuelle nye shows. Fjernelser, der venter, MUST vises på showet og holde opgaven "Bemanding" åben. Tilføjes freelanceren igen før afsendelsen, MUST fjernelsen bortfalde.
 
 **Freelancerens svar**
 
@@ -172,7 +185,7 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 **Opgaver**
 
 - **FR-015**: Interne MUST have én opgave "Bemanding" per artist med shows, der skal bemandes, og som er til godkendelse eller klar til afsendelse. Den ansvarlige er artistens produktionsansvarlige. Uden en er opgaven "Vælg produktionsansvarlig" hos den ansvarlige koordinator eller administratorerne. Fristen er 2 arbejdsdage efter den ældste afsendelse til produktionen, der venter.
-- **FR-019**: Afvisninger, der ikke er set, MUST give én notifikation per artist som opgave, "Afvisninger: artist", med antallet af afviste shows, hos samme ansvarlige som FR-015. Fristen er 1 arbejdsdag efter den ældste afvisning, der ikke er set. Interne MUST kunne trykke "Set" for artisten, hvilket markerer præcis de viste afvisninger som set med hvem og hvornår. En ny afvisning (også af det samme show) er ikke set.
+- **FR-019**: Afvisninger, der ikke er set, MUST give én notifikation per artist som opgave, "Afvisninger: artist", med antallet af afviste shows, hos samme ansvarlige som FR-015. Fristen er 1 arbejdsdag efter den ældste afvisning, der ikke er set. Interne MUST kunne trykke "Set" for artisten, hvilket markerer præcis de viste afvisninger (show, freelancer og tidspunkt) som set med hvem og hvornår. En ny afvisning (også af det samme show) er ikke set.
 
 **Adgang og sikkerhed**
 
@@ -194,6 +207,7 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **Artist** (udvidet): Har højst én produktionsansvarlig (medarbejder).
 - **Show** (udvidet): Hvornår det sidst blev sendt til produktionen, og hvem der godkendte freelancerne hvornår.
 - **Showets freelancer** (udvidet): Hvornår freelanceren sidst blev spurgt.
+- **Fjernelse**: En spurgt freelancer, der er taget af et show, og hvornår freelanceren fik besked.
 - **Svar**: En freelancers svar på et show: "Kan" eller "Kan ikke", begrundelse og tidspunkt, og for en afvisning hvem der så den hvornår. Bevares, når freelanceren fjernes fra showet.
 
 ## Success Criteria *(mandatory)*
@@ -212,6 +226,5 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **Freelancerlogin er 001's kode på mail.** Linket i mailen fører til "Mine shows" efter login og bærer ingen token, så constitution III's krav til links (uforudsigelige, tidsbegrænsede, kun egne datoer) opfyldes af koden og sessionen.
 - **"Sendt videre" i runden er overdragelsen til produktionen.** Koordinatorens OK på agentens tjek og rettelser er trin 5; agentrettelser rettes i SystemOne parallelt (002, BPMN).
 - **Ledig efter fristen er kun en visning.** Systemet ændrer ikke svaret og sender ingen påmindelser.
-- **En fjernet freelancer får ikke automatisk besked.** Den produktionsansvarlige ringer eller skriver selv (constitution I).
-- **Uden for scope**: tourplan-PDF og weblink til band og crew (F16, F17), påmindelser, honorar til freelancere og statistik over svar.
+- **Uden for scope**: tourplan-PDF og weblink til band og crew (F16, F17), påmindelser, besked til freelancere om aflyste shows, honorar til freelancere og statistik over svar.
 - **Sprog.** Brugerfladen og mails er på dansk.

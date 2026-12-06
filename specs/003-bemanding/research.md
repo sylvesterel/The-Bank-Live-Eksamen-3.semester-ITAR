@@ -49,3 +49,11 @@ Kun beslutninger, som koden ikke selv viser. Ingen nye dependencies.
 **Beslutning**: `copyFromSetup` sletter kun de rækker, der ikke er i setuppet med samme relation, og indsætter de manglende. Rækker, der bliver, beholder `requested_at`.
 
 **Hvorfor**: Den produktionsansvarlige ændrer setuppet og opdaterer showene midt i en bemanding. Uden det ville alle blive spurgt igen.
+
+## 8. Fjernelser sendes med næste "Send mail" (analyse C1)
+
+**Beslutning**: En spurgt freelancer, der forlader et show, gemmes i `show_removal`, i samme statement som sletningen (`WITH gone AS (DELETE ... RETURNING ...) INSERT ...`). Næste "Send mail" for artisten sender dem i samme mail som nye shows.
+
+**Hvorfor**: Constitution I kræver både korrekthed (en freelancer må ikke tro, at de spiller et show, de er taget af) og at en medarbejder godkender før udsendelse. Afsendelsen er godkendelsen, så intet sendes, i det øjeblik nogen fjernes. Begge sletteveje (`remove` og `copyFromSetup`) gemmer fjernelsen, så den ikke kan glemmes i den ene.
+
+**Fravalgt**: En databasetrigger. Den ville også køre, når en freelancer slettes (GDPR), og forsøge at gemme en række for en person, der er ved at blive slettet.

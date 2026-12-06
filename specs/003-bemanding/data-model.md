@@ -39,6 +39,19 @@ Delvist indeks på `production_at`, så opgaverne kun læser shows i produktione
 
 Indeks på `freelancer_user_id` (freelancerens side).
 
+## Ny tabel: show_removal (analyse C1)
+
+Migration `backend/migrations/012_show_removals.sql`.
+
+| Kolonne | Type | Regel |
+|---------|------|-------|
+| `show_id` | `bigint` → `show` `ON DELETE CASCADE` | PK sammen med freelanceren |
+| `freelancer_user_id` | `bigint` → `freelancer(user_id)` `ON DELETE CASCADE` | GDPR (FR-018) |
+| `removed_at` | `timestamptz` | Seneste fjernelse |
+| `notified_at` | `timestamptz NULL` | Sat af "Send mail" (FR-020). En ny fjernelse nulstiller den |
+
+Kun spurgte freelancere (`requested_at IS NOT NULL`) gemmes. En række med `notified_at IS NULL` slettes, når freelanceren tilføjes showet igen.
+
 ## Afledte værdier
 
 **Show skal bemandes** (FR-003): `production_at IS NOT NULL AND presence <> 'cancelled' AND start_date >= i dag`.
@@ -48,7 +61,7 @@ Indeks på `freelancer_user_id` (freelancerens side).
 | Status | Betingelse |
 |--------|------------|
 | `approve` | `staffing_approved_at IS NULL` |
-| `send` | godkendt, og en aktiv freelancer er "Ikke sendt" |
+| `send` | godkendt, og en aktiv freelancer er "Ikke sendt", eller en fjernelse venter |
 | `sent` | ellers |
 
 **Freelancerens tilstand på et show** (`memberState`, FR-011, FR-012):

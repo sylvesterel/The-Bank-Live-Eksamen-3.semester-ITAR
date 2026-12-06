@@ -14,8 +14,8 @@ Følgende gælder alle endpoints:
 | `PUT /artists/{id}/production` | Interne | `{ userId: int \| null }` | 204. 400, hvis ikke en aktiv medarbejder. 404 for en ukendt artist | FR-001 |
 | `GET /artists/{id}/staffing` | Interne | | `Staffing` | FR-004, FR-014, FR-019 |
 | `POST /artists/{id}/staffing/approve` | Interne | `{ showIds: int[] }` (1–500) | `{ approved: int }`. 409, hvis et af showene ikke skal bemandes for artisten. Allerede godkendte tæller ikke | FR-005 |
-| `POST /artists/{id}/staffing/send` | Interne | `{ message?: string }` (højst 2000) | `{ freelancers: int, shows: int }`. 409, hvis ingen skal spørges | FR-007 |
-| `POST /artists/{id}/staffing/declines/seen` | Interne | `{ declines: [{ showId, freelancerId }] }` (1–500) | `{ seen: int }` | FR-019 |
+| `POST /artists/{id}/staffing/send` | Interne | `{ message?: string }` (højst 2000) | `{ freelancers: int, shows: int, removed: int }`. 409, hvis ingen skal spørges og ingen fjernelse venter | FR-007, FR-020 |
+| `POST /artists/{id}/staffing/declines/seen` | Interne | `{ declines: [{ showId, freelancerId, answeredAt }] }` (1–500) | `{ seen: int }`. Kun afvisninger med det viste tidspunkt (analyse H1) | FR-019 |
 | `GET /my/shows` | Freelancer | | `MyShow[]` i datoorden | FR-009 |
 | `POST /my/answers` | Freelancer | `{ showIds: int[] (1–500), answer: 'accepted' \| 'declined', reason?: string (1–500) }` | `{ answered: int }`. 400 uden begrundelse ved `declined`. 404, hvis et af showene ikke er freelancerens, ikke er spurgt eller er aflyst | FR-010, FR-013 |
 
@@ -24,7 +24,7 @@ Interne får 403 på `/my/*`. Freelancere får 403 på resten. `permissions.test
 ## Skemaer (komponenter)
 
 - **Staffing**: `artist: { id, name, production: UserRef }`, `shows: StaffingShow[]`, `declines: Decline[]` (afvisninger, der ikke er set).
-- **StaffingShow**: `id`, `startDate`, `endDate`, `timeText`, `venue`, `city`, `setupName`, `state` (`approve` \| `send` \| `sent`), `approvedAt`, `approvedBy: UserRef`, `members: StaffingMember[]`, `formerDeclines: [{ freelancerId, name, reason, answeredAt }]` (afvisninger fra freelancere, der ikke længere er på showet).
+- **StaffingShow**: `id`, `startDate`, `endDate`, `timeText`, `venue`, `city`, `setupName`, `state` (`approve` \| `send` \| `sent`), `approvedAt`, `approvedBy: UserRef`, `members: StaffingMember[]`, `formerDeclines: [{ freelancerId, name, reason, answeredAt }]` (afvisninger fra freelancere, der ikke længere er på showet), `removals: [{ freelancerId, name, removedAt }]` (fjernelser, der venter på "Send mail", FR-020).
 - **StaffingMember**: `freelancerId`, `name`, `relation`, `isActive`, `state` (`unsent` \| `awaiting` \| `accepted` \| `declined` \| `assumed`), `requestedAt`, `dueAt`, `reason`, `answeredAt`.
 - **Decline**: `showId`, `freelancerId`, `name`, `startDate`, `endDate`, `venue`, `city`, `reason`, `answeredAt`.
 - **MyShow**: `id`, `artist: { id, name }`, `setupName`, `startDate`, `endDate`, `timeText`, `venue`, `city`, `setLength`, `stage`, `notes`, `relation`, `cancelled`, `state` (`awaiting` \| `accepted` \| `declined` \| `assumed`), `reason`, `answeredAt`, `dueAt`. Aldrig honorar eller breakeven.

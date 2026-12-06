@@ -12,6 +12,16 @@ Når koordinatoren sender en artist videre i ugens runde (002, trin 5), får art
 - **Svar i egen tabel** (`show_answer`), så afvisninger overlever, at freelanceren fjernes fra showet (research §3).
 - **Afgrænsning**: Ingen nye dependencies, ingen scheduler, ingen påmindelser og intet honorar til freelancere.
 
+## Udvidelse 2026-12-06 (2): Rettelser fra analyse
+
+`/speckit-analyze` fandt seks fund (spec.md, Session 2026-12-06 (2)). Rettelserne:
+
+- **C1**: Ny tabel `show_removal` (migration `012_show_removals.sql`, data-model.md). Begge veje, en spurgt freelancer kan forlade et show (`showFreelancers.remove` og `copyFromSetup`), gemmer fjernelsen i samme statement som sletningen. "Send mail" sender nye shows og fjernelser i én mail per freelancer. En fjernelse, der venter, gør showet "Klar til afsendelse" og holder opgaven åben. Tilføjes freelanceren igen, slettes fjernelsen (research §8).
+- **H1**: `POST .../declines/seen` tager `answeredAt` per afvisning og rammer kun en afvisning med det tidspunkt (inden for 1 ms, fordi JSON kun har millisekunder).
+- **H2**: Setuppets freelancere og artistens masseopdatering flyttes fra `ArtistPage.jsx` til komponenterne `SetupMembers.jsx` og `OutOfSync.jsx`, som både artistsiden og bemandingssiden bruger.
+- **M1**: `AddShowFreelancer` henter freelancerlisten i den åbne formular, ikke ved hvert show.
+- **M2**: To tests i `staffing.test.js`.
+
 ## Technical Context
 
 **Language/Version**: Node.js 26 (ES modules), React 19 + Vite
@@ -70,6 +80,7 @@ specs/003-bemanding/
 ```text
 backend/
 ├── migrations/011_staffing.sql
+├── migrations/012_show_removals.sql
 ├── openapi.yaml                      # nye stier og skemaer
 └── src/
     ├── artists/production.route.js   # PUT /artists/:id/production
@@ -98,6 +109,8 @@ frontend/src/
 ├── pages/FreelancerPage.jsx          # + svar og afvisninger
 ├── pages/TasksPage.jsx               # + opgavetyper
 ├── auth/RequireUser.jsx, pages/LoginPage.jsx  # login fører tilbage til mailens link
+├── components/SetupMembers.jsx       # setuppets freelancere (artistside og bemanding)
+├── components/OutOfSync.jsx          # artistens masseopdatering (artistside og bemanding)
 ├── components/StaffingShow.jsx
 └── components/AnswerState.jsx        # svarets tilstand, ét sted
 ```
