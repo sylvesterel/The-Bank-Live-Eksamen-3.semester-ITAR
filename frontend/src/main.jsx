@@ -12,6 +12,7 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import RequireUser from './auth/RequireUser.jsx';
 import Layout from './components/Layout.jsx';
+import AnswerLinkPage from './pages/AnswerLinkPage.jsx';
 import ArtistEditPage from './pages/ArtistEditPage.jsx';
 import ArtistImportPage from './pages/ArtistImportPage.jsx';
 import ArtistPage from './pages/ArtistPage.jsx';
@@ -36,6 +37,8 @@ import TasksPage from './pages/TasksPage.jsx';
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // Mailens svar-link virker uden login; tokenet er adgangen (003 FR-028)
+  { path: '/svar/:token', element: <AnswerLinkPage /> },
   {
     element: <RequireUser kind="employee" />,
     children: [
