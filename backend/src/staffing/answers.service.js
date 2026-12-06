@@ -59,10 +59,16 @@ export async function register(client, freelancerId, groups) {
   if ((await answers.answerable(client, freelancerId, ids)).length < ids.length) {
     throw new HttpError(404, 'not_found', 'Et eller flere af showene findes ikke blandt dine shows');
   }
-  for (const g of groups) await answers.saveAnswers(client, freelancerId, g.showIds, g.answer, g.reason);
+  let declined = [];
+  for (const g of groups) {
+    const saved = await answers.saveAnswers(client, freelancerId, g.showIds, g.answer, g.reason);
+    if (g.answer === 'declined') declined = saved;
+  }
   await securityEvents.record(client, 'show_answered', { actorUserId: freelancerId });
-  const declined = groups.find((g) => g.answer === 'declined');
-  return declined ? declineNotices(client, declined.showIds, declined.reason, await users.findMe(client, freelancerId)) : [];
+  // Only a new decline is mailed; one already given stands in Opgaver as it was
+  if (!declined.length) return [];
+  const { reason } = groups.find((g) => g.answer === 'declined');
+  return declineNotices(client, declined, reason, await users.findMe(client, freelancerId));
 }
 
 // After commit, so a failed mail never loses the answer; the decline stands in Opgaver anyway

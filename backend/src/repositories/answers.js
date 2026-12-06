@@ -45,15 +45,21 @@ export async function answerable(client, freelancerId, showIds) {
   return rows.map((r) => r.id);
 }
 
-// A new answer replaces the last one, and a new decline is unseen again (FR-019)
+// A new answer replaces the last one, and a new decline is unseen again (FR-019). The same answer and reason
+// to the same request is no new answer: it keeps its time and "set", so a repeated decline is never announced
+// twice. Returns the shows whose answer is new.
 export async function saveAnswers(client, freelancerId, showIds, answer, reason) {
-  await client.query(
-    `INSERT INTO show_answer (show_id, freelancer_user_id, answer, reason)
+  const { rows } = await client.query(
+    `INSERT INTO show_answer AS a (show_id, freelancer_user_id, answer, reason)
      SELECT unnest($2::bigint[]), $1, $3, $4
      ON CONFLICT (show_id, freelancer_user_id) DO UPDATE
-       SET answer = EXCLUDED.answer, reason = EXCLUDED.reason, answered_at = now(), answered_by = NULL, seen_at = NULL, seen_by = NULL`,
+       SET answer = EXCLUDED.answer, reason = EXCLUDED.reason, answered_at = now(), answered_by = NULL, seen_at = NULL, seen_by = NULL
+       WHERE a.answer IS DISTINCT FROM EXCLUDED.answer OR a.reason IS DISTINCT FROM EXCLUDED.reason
+          OR a.answered_at < (SELECT m.requested_at FROM show_freelancer m WHERE m.show_id = a.show_id AND m.freelancer_user_id = a.freelancer_user_id)
+     RETURNING a.show_id AS id`,
     [freelancerId, showIds, answer, reason],
   );
+  return rows.map((r) => r.id);
 }
 
 // FR-027: "Kan" registered by an employee for a freelancer on the show, without asking. A freelancer not asked
