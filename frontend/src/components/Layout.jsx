@@ -6,7 +6,7 @@ import Button from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
 import Logo from './Logo.jsx';
 
-// Grupperet efter hvad man kommer for: dagens arbejde, opslag i data, og administration (kun admins, derfor sidst,
+// Grupperet efter hvad man kommer for: dagens arbejde (runden fører videre til bemandingen), opslag i data, og administration (kun admins, derfor sidst,
 // så numrene er de samme for alle).
 const groups = [
   {
@@ -15,6 +15,7 @@ const groups = [
       { to: '/', label: 'Overblik' },
       { to: '/opgaver', label: 'Opgaver', counter: true },
       { to: '/runde', label: 'Ugens runde' },
+      { to: '/bemanding', label: 'Bemanding' },
     ],
   },
   {

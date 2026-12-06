@@ -32,6 +32,7 @@ import SettingsPage from './pages/SettingsPage.jsx';
 import ShowImportPage from './pages/ShowImportPage.jsx';
 import ShowPage from './pages/ShowPage.jsx';
 import ShowsPage from './pages/ShowsPage.jsx';
+import StaffingListPage from './pages/StaffingListPage.jsx';
 import StaffingPage from './pages/StaffingPage.jsx';
 import TasksPage from './pages/TasksPage.jsx';
 
@@ -63,6 +64,7 @@ const router = createBrowserRouter([
           { path: 'opgaver/godkend', element: <Navigate to="/runde" replace /> },
           { path: 'opgaver/ret', element: <CorrectionsPage /> },
           { path: 'opgaver/tjek-up/:artistId', element: <CheckupPage /> },
+          { path: 'bemanding', element: <StaffingListPage /> },
           { path: 'bemanding/:artistId', element: <StaffingPage /> },
           {
             element: <RequireUser kind="employee" role="admin" />,
