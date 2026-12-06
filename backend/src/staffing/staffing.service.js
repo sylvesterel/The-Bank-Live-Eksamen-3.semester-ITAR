@@ -1,0 +1,89 @@
+import { ANSWER_WORKDAYS, dueAfter, dueText, localToday } from '../config/tasks.js';
+import { getConfig } from '../config/env.js';
+import { getPool, withTransaction } from '../db/pool.js';
+import { HttpError } from '../http/errors.js';
+import { sendMail } from '../mail/sendMail.js';
+import { staffingRequestMail } from '../mail/staffingRequestMail.js';
+import * as securityEvents from '../repositories/securityEvents.js';
+import * as staffing from '../repositories/staffing.js';
+import { memberState } from './memberState.js';
+
+const date = (value) => (value ? new Date(value) : null);
+const iso = (value) => value?.toISOString() ?? null;
+
+// The reason and time belong to the answer that counts, never to an older one (FR-012)
+function member(m, productionAt, now) {
+  const requestedAt = date(m.requestedAt);
+  const answeredAt = date(m.answeredAt);
+  const { state, dueAt } = memberState({ requestedAt, productionAt, answer: m.answer, answeredAt }, now);
+  const answered = state === 'accepted' || state === 'declined';
+  return {
+    freelancerId: m.freelancerId,
+    name: m.name,
+    relation: m.relation,
+    isActive: m.isActive,
+    state,
+    requestedAt: iso(requestedAt),
+    dueAt: iso(dueAt),
+    reason: state === 'declined' ? m.reason : null,
+    answeredAt: answered ? iso(answeredAt) : null,
+  };
+}
+
+// FR-004, FR-014, FR-019
+export async function get(artistId, now = new Date(), client = getPool()) {
+  const artist = await staffing.artist(client, artistId);
+  if (!artist) throw new HttpError(404, 'not_found', 'Artisten findes ikke');
+  const shows = (await staffing.shows(client, artistId, localToday(now))).map(({ productionAt, members, ...show }) => ({
+    ...show,
+    members: members.map((m) => member(m, productionAt, now)),
+  }));
+  return { artist, shows, declines: await staffing.unseenDeclines(client, artistId) };
+}
+
+// FR-005: all or nothing, so a stale page never approves only part of what it showed
+export function approve(artistId, showIds, actorUserId, now = new Date()) {
+  return withTransaction(async (client) => {
+    const ids = [...new Set(showIds)];
+    if ((await staffing.staffable(client, artistId, ids, localToday(now))).length < ids.length) {
+      throw new HttpError(409, 'conflict', 'Et eller flere af showene skal ikke bemandes længere. Hent siden igen.');
+    }
+    const approved = await staffing.approve(client, ids, actorUserId);
+    await securityEvents.record(client, 'staffing_approved', { actorUserId });
+    return { approved };
+  });
+}
+
+const myShowsLink = (artistId) => `${getConfig().frontendOrigin}/mine-shows?artist=${artistId}`;
+
+// FR-007, FR-008: the requests are stored first; the mails go after commit, one per freelancer, and a
+// failed one is logged, since the freelancer sees the shows at login anyway
+export async function send(artistId, message, actorUserId, now = new Date()) {
+  const rows = await withTransaction(async (client) => {
+    const requested = await staffing.request(client, artistId, localToday(now));
+    if (!requested.length) {
+      throw new HttpError(409, 'conflict', 'Der er ingen freelancere at sende til. Godkend et show med freelancere først.');
+    }
+    await securityEvents.record(client, 'freelancers_requested', { actorUserId });
+    return requested;
+  });
+  const perFreelancer = Map.groupBy(rows, (r) => r.freelancerId);
+  const due = dueText(dueAfter(now, ANSWER_WORKDAYS));
+  const text = message?.trim();
+  await Promise.all(
+    [...perFreelancer.values()].map((shows) => {
+      const [{ email, name, artistName }] = shows;
+      const mail = staffingRequestMail({ name, artistName, message: text, shows, due, link: myShowsLink(artistId) });
+      return sendMail({ to: email, ...mail }).catch((err) => console.error(`Bemandingsmail for artist ${artistId} fejlede`, err));
+    }),
+  );
+  return { freelancers: perFreelancer.size, shows: new Set(rows.map((r) => r.showId)).size };
+}
+
+export function markSeen(artistId, declines, actorUserId) {
+  return withTransaction(async (client) => {
+    const seen = await staffing.markSeen(client, artistId, declines, actorUserId);
+    if (seen) await securityEvents.record(client, 'declines_seen', { actorUserId });
+    return { seen };
+  });
+}
