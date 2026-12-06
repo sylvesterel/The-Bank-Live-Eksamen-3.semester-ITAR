@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { api } from '../api.js';
 import { dateText, dueText, place, weekday } from '../format.js';
 import AddShowFreelancer, { SwapRow } from './AddShowFreelancer.jsx';
-import AnswerState from './AnswerState.jsx';
+import { MemberAnswer } from './AnswerState.jsx';
 import Button, { quietLink } from './Button.jsx';
 import Notice from './Notice.jsx';
 import Table from './Table.jsx';
@@ -22,24 +22,18 @@ const details = (show) => [show.setLength, show.stage, show.setupText, show.syst
 
 const who = (user) => user?.name ?? 'en slettet bruger';
 
-function Answer({ member: m }) {
-  return (
-    <span className="flex flex-col gap-1">
-      <span className="flex flex-wrap items-center gap-2">
-        <AnswerState state={m.state} />
-        {m.state === 'awaiting' && <span className="text-muted">Frist {dueText(m.dueAt)}</span>}
-      </span>
-      {m.reason && <span className="whitespace-normal">"{m.reason}"</span>}
-    </span>
-  );
-}
-
 // Et show med sine freelancere. Freelancerne rettes her som på showsiden (002 FR-054); setuppet rettes på artistsiden.
 export default function StaffingShow({ show, run, onApprove, from }) {
   const [notice, setNotice] = useState('');
   const [swapping, setSwapping] = useState(null);
   const { pathname } = useLocation();
   const look = showStates[show.state];
+
+  async function accept(m) {
+    setNotice('');
+    const ok = await run(() => api(`/api/shows/${show.id}/freelancers/${m.freelancerId}/accept`, { method: 'POST' }));
+    if (ok) setNotice(`${m.name} står som "Kan".`);
+  }
 
   async function remove(m) {
     setNotice('');
@@ -90,10 +84,16 @@ export default function StaffingShow({ show, run, onApprove, from }) {
                 </td>
                 <td>{m.relation}</td>
                 <td>
-                  <Answer member={m} />
+                  <MemberAnswer member={m} />
                 </td>
                 <td className="text-right">
                   <span className="flex justify-end gap-4">
+                    {/* "Kan" for freelanceren, fx efter et opkald, uden at spørge (FR-027) */}
+                    {m.state !== 'accepted' && (
+                      <button type="button" className={quietLink} onClick={() => accept(m)}>
+                        Kan<span className="sr-only"> registreres for {m.name}</span>
+                      </button>
+                    )}
                     <button type="button" className={quietLink} onClick={() => setSwapping(m.freelancerId)}>
                       Skift<span className="sr-only"> {m.name}</span>
                     </button>

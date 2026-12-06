@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { api } from '../api.js';
 import { dueText } from '../format.js';
 import AddShowFreelancer, { SwapRow } from './AddShowFreelancer.jsx';
-import AnswerState from './AnswerState.jsx';
+import { MemberAnswer } from './AnswerState.jsx';
 import Button, { actionLink, quietLink } from './Button.jsx';
 import Notice from './Notice.jsx';
 import Section from './Section.jsx';
@@ -70,18 +70,6 @@ function Diff({ show, onSync }) {
   );
 }
 
-// Hvem der er spurgt, og hvad de har svaret (003 FR-026). Uden svar står intet, fordi showet ikke er sendt ud.
-function Answer({ member }) {
-  if (!member || member.state === 'unsent') return <span className="text-muted">Ikke sendt</span>;
-  return (
-    <span className="flex flex-col items-start gap-1">
-      <AnswerState state={member.state} />
-      {member.reason && <span className="whitespace-normal">"{member.reason}"</span>}
-      {member.answeredAt && <span className="text-muted">{dueText(member.answeredAt)}</span>}
-    </span>
-  );
-}
-
 export default function ShowFreelancers({ show, run }) {
   const [notice, setNotice] = useState('');
   const [swapping, setSwapping] = useState(null);
@@ -93,6 +81,12 @@ export default function ShowFreelancers({ show, run }) {
       counts = await api(`/api/shows/${show.id}/freelancers/sync`, { method: 'POST' });
     });
     if (ok) setNotice(`Freelancerne er opdateret: ${counts.added} kom til, ${counts.removed} gik fra.`);
+  }
+
+  async function accept(m) {
+    setNotice('');
+    const ok = await run(() => api(`/api/shows/${show.id}/freelancers/${m.freelancerId}/accept`, { method: 'POST' }));
+    if (ok) setNotice(`${m.name} står som "Kan".`);
   }
 
   async function remove(m) {
@@ -128,11 +122,17 @@ export default function ShowFreelancers({ show, run }) {
                   <Status active={m.isActive} />
                 </td>
                 <td>
-                  <Answer member={answers.get(m.freelancerId)} />
+                  <MemberAnswer member={answers.get(m.freelancerId)} />
                 </td>
                 <td className="text-right">
                   {/* Kan fortrydes ved at tilføje igen, så der er ingen bekræftelse (FR-045) */}
                   <span className="flex justify-end gap-4">
+                    {/* "Kan" for freelanceren, fx efter et opkald, uden at spørge (FR-027) */}
+                    {answers.get(m.freelancerId)?.state !== 'accepted' && (
+                      <button type="button" className={quietLink} onClick={() => accept(m)}>
+                        Kan<span className="sr-only"> registreres for {m.name}</span>
+                      </button>
+                    )}
                     <button type="button" className={quietLink} onClick={() => setSwapping(m.freelancerId)}>
                       Skift<span className="sr-only"> {m.name}</span>
                     </button>
