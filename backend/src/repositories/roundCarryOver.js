@@ -28,5 +28,13 @@ export async function carryOver(client, fromId, toId) {
      WHERE c.round_id = $1 AND c.resolution IS NULL AND s.id = c.show_id AND st.id = s.setup_id AND ${notProduced}`,
     [fromId, toId],
   );
-  await client.query('UPDATE round_artist SET round_id = $2 WHERE round_id = $1 AND production_at IS NULL', [fromId, toId]);
+  // Merged, since the artist may already be in the active round (from another unfinished round, or sent to
+  // production there). That row is at least as far along as an unproduced one, so it stands.
+  await client.query(
+    `WITH moved AS (DELETE FROM round_artist WHERE round_id = $1 AND production_at IS NULL RETURNING *)
+     INSERT INTO round_artist (round_id, artist_id, released_at, released_by)
+     SELECT $2, artist_id, released_at, released_by FROM moved
+     ON CONFLICT (round_id, artist_id) DO NOTHING`,
+    [fromId, toId],
+  );
 }

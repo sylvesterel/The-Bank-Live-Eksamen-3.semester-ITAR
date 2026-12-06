@@ -114,3 +114,19 @@ test('næste uges runde lukker en uafsluttet runde som "Ikke løst" og tager res
   await roundsAt(NEXT_MONDAY);
   assert.equal((await roundAt(NEXT_MONDAY, roundId)).outcome, 'unresolved');
 });
+
+test('to uafsluttede runder med samme artist flettes ind i den nye runde (FR-023)', async () => {
+  await as.approveAgent(testartist);
+  assert.equal((await release(testartist)).status, 204);
+  // An older sent round still open with the same artist sent on, as when a week's gathering never ran
+  const [{ id: older }] = await rows(
+    `INSERT INTO review_round (week_start, opened_at, upload_done_at, review_done_at, corrections_done_at, sent_at)
+     VALUES ('2019-12-30', now(), now(), now(), now(), now()) RETURNING id`,
+  );
+  await rows('INSERT INTO round_artist (round_id, artist_id) VALUES ($1, $2)', [older, testartist]);
+
+  const { active } = await roundsAt(NEXT_MONDAY);
+  const outcomes = await rows('SELECT outcome FROM review_round WHERE id = ANY($1)', [[older, roundId]]);
+  assert.deepEqual(outcomes.map((r) => r.outcome), ['unresolved', 'unresolved']);
+  assert.deepEqual(await rows('SELECT round_id FROM round_artist WHERE artist_id = $1', [testartist]), [{ round_id: active.id }]);
+});
