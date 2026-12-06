@@ -34,6 +34,16 @@
 - **M2** (constitution VI): Ingen test af, at freelancere spørges igen efter en ny overdragelse (FR-012, US3 scenarie 6), eller af én afvisningsmail per artist på tværs af artister (US5 scenarie 2). → A: Tests tilføjes.
 - **L1** (constitution II): Reglen "ikke spurgt siden overdragelsen" står både i SQL (`staffing.js`) og i `memberState`. → A: Accepteret. SQL'en skal bruge den til opgaver og afsendelse, og JS'en til frist og visning. Begge steder henviser til hinanden.
 
+### Session 2026-12-06 (3): Trin 7, artister én ad gangen og "Ikke løst"
+
+- Q: Hvordan kommer en artist til produktionen? → A: Som et trin for sig, "Send til produktion" (trin 7), som man kan følge med i. Hver artist går sin egen vej efter agenten: Afventer agent → Tjekket → Sendt videre → Ret i SystemOne (hvis agenten har rettelser) → Klar til produktion → Sendt til produktion. "Send videre" er ikke længere overdragelsen (FR-002 ændret).
+- Q: Skal én artist kunne gå hele vejen uden de andre? → A: Ja. Hver artist kan sendes videre og til produktion alene. Godkendelsen af trin 5 og 7 sender resten samlet.
+- Q: Venter "Send til produktion" på, at agentens rettelser er rettet i SystemOne? → A: Nej. Rettelserne står allerede på showet (constitution I, BPMN: parallelt). Er de ikke rettet, kræver afsendelsen en bekræftelse, som trin 3 i 002.
+- Q: Hvad viser Overblik efter afsendelse til agenterne? → A: Hvor mange artister der er klar til at sende videre og klar til produktion, og om alle agenter er færdige.
+- Q: Hvad sker der, når en ny uges runde åbner, og sidste uges stadig venter på agenten eller på produktionen? → A: Den gamle runde lukkes som "Ikke løst", og det, der mangler, går ind i den nye runde. Ændringer, agenten ikke har godkendt, sendes til agenten igen med den nye runde (koordinatorens godkendelse bevares). Tjekkede og videresendte artister flytter med deres status, og åbne agentrettelser flytter med. De gamle agentopgaver forsvinder og kommer igen fra den nye runde. Shows, der allerede er sendt til produktion, bliver i bemandingen.
+- Q: Hvordan ser den produktionsansvarlige mere om showet? → A: Show-kortet viser også setlængde, scene, noter, setup-tekst og SystemOne-status. Åbnes showet fra bemandingen, fører brødkrummen tilbage dertil.
+- Q: Skal man kunne skifte en freelancer? → A: Ja. "Skift" erstatter en freelancer med en anden i ét trin; relationen følger med og kan rettes. Den gamle får en fjernelse (FR-020), og den nye står som "Ikke sendt".
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Artisten har en produktionsansvarlig, og sendte artister går til produktionen (Priority: P1)
@@ -140,6 +150,36 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 7. **Given** en opgave "Afvisninger", **When** den produktionsansvarlige trykker "Set", **Then** forsvinder opgaven, og det gemmes, hvem der så afvisningerne hvornår. Afvisningerne står stadig på bemandingssiden og freelancerens side.
 8. **Given** en set afvisning, **When** freelanceren afviser det samme show igen eller et nyt show for artisten, **Then** kommer opgaven igen med kun de nye afvisninger.
 
+### User Story 6 - Artister går til produktion én ad gangen i trin 7 (Priority: P1)
+
+**Som** koordinator **vil jeg** se, hvor hver artist er efter agenten, og sende den videre og til produktion, når den er klar, **så** én artist, der venter, aldrig holder de andre tilbage. **Som** administrator **vil jeg** kunne følge det i et trin for sig.
+
+**Independent Test**: Send to artister til agenterne. Lad den ene agent godkende med en rettelse. Send artisten videre: den står "Ret i SystemOne". Markér rettelsen rettet: "Klar til produktion". Send den til produktion: den produktionsansvarlige har en opgave, og den anden artist venter stadig på sin agent.
+
+**Acceptance Scenarios**:
+
+1. **Given** en tjekket artist, **When** koordinatoren sender den videre, **Then** står den "Ret i SystemOne" med åbne agentrettelser, ellers "Klar til produktion". Intet er sendt til produktionen endnu.
+2. **Given** en artist "Klar til produktion", **When** koordinatoren sender den til produktion, **Then** går rundens shows for artisten til den produktionsansvarlige (FR-002), og det gemmes med hvem og hvornår.
+3. **Given** en artist med åbne agentrettelser, **When** koordinatoren sender den til produktion uden bekræftelse, **Then** afvises det med det, der mangler. Med bekræftelse sendes den, og rettelserne fortsætter i "Ret i SystemOne".
+4. **Given** trin 6 er godkendt, **When** trin 7 godkendes, **Then** sendes alle tjekkede artister videre og til produktion, og runden lukkes som afsluttet.
+5. **Given** en runde efter afsendelse til agenterne, **When** man åbner Overblik, **Then** står det, hvor mange artister der er klar til at sende videre og klar til produktion, og om alle agenter er færdige.
+
+---
+
+### User Story 7 - En uafsluttet runde lukkes som "Ikke løst" og samles op af næste uge (Priority: P2)
+
+**Som** koordinator **vil jeg**, at det, der ikke blev færdigt i sidste uges runde, automatisk kommer med i denne uges, **så** jeg ikke har to runder og forældede opgaver at holde styr på, når jeg er bagud.
+
+**Independent Test**: Send to artister til agenterne. Lad den ene agent godkende, og send artisten videre. Simulér næste mandag. Bekræft, at den gamle runde er "Ikke løst", at den nye runde har den videresendte artist "Klar til produktion" og den anden artist klar til at blive sendt til agenten igen, og at den gamle agentopgave er væk.
+
+**Acceptance Scenarios**:
+
+1. **Given** en sendt runde fra sidste uge, der ikke er lukket, **When** en ny uges runde åbner, **Then** lukkes den gamle som "Ikke løst" uden en bruger som lukker.
+2. **Given** ændringer, agenten ikke har godkendt, **When** runden lukkes som "Ikke løst", **Then** er de godkendt af koordinatoren og ikke sendt, så næste "Send til agenter" sender dem, og agentens gamle opgave forsvinder.
+3. **Given** en tjekket eller videresendt artist, der ikke er sendt til produktion, **When** runden lukkes som "Ikke løst", **Then** står artisten med samme status i den nye runde og kan sendes videre og til produktion derfra.
+4. **Given** åbne agentrettelser, **When** runden lukkes som "Ikke løst", **Then** står de i den nye rundes trin 6.
+5. **Given** en artist, der allerede er sendt til produktion, **When** runden lukkes som "Ikke løst", **Then** bliver artistens shows i bemandingen uændret.
+
 ### Edge Cases
 
 - Koordinatoren sender artisten videre, mens den produktionsansvarlige er midt i en bemanding. Shows fra runden, der allerede er godkendt, mister godkendelsen, fordi de kan være ændret, og venter igen.
@@ -158,7 +198,7 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 **Produktionsansvarlig**
 
 - **FR-001**: Hver artist MUST kunne have højst én produktionsansvarlig, som er en aktiv medarbejder. Interne MUST kunne vælge og skifte den på artistens redigeringsside. Skiftet MUST logges med hvem og hvornår. En deaktiveret produktionsansvarlig regnes som ingen.
-- **FR-002**: Når koordinatoren sender en artist videre i ugens runde (002 FR-049, også ved godkendelse af trin 5), MUST artistens shows med ændringer sendt i runden sendes til produktionen. En eventuel tidligere godkendelse af freelancerne på de shows MUST fjernes, så de godkendes igen.
+- **FR-002**: Når koordinatoren sender en artist til produktion i ugens runde (FR-021, også ved godkendelse af trin 7), MUST artistens shows med ændringer sendt i runden sendes til produktionen. En eventuel tidligere godkendelse af freelancerne på de shows MUST fjernes, så de godkendes igen.
 - **FR-003**: Et show MUST bemandes, når det er sendt til produktionen, ikke er aflyst og har startdato i dag eller senere.
 
 **Godkendelse og afsendelse**
@@ -187,6 +227,14 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **FR-015**: Interne MUST have én opgave "Bemanding" per artist med shows, der skal bemandes, og som er til godkendelse eller klar til afsendelse. Den ansvarlige er artistens produktionsansvarlige. Uden en er opgaven "Vælg produktionsansvarlig" hos den ansvarlige koordinator eller administratorerne. Fristen er 2 arbejdsdage efter den ældste afsendelse til produktionen, der venter.
 - **FR-019**: Afvisninger, der ikke er set, MUST give én notifikation per artist som opgave, "Afvisninger: artist", med antallet af afviste shows, hos samme ansvarlige som FR-015. Fristen er 1 arbejdsdag efter den ældste afvisning, der ikke er set. Interne MUST kunne trykke "Set" for artisten, hvilket markerer præcis de viste afvisninger (show, freelancer og tidspunkt) som set med hvem og hvornår. En ny afvisning (også af det samme show) er ikke set.
 
+**Runden og produktionen (Session 2026-12-06 (3))**
+
+- **FR-021**: Ugens runde MUST have et syvende trin, "Send til produktion", efter "Agentrettelser i SystemOne". Hver artist i en sendt runde MUST have én af tilstandene Afventer agent, Tjekket, Ret i SystemOne (sendt videre med åbne agentrettelser), Klar til produktion og Sendt til produktion. Interne MUST kunne sende én artist videre og én artist til produktion, uanset hvor de andre er. "Send til produktion" for en artist med åbne agentrettelser MUST kræve en bekræftelse. Godkendelsen af trin 7 MUST sende alle tjekkede artister videre og til produktion og lukke runden som afsluttet.
+- **FR-022**: Overblik MUST for en sendt runde vise antal artister klar til at sende videre og klar til produktion, og om alle agenter er færdige.
+- **FR-023**: Når en ny uges runde åbner, MUST hver åben, sendt runde fra en tidligere uge lukkes som "Ikke løst" af systemet. Dens ændringer uden agentens godkendelse MUST sættes tilbage til godkendt og ikke sendt. Dens tjekkede ændringer, videresendte artister og åbne agentrettelser for artister, der ikke er sendt til produktion, MUST flyttes til den nye runde. En artist, der sendes til agenten igen i den nye runde, MUST sendes videre igen. Hændelsen MUST logges.
+- **FR-024**: Bemandingens show-kort MUST vise setlængde, scene, noter, setup-tekst og SystemOne-status. Et show åbnet fra bemandingen MUST have en brødkrumme tilbage til bemandingen.
+- **FR-025**: Interne MUST kunne skifte en freelancer på et show med en anden aktiv freelancer i ét trin. Relationen følger med og kan rettes. Skiftet MUST behandles som en fjernelse (FR-020) og en tilføjelse, og showet markeres som manuelt ændret (002 FR-054).
+
 **Adgang og sikkerhed**
 
 - **FR-016**: Kun interne MUST kunne vælge produktionsansvarlig, se bemanding, godkende og sende. Kun freelancere MUST kunne se "Mine shows" og svare, og kun for sig selv. Serveren MUST håndhæve det for hver forespørgsel.
@@ -200,6 +248,8 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 | Vælge produktionsansvarlig for en artist | Ja | Ja | Nej |
 | Se bemanding, godkende freelancere og sende mail | Ja | Ja | Nej |
 | Markere afvisninger som set | Ja | Ja | Nej |
+| Sende en artist til produktion og godkende trin 7 | Ja | Ja | Nej |
+| Skifte en freelancer på et show | Ja | Ja | Nej |
 | Se egne shows og svare | Nej | Nej | Ja, kun egne |
 
 ### Key Entities *(include if feature involves data)*

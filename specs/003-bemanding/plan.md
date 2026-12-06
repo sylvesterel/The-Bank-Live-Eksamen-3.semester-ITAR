@@ -22,6 +22,15 @@ Når koordinatoren sender en artist videre i ugens runde (002, trin 5), får art
 - **M1**: `AddShowFreelancer` henter freelancerlisten i den åbne formular, ikke ved hvert show.
 - **M2**: To tests i `staffing.test.js`.
 
+## Udvidelse 2026-12-06 (3): Trin 7, artister én ad gangen og "Ikke løst"
+
+- **Trin 7** (FR-021): `STEPS` i `backend/src/rounds/conditions.js` får `production`. Trin 6 får egne kolonner (`agent_corrections_done_at/by`), og trin 7 lukker runden (migration `013_round_production.sql`). `round_artist` får `production_at/by`. Artistens tilstand beregnes stadig ét sted (`stateOf`); `released` deles i `corrections` og `ready`, og `production` kommer til.
+- **Overdragelsen flyttes** fra "send videre" til "send til produktion": én hjælper i `rounds.service` (`toProduction`) bruges af både den enkelte artist og trin 7, som `release` gør for trin 5.
+- **"Ikke løst"** (FR-023): `rounds.carryOver` flytter en gammel, sendt runde ind i den aktive runde i fire `UPDATE`s og lukker den som `unresolved`. Det køres under import-låsen, når en runde åbner (import), og ved hvert opslag af runderne, så en mandag uden import også samler op. Det er idempotent, fordi kun åbne runder fra tidligere uger flyttes. "Send til agenter" sletter `round_artist` for artister, der sendes igen, så de sendes videre igen.
+- **Overblik** (FR-022) tæller artisternes tilstande fra `GET /rounds/current`; ingen ny kontrakt.
+- **Bemanding** (FR-024): `staffing.shows` får showets øvrige felter; brødkrummen kommer fra linkets `state`.
+- **Skift** (FR-025): `PUT /shows/{id}/freelancers/{freelancerId}` er `remove` og `add` i én transaktion, så fjernelsen gemmes som i FR-020. Frontend genbruger formularen fra "Tilføj freelancer".
+
 ## Technical Context
 
 **Language/Version**: Node.js 26 (ES modules), React 19 + Vite
@@ -81,6 +90,7 @@ specs/003-bemanding/
 backend/
 ├── migrations/011_staffing.sql
 ├── migrations/012_show_removals.sql
+├── migrations/013_round_production.sql
 ├── openapi.yaml                      # nye stier og skemaer
 └── src/
     ├── artists/production.route.js   # PUT /artists/:id/production

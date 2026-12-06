@@ -52,6 +52,18 @@ Migration `backend/migrations/012_show_removals.sql`.
 
 Kun spurgte freelancere (`requested_at IS NOT NULL`) gemmes. En række med `notified_at IS NULL` slettes, når freelanceren tilføjes showet igen.
 
+## Udvidelse: trin 7 og "Ikke løst"
+
+Migration `backend/migrations/013_round_production.sql`.
+
+| Tabel | Kolonne | Regel |
+|-------|---------|-------|
+| `review_round` | `agent_corrections_done_at/by` | Trin 6. `closed_at/by` er nu trin 7 eller en anden lukning. Eksisterende afsluttede runder får trin 6 = lukningen |
+| `review_round` | `outcome` | + `unresolved`, kun for en sendt runde (FR-023) |
+| `round_artist` | `production_at/by` | Sendt til produktion (FR-021). Eksisterende rækker får `released_at`, fordi "send videre" var overdragelsen før 003 (3) |
+
+**Artistens tilstand i en sendt runde** (`stateOf`): `sent` (ændringer venter på agenten) → `checked` → `corrections` (sendt videre, åbne agentrettelser i runden) eller `ready` → `production`. I en aktiv runde før afsendelse står en artist med ikke-sendte ændringer som `pending` eller `approved`, også når den har flyttede, tjekkede ændringer.
+
 ## Afledte værdier
 
 **Show skal bemandes** (FR-003): `production_at IS NOT NULL AND presence <> 'cancelled' AND start_date >= i dag`.

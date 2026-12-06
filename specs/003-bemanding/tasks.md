@@ -79,6 +79,18 @@ Som 002 (tasks.md, "Regler for hver opgave"): læs constitution og den kode, der
 - [X] T027 [P] [M1] `AddShowFreelancer.jsx` henter freelancere i den åbne formular.
 - [X] T028 [M2] Tests i `backend/test/staffing.test.js`: spurgt igen efter en ny overdragelse, én afvisningsmail per artist på tværs af artister, fjernelse i næste mail, og "Set" med et forældet tidspunkt.
 
+## Phase 10: Trin 7, artister én ad gangen og "Ikke løst" (Session 2026-12-06 (3))
+
+- [ ] T029 [US6] Migration `013_round_production.sql` (data-model.md "Udvidelse: trin 7").
+- [ ] T030 [US6] `STEPS`, `stateOf`, betingelser og frister for trin 7 i `conditions.js`; kolonner, `artists`, `toProduction` og `clearReleased` i `repositories/rounds.js`.
+- [ ] T031 [US6] `toProduction` i `rounds.service.js` (én artist og trin 7), og overdragelsen flyttes fra `release`. "Send til agenter" sender artister, der sendes igen, videre igen. Kontrakt i `openapi.yaml`.
+- [ ] T032 [US7] `rounds.carryOver` og lukning som `unresolved` ved opslag og import.
+- [ ] T033 [US6] Frontend: trin 7 på `RoundPage.jsx` (`ProductionStep.jsx`), handlinger per artist i trin 5–7, tilstande i `ArtistState.jsx`, "Ikke løst" i historik.
+- [ ] T034 [P] [US6] Overblik viser klar til at sende videre, klar til produktion og om alle agenter er færdige.
+- [ ] T035 [P] [US2] Show-kortets felter og brødkrummen tilbage til bemanding (FR-024).
+- [ ] T036 [US2] "Skift" (FR-025): `PUT /shows/{id}/freelancers/{freelancerId}`, og formularen fra "Tilføj freelancer" genbrugt på showet og i bemandingen.
+- [ ] T037 Tests: trin 7 per artist og samlet, bekræftelse ved åbne agentrettelser, "Ikke løst" med flyt til den nye runde, skift af freelancer. Ret eksisterende rundetests til syv trin.
+
 ## Dependencies
 
 - Phase 1–2 før alt andet. US1 før US2 (shows skal være i produktionen). US2 før US3. US3 før US4 (freelanceren ser kun spurgte shows). US4 før US5.

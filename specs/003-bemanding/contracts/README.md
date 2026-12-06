@@ -19,6 +19,10 @@ Følgende gælder alle endpoints:
 | `GET /my/shows` | Freelancer | | `MyShow[]` i datoorden | FR-009 |
 | `POST /my/answers` | Freelancer | `{ showIds: int[] (1–500), answer: 'accepted' \| 'declined', reason?: string (1–500) }` | `{ answered: int }`. 400 uden begrundelse ved `declined`. 404, hvis et af showene ikke er freelancerens, ikke er spurgt eller er aflyst | FR-010, FR-013 |
 
+| `POST /rounds/{id}/artists/{artistId}/production` | Interne | `{ confirm?: boolean }` | 204. 409 med blockers, hvis artisten ikke er sendt videre, er sendt til produktion, eller har åbne agentrettelser uden `confirm` | FR-021 |
+| `POST /rounds/{id}/steps/production/approve` | Interne | `{}` | 204. Sender alle tjekkede artister videre og til produktion og lukker runden | FR-021 |
+| `PUT /shows/{id}/freelancers/{freelancerId}` | Interne | `{ freelancerId: int, relation: Relation }` | `Member`. 400 for en ukendt eller deaktiveret ny freelancer, 404 hvis den gamle ikke er på showet, 409 hvis den nye allerede er det | FR-025 |
+
 Interne får 403 på `/my/*`. Freelancere får 403 på resten. `permissions.test.js` udvides tabeldrevet med de nye rækker (SC-005).
 
 ## Skemaer (komponenter)
@@ -33,3 +37,8 @@ Udvidelser:
 - `ArtistDetail` får `production: { id, name, active } | null`.
 - `Task.type` får `staffing` og `declines`. Begge har `artist`. `staffing` har `missingProduction`. `counts` får `shows` og `declines`.
 - `GET /freelancers/{id}/shows` får `answer: { answer, reason, answeredAt } | null` per show og tager shows med et svar med, også når freelanceren er fjernet fra showet (FR-014).
+
+Udvidelser (Session 2026-12-06 (3)):
+- `Round.steps` har syv trin; `RoundStepKey` får `production`, og `outcome` får `unresolved`.
+- `Round.artists[].state` er `pending` \| `approved` \| `sent` \| `checked` \| `corrections` \| `ready` \| `production` og har `production: UserRef` (artistens produktionsansvarlige), `productionAt` og `productionBy`.
+- `StaffingShow` får `setLength`, `stage`, `notes`, `setupText` og `systemoneStatus`.
