@@ -7,7 +7,9 @@ import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import Notice, { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
+import OutOfSync from '../components/OutOfSync.jsx';
 import Section from '../components/Section.jsx';
+import SetupMembers from '../components/SetupMembers.jsx';
 import StaffingShow from '../components/StaffingShow.jsx';
 import { dateText, dueText, place, plural } from '../format.js';
 import useList from '../useList.js';
@@ -33,8 +35,10 @@ function Declines({ declines, onSeen }) {
 }
 
 // Én mail per freelancer for alle godkendte shows; den produktionsansvarliges egen tekst står øverst (constitution I).
+// Fjernelser sendes uanset godkendelse, fordi freelanceren allerede er taget af showet (FR-020).
 function Send({ artistId, shows, run, onSent }) {
-  const waiting = new Set(shows.filter((s) => s.state === 'send').flatMap((s) => s.members.filter((m) => m.isActive && m.state === 'unsent').map((m) => m.freelancerId)));
+  const asked = shows.filter((s) => s.state !== 'approve').flatMap((s) => s.members.filter((m) => m.isActive && m.state === 'unsent'));
+  const waiting = new Set([...asked, ...shows.flatMap((s) => s.removals)].map((m) => m.freelancerId));
   if (waiting.size === 0) return null;
 
   async function submit(event) {
@@ -44,7 +48,8 @@ function Send({ artistId, shows, run, onSent }) {
     const ok = await run(async () => {
       result = await api(`/api/artists/${artistId}/staffing/send`, { method: 'POST', body: message ? { message } : {} });
     });
-    if (ok) onSent(`Sendt til ${plural(result.freelancers, 'freelancer', 'freelancere')} om ${plural(result.shows, 'show', 'shows')}.`);
+    const removed = result?.removed ? ` og ${plural(result.removed, 'fjernelse', 'fjernelser')}` : '';
+    if (ok) onSent(`Sendt til ${plural(result.freelancers, 'freelancer', 'freelancere')} om ${plural(result.shows, 'show', 'shows')}${removed}.`);
   }
 
   return (
@@ -59,9 +64,34 @@ function Send({ artistId, shows, run, onSent }) {
   );
 }
 
+// Setuppets freelancere rettes her midt i godkendelsen (FR-006), med samme komponenter som artistsiden. Sammenfoldet, fordi
+// det sker sjældnere end ændringer på det enkelte show. Bemandingen hentes igen, når et setup eller showene ændres.
+function Setups({ artistId, onChanged }) {
+  const { list: artist, error, run } = useList(`/api/artists/${artistId}`);
+  const runAndReload = async (request) => {
+    const ok = await run(request);
+    if (ok) await onChanged();
+    return ok;
+  };
+  return (
+    <details className="group flex flex-col gap-5">
+      <summary className="inline-flex cursor-pointer items-center gap-4 self-start border border-current px-3 py-1.5 uppercase hover:border-mint hover:bg-mint group-open:mb-5 [&::-webkit-details-marker]:hidden">
+        Ret setuppets freelancere <span aria-hidden="true" className="group-open:rotate-90">→</span>
+      </summary>
+      <div className="flex flex-col gap-5">
+        <ErrorText>{error}</ErrorText>
+        {artist && <OutOfSync artist={artist} run={runAndReload} />}
+        {artist?.setups.map((setup) => (
+          <SetupMembers key={setup.id} setup={setup} run={runAndReload} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export default function StaffingPage() {
   const { artistId } = useParams();
-  const { list: data, error, run } = useList(`/api/artists/${artistId}/staffing`);
+  const { list: data, error, run, load } = useList(`/api/artists/${artistId}/staffing`);
   const [notice, setNotice] = useState('');
   const shows = data?.shows ?? [];
   const toApprove = shows.filter((s) => s.state === 'approve');
@@ -74,7 +104,7 @@ export default function StaffingPage() {
   }
 
   async function seen() {
-    const declines = data.declines.map(({ showId, freelancerId }) => ({ showId, freelancerId }));
+    const declines = data.declines.map(({ showId, freelancerId, answeredAt }) => ({ showId, freelancerId, answeredAt }));
     if (await run(() => api(`/api/artists/${artistId}/staffing/declines/seen`, { method: 'POST', body: { declines } }))) {
       setNotice('Afvisningerne er markeret som set.');
     }
@@ -101,7 +131,7 @@ export default function StaffingPage() {
                 {data.artist.production?.name ?? 'Ingen'}
               </span>
               <Link to={`/artister/${artistId}`} className={textLink}>
-                Ret setuppets freelancere →
+                Artist →
               </Link>
             </>
           )
@@ -113,6 +143,7 @@ export default function StaffingPage() {
       {!data && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {data && <Declines declines={data.declines} onSeen={seen} />}
       {data && <Send artistId={artistId} shows={shows} run={run} onSent={setNotice} />}
+      {data && <Setups artistId={artistId} onChanged={load} />}
       {data && shows.length === 0 && <EmptyState>Der er ingen kommende shows til bemanding for {name}.</EmptyState>}
       {shows.map((show) => (
         <StaffingShow key={show.id} show={show} run={run} onApprove={approve} />
