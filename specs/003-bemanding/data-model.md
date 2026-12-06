@@ -70,7 +70,8 @@ Migration `backend/migrations/013_round_production.sql`.
 |-----------|-------|---------|-------|
 | `014_answer_on_behalf.sql` | `show_answer` | `answered_by` | Medarbejderen, der registrerede "Kan" (FR-027); NULL, når freelanceren selv svarede |
 | `015_answer_links.sql` | `answer_link` | `token_hash` (unik), `freelancer_user_id`, `expires_at`, `used_at` | FR-028. Kaskaderer med freelanceren (GDPR) |
-| `015_answer_links.sql` | `answer_link_show` | `link_id`, `show_id` | Mailens shows; kaskaderer med linket og showet |
+| `015_answer_links.sql` | `answer_link_show` | `link_id`, `show_id` | Linkets shows: alt ubesvaret, da det blev lavet; kaskaderer med linket og showet |
+| `016_answer_link_replaced.sql` | `answer_link` | `replaced_at` | Sat, når et nyere link til samme freelancer laves |
 
 ## Afledte værdier
 

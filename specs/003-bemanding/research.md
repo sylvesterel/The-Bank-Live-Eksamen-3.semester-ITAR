@@ -40,9 +40,11 @@ Kun beslutninger, som koden ikke selv viser. Ingen nye dependencies.
 
 ## 6. Svar-link med token (ændret i Session 2026-12-06 (4))
 
-**Beslutning**: Hver mail med shows at svare på får et link `/svar/<token>`. Tokenet er 32 tilfældige bytes som base64url; kun SHA-256 gemmes (`answer_link`), og `answer_link_show` binder det til mailens shows. Det udløber ved første registrerede svar og senest efter 14 dage. Ruten er offentlig og rate-limited som login. Et ukendt token giver 404, et brugt eller udløbet 410 med en henvisning til login.
+**Beslutning**: Hver mail med shows at svare på får et link `/svar/<token>`. Tokenet er 32 tilfældige bytes som base64url; kun SHA-256 gemmes (`answer_link`), og `answer_link_show` binder det til mailens shows. Det udløber ved første registrerede svar og senest efter 7 dage. Ruten er offentlig og rate-limited som login. Et ukendt token giver 404, et brugt eller udløbet 410 med en henvisning til login.
 
 **Hvorfor**: Constitution I (svar via mail og link uden konto) og III (uforudsigeligt, tidsbegrænset og kun egne datoer). SHA-256 uden salt er nok, fordi tokenet har 256 bit tilfældighed, og samme mønster bruges til sessioner.
+
+**Ét link per freelancer (Session (5))**: Et nyt link sætter `replaced_at` på freelancerens ubrugte links og tager alle shows, freelanceren mangler at svare på, med på tværs af artister (et øjebliksbillede i `answer_link_show`). Så er der altid ét link, der svarer på det hele, og et gammelt link kan aldrig svare på noget, et nyere viser anderledes. Levetiden er 7 dage.
 
 **Fravalgt**: Login-link, der starter en session. Det ville give adgang til alle freelancerens shows, ikke kun mailens.
 

@@ -50,8 +50,15 @@
 
 - Q: Hvad sker der med den nye freelancer ved "Skift"? → A: Den produktionsansvarlige har aftalt det, så den nye står som "Kan" med det samme og spørges ikke (FR-025, FR-027).
 - Q: Kan den produktionsansvarlige svare for en freelancer? → A: Ja, "Kan" kan registreres for en freelancer på showet, fx efter et opkald. Det gemmes, hvem der registrerede svaret (FR-027).
-- Q: Skal freelanceren logge ind for at svare? → A: Nej. Mailens link indeholder et token, der kun giver adgang til den freelancers shows fra mailen, og som udløber, når svaret er registreret, eller senest efter 14 dage (FR-028, constitution I og III). "Mine shows" med login findes stadig.
+- Q: Skal freelanceren logge ind for at svare? → A: Nej. Mailens link indeholder et token, der kun giver adgang til freelancerens egne shows, og som udløber, når svaret er registreret (FR-028, constitution I og III; levetid og samling præciseret i Session (5)). "Mine shows" med login findes stadig.
 - Q: Hvorfor virkede "Skift" ikke? → A: Udviklingsserveren læste kontrakten ved opstart og genstartede kun ved ændringer i koden, så den nye rute blev afvist. Den genstarter nu også, når kontrakten ændres.
+
+### Session 2026-12-06 (5): Ét link per freelancer, 7 dage og filter i bemandingen
+
+- Q: Hvad sker der med gamle links, når freelanceren får en ny mail? → A: De dør. Det nye link samler alle de shows, freelanceren mangler at svare på, også for andre artister, grupperet per artist (FR-028).
+- Q: Hvor længe virker linket? → A: 7 dage. Et brugt, udløbet eller erstattet link beder om login med freelancer-fanen valgt.
+- Q: Hvordan skelnes nye shows fra gamle i bemandingen? → A: Faner: "Nye" (til godkendelse, klar til afsendelse, find afløser), "Sendt" og "Alle", som standard "Nye" (FR-029).
+- Q: Freelancer-login beholdt mailen i kodefeltet. → A: Rodårsag: de to trin genbrugte det samme input-felt. De er nu to formularer.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -245,7 +252,8 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **FR-026**: Showsiden MUST vise showets bemanding: om showet er sendt til produktion, hvem der godkendte freelancerne og hvornår, og for hver freelancer om den er spurgt, og hvad den har svaret med begrundelse og tidspunkt. Afvisninger fra freelancere, der er fjernet, MUST også stå der.
 - **FR-025**: Interne MUST kunne skifte en freelancer på et show med en anden aktiv freelancer i ét trin. Relationen følger med og kan rettes. Skiftet MUST behandles som en fjernelse (FR-020) og en tilføjelse, hvor den nye står som "Kan" uden at blive spurgt (FR-027), og showet markeres som manuelt ændret (002 FR-054).
 - **FR-027**: Interne MUST kunne registrere "Kan" for en freelancer på et show uden at spørge. En freelancer, der ikke er spurgt, regnes som spurgt, ser showet og får ingen mail om det. Svaret MUST gemmes med hvem der registrerede det, og det MUST vises.
-- **FR-028**: Hver mail med shows at svare på MUST have et link med et uforudsigeligt token (32 tilfældige bytes; kun en hash gemmes), der uden login viser og kun kan besvare den freelancers shows fra mailen. Linket MUST udløbe, når svaret er registreret, og senest efter 14 dage, og forespørgsler MUST være rate-limited. Svaret gælder alle mailens shows på én gang og behandles som FR-010 og FR-013. Mailen MUST også linke til "Mine shows".
+- **FR-028**: Hver mail med shows at svare på MUST have et link med et uforudsigeligt token (32 tilfældige bytes; kun en hash gemmes), der uden login viser og kun kan besvare den freelancers shows, som freelanceren manglede at svare på, da mailen blev sendt, på tværs af artister. Et nyt link MUST erstatte freelancerens ubrugte links. Linket MUST udløbe, når svaret er registreret, og senest efter 7 dage, og forespørgsler MUST være rate-limited. Et brugt, udløbet eller erstattet link MUST bede om login. Svaret gælder alle linkets shows på én gang og behandles som FR-010 og FR-013. Mailen MUST også linke til "Mine shows".
+- **FR-029**: Bemandingssiden MUST kunne filtreres i "Nye" (til godkendelse, klar til afsendelse eller find afløser), "Sendt" og "Alle" med antal, som standard "Nye", og valget MUST stå i URL'en.
 
 **Adgang og sikkerhed**
 

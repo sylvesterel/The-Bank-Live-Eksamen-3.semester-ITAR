@@ -102,6 +102,14 @@ Som 002 (tasks.md, "Regler for hver opgave"): læs constitution og den kode, der
 - [X] T044 [US4] `/svar/:token` (`AnswerLinkPage.jsx`) og `FreelancerFrame.jsx` delt med "Mine shows".
 - [X] T045 Tests: "Kan" for en freelancer, skift som "Kan", svar-linket (kun mailens shows, ét svar, 410 bagefter) og rækker i `permissions.test.js`.
 
+## Phase 12: Ét link per freelancer, 7 dage og filter (Session 2026-12-06 (5))
+
+- [X] T046 [US4] Migration `016_answer_link_replaced.sql`; et nyt link erstatter freelancerens ubrugte og samler alt ubesvaret på tværs af artister (`answers.pendingShowIds`). `ANSWER_LINK_DAYS = 7`.
+- [X] T047 [US4] Svar-siden grupperer per artist; et brugt, udløbet eller erstattet link beder om login med freelancer-fanen valgt.
+- [X] T048 [P] Freelancer-login: to formularer med hver sin `key`, så kodefeltet starter tomt.
+- [X] T049 [P] [US2] Faner "Nye", "Sendt" og "Alle" på bemandingssiden (FR-029).
+- [X] T050 Test: et nyt link erstatter det gamle og samler to artister.
+
 ## Dependencies
 
 - Phase 1–2 før alt andet. US1 før US2 (shows skal være i produktionen). US2 før US3. US3 før US4 (freelanceren ser kun spurgte shows). US4 før US5.
