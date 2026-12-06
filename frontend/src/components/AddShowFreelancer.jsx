@@ -19,9 +19,25 @@ export default function AddShowFreelancer({ show, run, onAdded }) {
   return <AddForm show={show} run={run} onAdded={onAdded} onClose={() => setOpen(false)} />;
 }
 
+// "Skift" (003 FR-025): samme formular, men den nye freelancer erstatter replacing i ét trin, med dennes relation.
+export function ReplaceFreelancer({ show, member, run, onDone, onClose }) {
+  return <AddForm show={show} run={run} onAdded={onDone} onClose={onClose} replacing={member} />;
+}
+
+// Formularen som en række under den freelancer, der skiftes, så tabellen ikke folder sig ud (002 FR-041)
+export function SwapRow({ colSpan, ...props }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="whitespace-normal">
+        <ReplaceFreelancer {...props} />
+      </td>
+    </tr>
+  );
+}
+
 // Søgbar liste (datalist) frem for en dropdown, fordi der er ca. 500 freelancere. Kun aktive, som ikke allerede er på showet.
 // Listen hentes først her, når formularen åbnes, så en side med mange shows ikke henter den én gang per show.
-function AddForm({ show, run, onAdded, onClose }) {
+function AddForm({ show, run, onAdded, onClose, replacing = null }) {
   const { list: freelancers } = useList('/api/freelancers');
   const [error, setError] = useState('');
   const onShow = new Set(show.members.map((m) => m.freelancerId));
@@ -37,24 +53,44 @@ function AddForm({ show, run, onAdded, onClose }) {
     }
     setError('');
     const relation = form.get('relation').trim();
-    const ok = await run(() => api(`/api/shows/${show.id}/freelancers`, { method: 'POST', body: { freelancerId: chosen.id, relation } }));
+    const body = { freelancerId: chosen.id, relation };
+    const ok = await run(() =>
+      replacing
+        ? api(`/api/shows/${show.id}/freelancers/${replacing.freelancerId}`, { method: 'PUT', body })
+        : api(`/api/shows/${show.id}/freelancers`, { method: 'POST', body }),
+    );
     if (!ok) return;
     onClose();
-    onAdded(`${chosen.name} er tilføjet showet som ${relation}.`);
+    onAdded(replacing ? `${chosen.name} har erstattet ${replacing.name} som ${relation}.` : `${chosen.name} er tilføjet showet som ${relation}.`);
   }
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-5 normal-case">
-      <Field label="Freelancer" name="freelancer" list={`freelancers-${show.id}`} required autoFocus className="min-w-72" />
+      <Field
+        label={replacing ? `Erstat ${replacing.name} med` : 'Freelancer'}
+        name="freelancer"
+        list={`freelancers-${show.id}`}
+        required
+        autoFocus
+        className="min-w-72"
+      />
       <datalist id={`freelancers-${show.id}`}>
         {choices.map((f) => (
           <option key={f.id} value={option(f)} />
         ))}
       </datalist>
-      <Field label="Relation" name="relation" required maxLength={100} pattern=".*\S.*" placeholder="Fx Afløser" />
+      <Field
+        label="Relation"
+        name="relation"
+        required
+        maxLength={100}
+        pattern=".*\S.*"
+        placeholder="Fx Afløser"
+        defaultValue={replacing?.relation}
+      />
       <div className="flex gap-2">
         <Button type="submit" size="sm">
-          Tilføj <span aria-hidden="true">+</span>
+          {replacing ? 'Skift' : 'Tilføj'} <span aria-hidden="true">{replacing ? '⇄' : '+'}</span>
         </Button>
         <Button variant="ghost" size="sm" onClick={onClose}>
           Annullér
