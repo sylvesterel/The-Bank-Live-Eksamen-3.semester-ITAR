@@ -7,6 +7,7 @@ import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
+import * as staffing from '../repositories/staffing.js';
 import { artistsBlocker, evaluate, STEPS, stepRef } from './conditions.js';
 
 // Which open corrections the rounds show, so each stands in one place (FR-020, analyse C3): the
@@ -146,11 +147,18 @@ export function approveStep(roundId, key, { confirm = false }, actorUserId, now 
       throw conflict('Bekræft, at rettelser, der ikke er rettet i SystemOne, fortsætter i opgaven "Ret i SystemOne"', step.confirm);
     }
     // Step 5 sends on every checked artist the coordinator has not already sent on one by one
-    if (key === 'checkups') await rounds.release(client, roundId, artists.filter((a) => a.state === 'checked').map((a) => a.artistId), actorUserId);
+    if (key === 'checkups') await release(client, roundId, artists.filter((a) => a.state === 'checked').map((a) => a.artistId), actorUserId);
     if (key === 'agentCorrections') await rounds.close(client, roundId, 'done', actorUserId);
     else await rounds.setStep(client, roundId, key, actorUserId);
     await securityEvents.record(client, 'round_step_approved', { actorUserId });
   });
+}
+
+// Sending an artist on hands the round's shows to production (003 FR-002, BPMN "Send showdata"). One
+// place for both ways of sending on, so neither forgets the hand-over.
+async function release(client, roundId, artistIds, actorUserId) {
+  await rounds.release(client, roundId, artistIds, actorUserId);
+  await staffing.release(client, roundId, artistIds);
 }
 
 const NOT_RELEASABLE = { sent: 'mangler agentens tjek-up', released: 'er allerede sendt videre' };
@@ -168,7 +176,7 @@ export function releaseArtist(roundId, artistId, actorUserId, now = new Date()) 
       const reason = NOT_RELEASABLE[artist?.state];
       throw conflict('Artisten kan ikke sendes videre', reason ? artistsBlocker([artist], reason) : ['Artisten er ikke sendt til agenten i runden']);
     }
-    await rounds.release(client, roundId, [artistId], actorUserId);
+    await release(client, roundId, [artistId], actorUserId);
     await securityEvents.record(client, 'round_artist_released', { actorUserId });
   });
 }

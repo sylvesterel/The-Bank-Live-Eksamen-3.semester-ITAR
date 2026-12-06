@@ -1,7 +1,8 @@
-import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter } from '../config/tasks.js';
+import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, DECLINES_WORKDAYS, dueAfter, localToday, STAFFING_WORKDAYS } from '../config/tasks.js';
 import { openSummary } from '../repositories/corrections.js';
 import { openSummary as openMissingShows } from '../repositories/missingShows.js';
 import * as showChanges from '../repositories/showChanges.js';
+import * as staffingRepo from '../repositories/staffing.js';
 import { stepRef } from '../rounds/conditions.js';
 
 // Tasks are derived from the data on every read, so they can never drift from it (research.md §7).
@@ -45,5 +46,29 @@ export async function checkups(client) {
     agent,
     dueAt: dueAfter(oldestSentAt, CHECKUP_WORKDAYS),
     counts: { changes },
+  }));
+}
+
+// 003 FR-015: shows to approve or send, per artist. production is null without an active production
+// manager; the coordinator then answers for choosing one, like an artist without an agent.
+export async function staffing(client, now) {
+  return (await staffingRepo.openStaffing(client, localToday(now))).map(({ id, name, oldestAt, shows, production }) => ({
+    type: 'staffing',
+    artist: { id, name },
+    missingProduction: !production,
+    production,
+    dueAt: dueAfter(oldestAt, STAFFING_WORKDAYS),
+    counts: { shows },
+  }));
+}
+
+// 003 FR-019: the notification of declines not yet seen, one per artist
+export async function declines(client) {
+  return (await staffingRepo.openDeclines(client)).map(({ id, name, oldestAt, declines: count, production }) => ({
+    type: 'declines',
+    artist: { id, name },
+    production,
+    dueAt: dueAfter(oldestAt, DECLINES_WORKDAYS),
+    counts: { declines: count },
   }));
 }

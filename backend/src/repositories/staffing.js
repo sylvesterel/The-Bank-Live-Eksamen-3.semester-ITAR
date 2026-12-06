@@ -1,0 +1,156 @@
+// Staffing (003). Fragments are built from fixed aliases, never from input: s is the show, m its show_freelancer.
+
+// FR-003: sent to production, not cancelled, and coming. $today is the caller's parameter number.
+const toStaff = (today) => `s.production_at IS NOT NULL AND s.presence <> 'cancelled' AND s.start_date >= ${today}`;
+// Not asked since the show's latest hand-over; memberState holds the same rule for one freelancer
+const UNSENT = '(m.requested_at IS NULL OR m.requested_at < s.production_at)';
+const NEEDS_SEND = `EXISTS (SELECT 1 FROM show_freelancer m JOIN app_user u ON u.id = m.freelancer_user_id
+  WHERE m.show_id = s.id AND u.is_active AND ${UNSENT})`;
+
+const userRef = (id) => `(SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = ${id})`;
+// A deactivated production manager counts as none (FR-001)
+const PRODUCTION = `CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END`;
+
+// FR-002: the round's shows for the released artists. A new hand-over clears the approval, since the
+// show has changed since it was approved.
+export async function release(client, roundId, artistIds) {
+  await client.query(
+    `UPDATE show s SET production_at = now(), staffing_approved_at = NULL, staffing_approved_by = NULL
+     FROM setup st
+     WHERE st.id = s.setup_id AND st.artist_id = ANY($2)
+       AND s.id IN (SELECT show_id FROM show_change WHERE round_id = $1)`,
+    [roundId, artistIds],
+  );
+}
+
+export async function artist(client, artistId) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.name, ${PRODUCTION} AS production
+     FROM artist a LEFT JOIN app_user p ON p.id = a.production_user_id AND p.is_active
+     WHERE a.id = $1`,
+    [artistId],
+  );
+  return rows[0] ?? null;
+}
+
+// Timestamps inside json_agg come back as text; the service turns them into dates for memberState
+export async function shows(client, artistId, today) {
+  const { rows } = await client.query(
+    `SELECT s.id, s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText",
+            s.venue, s.city, st.name AS "setupName", s.production_at AS "productionAt",
+            CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} THEN 'send' ELSE 'sent' END AS state,
+            s.staffing_approved_at AS "approvedAt", ${userRef('s.staffing_approved_by')} AS "approvedBy",
+            COALESCE((
+              SELECT json_agg(x ORDER BY x.name, x."freelancerId") FROM (
+                SELECT u.id AS "freelancerId", u.name, m.relation, u.is_active AS "isActive",
+                       m.requested_at AS "requestedAt", a.answer, a.reason, a.answered_at AS "answeredAt"
+                FROM show_freelancer m
+                JOIN app_user u ON u.id = m.freelancer_user_id
+                LEFT JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
+                WHERE m.show_id = s.id
+              ) x
+            ), '[]') AS members,
+            COALESCE((
+              SELECT json_agg(json_build_object('freelancerId', u.id, 'name', u.name, 'reason', a.reason,
+                                                'answeredAt', a.answered_at) ORDER BY a.answered_at)
+              FROM show_answer a JOIN app_user u ON u.id = a.freelancer_user_id
+              WHERE a.show_id = s.id AND a.answer = 'declined'
+                AND NOT EXISTS (SELECT 1 FROM show_freelancer m WHERE m.show_id = s.id AND m.freelancer_user_id = a.freelancer_user_id)
+            ), '[]') AS "formerDeclines"
+     FROM show s JOIN setup st ON st.id = s.setup_id
+     WHERE st.artist_id = $1 AND ${toStaff('$2')}
+     ORDER BY s.start_date, s.time_text, s.id`,
+    [artistId, today],
+  );
+  return rows;
+}
+
+// The given shows that are the artist's to staff, row-locked so a release waits for the approval
+export async function staffable(client, artistId, showIds, today) {
+  const { rows } = await client.query(
+    `SELECT s.id FROM show s JOIN setup st ON st.id = s.setup_id
+     WHERE s.id = ANY($2) AND st.artist_id = $1 AND ${toStaff('$3')}
+     FOR UPDATE OF s`,
+    [artistId, showIds, today],
+  );
+  return rows.map((r) => r.id);
+}
+
+// Already approved shows keep their first who and when
+export async function approve(client, showIds, actorUserId) {
+  const { rowCount } = await client.query(
+    'UPDATE show SET staffing_approved_at = now(), staffing_approved_by = $2 WHERE id = ANY($1) AND staffing_approved_at IS NULL',
+    [showIds, actorUserId],
+  );
+  return rowCount;
+}
+
+// FR-007: one statement is both the list and the lock, so two sends never ask the same freelancer twice.
+// Only active freelancers on approved shows to staff.
+export async function request(client, artistId, today) {
+  const { rows } = await client.query(
+    `UPDATE show_freelancer m SET requested_at = now()
+     FROM show s, setup st, artist ar, app_user u
+     WHERE s.id = m.show_id AND st.id = s.setup_id AND ar.id = st.artist_id AND u.id = m.freelancer_user_id
+       AND st.artist_id = $1 AND ${toStaff('$2')} AND s.staffing_approved_at IS NOT NULL
+       AND u.is_active AND ${UNSENT}
+     RETURNING u.id AS "freelancerId", u.name, u.email, m.relation, ar.name AS "artistName", s.id AS "showId",
+               s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText", s.venue, s.city`,
+    [artistId, today],
+  );
+  return rows;
+}
+
+export async function unseenDeclines(client, artistId) {
+  const { rows } = await client.query(
+    `SELECT a.show_id AS "showId", u.id AS "freelancerId", u.name, s.start_date::text AS "startDate",
+            s.end_date::text AS "endDate", s.venue, s.city, a.reason, a.answered_at AS "answeredAt"
+     FROM show_answer a
+     JOIN show s ON s.id = a.show_id
+     JOIN setup st ON st.id = s.setup_id
+     JOIN app_user u ON u.id = a.freelancer_user_id
+     WHERE st.artist_id = $1 AND a.answer = 'declined' AND a.seen_at IS NULL
+     ORDER BY a.answered_at, s.start_date, s.id`,
+    [artistId],
+  );
+  return rows;
+}
+
+// Only the declines the page showed, so one that came in meanwhile is not marked unseen (FR-019)
+export async function markSeen(client, artistId, declines, actorUserId) {
+  const { rowCount } = await client.query(
+    `UPDATE show_answer a SET seen_at = now(), seen_by = $4
+     FROM show s, setup st
+     WHERE s.id = a.show_id AND st.id = s.setup_id AND st.artist_id = $1
+       AND (a.show_id, a.freelancer_user_id) IN (SELECT * FROM unnest($2::bigint[], $3::bigint[]))
+       AND a.answer = 'declined' AND a.seen_at IS NULL`,
+    [artistId, declines.map((d) => d.showId), declines.map((d) => d.freelancerId), actorUserId],
+  );
+  return rowCount;
+}
+
+// Tasks (FR-015, FR-019): one per artist, with the oldest that waits for the deadline
+export async function openStaffing(client, today) {
+  const { rows } = await client.query(
+    `SELECT ar.id, ar.name, min(s.production_at) AS "oldestAt", count(*)::int AS shows, ${PRODUCTION} AS production
+     FROM show s JOIN setup st ON st.id = s.setup_id JOIN artist ar ON ar.id = st.artist_id
+     LEFT JOIN app_user p ON p.id = ar.production_user_id AND p.is_active
+     WHERE ${toStaff('$1')} AND (s.staffing_approved_at IS NULL OR ${NEEDS_SEND})
+     GROUP BY ar.id, p.id
+     ORDER BY ar.name, ar.id`,
+    [today],
+  );
+  return rows;
+}
+
+export async function openDeclines(client) {
+  const { rows } = await client.query(
+    `SELECT ar.id, ar.name, min(a.answered_at) AS "oldestAt", count(*)::int AS declines, ${PRODUCTION} AS production
+     FROM show_answer a JOIN show s ON s.id = a.show_id JOIN setup st ON st.id = s.setup_id JOIN artist ar ON ar.id = st.artist_id
+     LEFT JOIN app_user p ON p.id = ar.production_user_id AND p.is_active
+     WHERE a.answer = 'declined' AND a.seen_at IS NULL
+     GROUP BY ar.id, p.id
+     ORDER BY ar.name, ar.id`,
+  );
+  return rows;
+}

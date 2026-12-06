@@ -1627,7 +1627,7 @@ components:
       type: object
       required: [type, assignee, dueAt, overdue, mine, counts]
       properties:
-        type: { type: string, enum: [round, corrections, missingShows, checkup] }
+        type: { type: string, enum: [round, corrections, missingShows, checkup, staffing, declines] }
         round:
           type: object
           description: Kun for round. Linker til /runde
@@ -1642,12 +1642,13 @@ components:
         mine: { type: boolean, description: 'Brugeren er ansvarlig, eller er administrator ved rolle-ansvar' }
         artist:
           type: object
-          description: Kun for checkup
+          description: Kun for checkup, staffing og declines
           required: [id, name]
           properties:
             id: { type: integer, format: int64 }
             name: { type: string }
         missingAgent: { type: boolean, description: 'Kun for checkup. Uden agent er opgaven koordinatorens: vælg en agent' }
+        missingProduction: { type: boolean, description: 'Kun for staffing. Uden produktionsansvarlig er opgaven koordinatorens: vælg en (003 FR-015)' }
         overdueCheckups:
           type: array
           description: Kun for round
@@ -1664,6 +1665,8 @@ components:
             changes: { type: integer }
             corrections: { type: integer }
             missingShows: { type: integer }
+            shows: { type: integer, description: 'staffing: shows til godkendelse eller afsendelse' }
+            declines: { type: integer, description: 'declines: afvisninger, der ikke er set' }
     Assignee:
       description: 'Aldrig null (constitution I). Uden ansvarlig koordinator er det rollen Administratorer.'
       oneOf:
