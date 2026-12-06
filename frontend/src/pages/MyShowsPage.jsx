@@ -20,7 +20,7 @@ const answerable = (show) => !show.cancelled;
 function Answer({ show }) {
   if (show.cancelled) return <span className="text-muted">Aflyst</span>;
   return (
-    <span className="flex flex-col gap-1">
+    <span className="flex flex-col items-start gap-1">
       {/* Fristen er freelancerens egen; "ledig efter fristen" er medarbejdernes sprog, så her står den bare som ikke svaret. */}
       <AnswerState state={show.state === 'assumed' ? 'awaiting' : show.state} quiet />
       {(show.state === 'awaiting' || show.state === 'assumed') && <span className="text-muted">Svar senest {dueText(show.dueAt)}</span>}
