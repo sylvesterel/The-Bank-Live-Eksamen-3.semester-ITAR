@@ -42,6 +42,8 @@
 - Q: Hvad viser Overblik efter afsendelse til agenterne? → A: Hvor mange artister der er klar til at sende videre og klar til produktion, og om alle agenter er færdige.
 - Q: Hvad sker der, når en ny uges runde åbner, og sidste uges stadig venter på agenten eller på produktionen? → A: Den gamle runde lukkes som "Ikke løst", og det, der mangler, går ind i den nye runde. Ændringer, agenten ikke har godkendt, sendes til agenten igen med den nye runde (koordinatorens godkendelse bevares). Tjekkede og videresendte artister flytter med deres status, og åbne agentrettelser flytter med. De gamle agentopgaver forsvinder og kommer igen fra den nye runde. Shows, der allerede er sendt til produktion, bliver i bemandingen.
 - Q: Hvordan ser den produktionsansvarlige mere om showet? → A: Show-kortet viser også setlængde, scene, noter, setup-tekst og SystemOne-status. Åbnes showet fra bemandingen, fører brødkrummen tilbage dertil.
+- Q: Skal en afvisning give den produktionsansvarlige en opgave? → A: Ja. Ud over notifikationen (FR-019) holder showet opgaven "Bemanding" åben som "Find afløser", indtil freelanceren er skiftet eller fjernet (FR-015). En freelancer, der har afvist, får ingen fjernelse, fordi freelanceren allerede ved det.
+- Q: Kan man se svarene på showet? → A: Ja. Showsiden viser for hver freelancer, om den er spurgt, og hvad den har svaret, og hvem der godkendte freelancerne (FR-026).
 - Q: Skal man kunne skifte en freelancer? → A: Ja. "Skift" erstatter en freelancer med en anden i ét trin; relationen følger med og kan rettes. Den gamle får en fjernelse (FR-020), og den nye står som "Ikke sendt".
 
 ## User Scenarios & Testing *(mandatory)*
@@ -224,7 +226,7 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 
 **Opgaver**
 
-- **FR-015**: Interne MUST have én opgave "Bemanding" per artist med shows, der skal bemandes, og som er til godkendelse eller klar til afsendelse. Den ansvarlige er artistens produktionsansvarlige. Uden en er opgaven "Vælg produktionsansvarlig" hos den ansvarlige koordinator eller administratorerne. Fristen er 2 arbejdsdage efter den ældste afsendelse til produktionen, der venter.
+- **FR-015**: Interne MUST have én opgave "Bemanding" per artist med shows, der skal bemandes, og som er til godkendelse, klar til afsendelse eller har en freelancer, der har afvist det seneste spørgsmål og stadig er på showet ("Find afløser"). Den ansvarlige er artistens produktionsansvarlige. Uden en er opgaven "Vælg produktionsansvarlig" hos den ansvarlige koordinator eller administratorerne. Fristen er 2 arbejdsdage efter den ældste afsendelse til produktionen, der venter.
 - **FR-019**: Afvisninger, der ikke er set, MUST give én notifikation per artist som opgave, "Afvisninger: artist", med antallet af afviste shows, hos samme ansvarlige som FR-015. Fristen er 1 arbejdsdag efter den ældste afvisning, der ikke er set. Interne MUST kunne trykke "Set" for artisten, hvilket markerer præcis de viste afvisninger (show, freelancer og tidspunkt) som set med hvem og hvornår. En ny afvisning (også af det samme show) er ikke set.
 
 **Runden og produktionen (Session 2026-12-06 (3))**
@@ -233,6 +235,7 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **FR-022**: Overblik MUST for en sendt runde vise antal artister klar til at sende videre og klar til produktion, og om alle agenter er færdige.
 - **FR-023**: Når en ny uges runde åbner, MUST hver åben, sendt runde fra en tidligere uge lukkes som "Ikke løst" af systemet. Dens ændringer uden agentens godkendelse MUST sættes tilbage til godkendt og ikke sendt. Dens tjekkede ændringer, videresendte artister og åbne agentrettelser for artister, der ikke er sendt til produktion, MUST flyttes til den nye runde. En artist, der sendes til agenten igen i den nye runde, MUST sendes videre igen. Hændelsen MUST logges.
 - **FR-024**: Bemandingens show-kort MUST vise setlængde, scene, noter, setup-tekst og SystemOne-status. Et show åbnet fra bemandingen MUST have en brødkrumme tilbage til bemandingen.
+- **FR-026**: Showsiden MUST vise showets bemanding: om showet er sendt til produktion, hvem der godkendte freelancerne og hvornår, og for hver freelancer om den er spurgt, og hvad den har svaret med begrundelse og tidspunkt. Afvisninger fra freelancere, der er fjernet, MUST også stå der.
 - **FR-025**: Interne MUST kunne skifte en freelancer på et show med en anden aktiv freelancer i ét trin. Relationen følger med og kan rettes. Skiftet MUST behandles som en fjernelse (FR-020) og en tilføjelse, og showet markeres som manuelt ændret (002 FR-054).
 
 **Adgang og sikkerhed**

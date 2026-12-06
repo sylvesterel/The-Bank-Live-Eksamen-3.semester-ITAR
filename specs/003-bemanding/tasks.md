@@ -81,15 +81,17 @@ Som 002 (tasks.md, "Regler for hver opgave"): læs constitution og den kode, der
 
 ## Phase 10: Trin 7, artister én ad gangen og "Ikke løst" (Session 2026-12-06 (3))
 
-- [ ] T029 [US6] Migration `013_round_production.sql` (data-model.md "Udvidelse: trin 7").
-- [ ] T030 [US6] `STEPS`, `stateOf`, betingelser og frister for trin 7 i `conditions.js`; kolonner, `artists`, `toProduction` og `clearReleased` i `repositories/rounds.js`.
-- [ ] T031 [US6] `toProduction` i `rounds.service.js` (én artist og trin 7), og overdragelsen flyttes fra `release`. "Send til agenter" sender artister, der sendes igen, videre igen. Kontrakt i `openapi.yaml`.
-- [ ] T032 [US7] `rounds.carryOver` og lukning som `unresolved` ved opslag og import.
-- [ ] T033 [US6] Frontend: trin 7 på `RoundPage.jsx` (`ProductionStep.jsx`), handlinger per artist i trin 5–7, tilstande i `ArtistState.jsx`, "Ikke løst" i historik.
-- [ ] T034 [P] [US6] Overblik viser klar til at sende videre, klar til produktion og om alle agenter er færdige.
-- [ ] T035 [P] [US2] Show-kortets felter og brødkrummen tilbage til bemanding (FR-024).
-- [ ] T036 [US2] "Skift" (FR-025): `PUT /shows/{id}/freelancers/{freelancerId}`, og formularen fra "Tilføj freelancer" genbrugt på showet og i bemandingen.
-- [ ] T037 Tests: trin 7 per artist og samlet, bekræftelse ved åbne agentrettelser, "Ikke løst" med flyt til den nye runde, skift af freelancer. Ret eksisterende rundetests til syv trin.
+- [X] T029 [US6] Migration `013_round_production.sql` (data-model.md "Udvidelse: trin 7").
+- [X] T030 [US6] `STEPS`, `stateOf`, betingelser og frister for trin 7 i `conditions.js`; kolonner, `artists`, `toProduction` og `clearReleased` i `repositories/rounds.js`.
+- [X] T031 [US6] `toProduction` i `rounds.service.js` (én artist og trin 7), og overdragelsen flyttes fra `release`. "Send til agenter" sender artister, der sendes igen, videre igen. Kontrakt i `openapi.yaml`.
+- [X] T032 [US7] `rounds.carryOver` og lukning som `unresolved` ved opslag og import.
+- [X] T033 [US6] Frontend: trin 7 på `RoundPage.jsx` (`ProductionStep.jsx`), handlinger per artist i trin 5–7, tilstande i `ArtistState.jsx`, "Ikke løst" i historik.
+- [X] T034 [P] [US6] Overblik viser klar til at sende videre, klar til produktion og om alle agenter er færdige.
+- [X] T035 [P] [US2] Show-kortets felter og brødkrummen tilbage til bemanding (FR-024).
+- [X] T036 [US2] "Skift" (FR-025): `PUT /shows/{id}/freelancers/{freelancerId}`, og formularen fra "Tilføj freelancer" genbrugt på showet og i bemandingen.
+- [X] T038 [US5] En afvisning fra en freelancer på showet holder opgaven "Bemanding" åben ("Find afløser"), indtil freelanceren er skiftet eller fjernet (FR-015). En freelancer, der har afvist, får ingen fjernelse.
+- [X] T039 [US2] Showsiden viser bemandingen: hvem der er spurgt, hvem der har sagt ja og nej, fjernede afvisninger, og hvem der godkendte freelancerne (FR-026).
+- [X] T037 Tests: trin 7 per artist og samlet, bekræftelse ved åbne agentrettelser, "Ikke løst" med flyt til den nye runde, skift af freelancer. Ret eksisterende rundetests til syv trin.
 
 ## Dependencies
 
