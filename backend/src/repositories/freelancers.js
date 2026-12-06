@@ -52,3 +52,9 @@ export async function remove(client, id) {
   );
   return rowCount === 1;
 }
+
+// Serializes the writes for one freelancer: code requests (so parallel ones cannot slip past the request
+// limit), answers and answer links. Taken before anything else of theirs, so every flow locks in one order.
+export async function lock(client, freelancerId) {
+  await client.query('SELECT 1 FROM freelancer WHERE user_id = $1 FOR UPDATE', [freelancerId]);
+}

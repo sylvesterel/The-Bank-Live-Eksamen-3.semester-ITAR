@@ -5,6 +5,7 @@ import { getPool, withTransaction } from '../db/pool.js';
 import { HttpError } from '../http/errors.js';
 import * as answerLinks from '../repositories/answerLinks.js';
 import * as answers from '../repositories/answers.js';
+import * as freelancers from '../repositories/freelancers.js';
 import { myShows, register, sendNotices, toGroup } from './answers.service.js';
 
 // 003 FR-028: the mail's link answers without a login. 32 random bytes, and only the hash is stored, as for
@@ -14,7 +15,8 @@ const hash = (token) => createHash('sha256').update(token).digest();
 const DAY_MS = 86_400_000;
 
 // A new mail with shows replaces the freelancer's older links, and the new one gathers every show they still
-// have to answer, across artists, so one link always answers everything
+// have to answer, across artists, so one link always answers everything. The caller holds the freelancer's lock,
+// so two sends to the same freelancer never leave two links.
 export async function create(client, freelancerId, now) {
   await answerLinks.replaceFor(client, freelancerId);
   const showIds = await answers.pendingShowIds(client, freelancerId, localToday(now));
@@ -24,7 +26,13 @@ export async function create(client, freelancerId, now) {
 }
 
 async function usable(client, token, now, lock = false) {
-  const link = await answerLinks.find(client, hash(token), { lock });
+  let link = await answerLinks.find(client, hash(token));
+  // Every write of the freelancer's answers and links takes this lock first, so read again under it: an answer
+  // or a new mail may have ended the link meanwhile
+  if (lock && link) {
+    await freelancers.lock(client, link.freelancerId);
+    link = await answerLinks.find(client, hash(token));
+  }
   if (!link?.isActive) throw new HttpError(404, 'not_found', 'Linket findes ikke');
   if (link.replacedAt) throw new HttpError(410, 'gone', 'Du har fået en nyere mail. Brug linket i den; det samler alle dine shows.');
   if (link.usedAt || now >= link.expiresAt) {
@@ -41,7 +49,7 @@ export async function get(token, now = new Date(), client = getPool()) {
   return { name: link.name, expiresAt: link.expiresAt.toISOString(), shows };
 }
 
-// One answer for the whole link, then it ends ("når svar er registreret")
+// One answer for the whole link; registering it ends the link ("når svar er registreret", answerLinks.endFor)
 export async function answer(token, { accepted = [], declined = [], reason }, now = new Date()) {
   const chosen = [...accepted, ...declined];
   if (!chosen.length || new Set(chosen).size < chosen.length) {
@@ -52,9 +60,7 @@ export async function answer(token, { accepted = [], declined = [], reason }, no
     const link = await usable(client, token, now, true);
     const ids = new Set(await answerLinks.showIds(client, link.id));
     if (chosen.some((id) => !ids.has(id))) throw new HttpError(404, 'not_found', 'Et eller flere af showene hører ikke til linket');
-    const result = await register(client, link.freelancerId, groups);
-    await answerLinks.markUsed(client, link.id);
-    return result;
+    return register(client, link.freelancerId, groups);
   });
   await sendNotices(notices);
   return { answered: chosen.length };

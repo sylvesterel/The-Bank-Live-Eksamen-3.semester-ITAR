@@ -88,12 +88,13 @@ export async function forShow(showId, now = new Date(), client = getPool()) {
   };
 }
 
-// FR-005: all or nothing, so a stale page never approves only part of what it showed
-export function approve(artistId, showIds, actorUserId, now = new Date()) {
+// FR-005: all or nothing, so a stale page never approves only part of what it showed. shown is each show with
+// the hand-over (productionAt) the page showed.
+export function approve(artistId, shown, actorUserId, now = new Date()) {
   return withTransaction(async (client) => {
-    const ids = [...new Set(showIds)];
-    if ((await staffing.staffable(client, artistId, ids, localToday(now))).length < ids.length) {
-      throw new HttpError(409, 'conflict', 'Et eller flere af showene skal ikke bemandes længere. Hent siden igen.');
+    const ids = [...new Set(shown.map((s) => s.id))];
+    if ((await staffing.staffable(client, artistId, shown, localToday(now))).length < ids.length) {
+      throw new HttpError(409, 'conflict', 'Et eller flere af showene skal ikke bemandes længere eller er ændret siden. Hent siden igen.');
     }
     const approved = await staffing.approve(client, ids, actorUserId);
     await securityEvents.record(client, 'staffing_approved', { actorUserId });
@@ -110,7 +111,8 @@ const answerLink = (token) => `${getConfig().frontendOrigin}/svar/${token}`;
 export async function send(artistId, message, actorUserId, now = new Date()) {
   const { requested, removed, tokens } = await withTransaction(async (client) => {
     const today = localToday(now);
-    const result = { requested: await staffing.request(client, artistId, today), removed: await staffing.notifyRemovals(client, artistId, today) };
+    const asked = await staffing.lockToAsk(client, artistId, today);
+    const result = { requested: await staffing.request(client, artistId, today, asked), removed: await staffing.notifyRemovals(client, artistId, today) };
     if (!result.requested.length && !result.removed.length) {
       throw new HttpError(409, 'conflict', 'Der er intet at sende. Godkend et show med freelancere først.');
     }

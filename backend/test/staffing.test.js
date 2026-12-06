@@ -74,7 +74,13 @@ async function release(id = testartist) {
   return call(`/api/rounds/${roundId}/artists/${id}/production`, { method: 'POST', body: {} });
 }
 const staffing = async () => (await call(`/api/artists/${testartist}/staffing`)).body;
-const approve = (showIds, id = testartist) => call(`/api/artists/${id}/staffing/approve`, { method: 'POST', body: { showIds } });
+// With the hand-over the artist's page shows, as the page sends it; a show not on the page gets a time of its own
+async function approve(showIds, id = testartist) {
+  const { shows } = (await call(`/api/artists/${id}/staffing`)).body;
+  const productionAt = (showId) => shows.find((s) => s.id === showId)?.productionAt ?? new Date(0).toISOString();
+  const body = { shows: showIds.map((showId) => ({ id: showId, productionAt: productionAt(showId) })) };
+  return call(`/api/artists/${id}/staffing/approve`, { method: 'POST', body });
+}
 const send = (message, id = testartist) => call(`/api/artists/${id}/staffing/send`, { method: 'POST', body: { message } });
 const seen = (declines) => call(`/api/artists/${testartist}/staffing/declines/seen`, { method: 'POST', body: { declines } });
 const setProduction = (id, user) => call(`/api/artists/${id}/production`, { method: 'PUT', body: { userId: user.id } });
@@ -255,11 +261,15 @@ test('en ny overdragelse kræver ny godkendelse, og freelancerne spørges igen (
   await sendThree();
   const engsalen = await showId('Engsalen');
   await answer(freelancers.a, { showIds: [engsalen], answer: 'accepted' });
+  const before = await showOf('Engsalen');
 
   // The next round's "send videre" of the same show
   await staffingRepo.release(getPool(), roundId, [testartist]);
   const show = await showOf('Engsalen');
   assert.deepEqual([show.state, show.members.map((m) => m.state)], ['approve', ['unsent', 'unsent']]);
+  // A page fetched before the new hand-over never approves the changed show
+  const stale = { shows: [{ id: engsalen, productionAt: before.productionAt }] };
+  assert.equal((await call(`/api/artists/${testartist}/staffing/approve`, { method: 'POST', body: stale })).status, 409);
   // The freelancer keeps the show and the answer until asked again
   assert.equal((await myShows(freelancers.a)).find((s) => s.id === engsalen).state, 'accepted');
 
@@ -446,6 +456,21 @@ test('mailens link svarer uden login, kun på mailens shows, og er brugt, når s
   assert.equal((await answerLink(tokenB, { accepted: [kornhuset] })).status, 410);
   assert.equal((await anon(`/api/answer-links/${'x'.repeat(43)}`)).status, 404);
   assert.equal((await anon('/api/answer-links/kort')).status, 400);
+});
+
+test('et svar registreret uden om linket afslutter det også, så et gammelt link aldrig overskriver det (FR-028)', async () => {
+  await release();
+  await sendThree();
+  const sent = await mails();
+  const tokenOf = (freelancer) => /\/svar\/([A-Za-z0-9_-]{43})/.exec(sent.find((m) => to(m)[0] === freelancer.email).Text)[1];
+  const engsalen = await showId('Engsalen');
+  const anon = api(app.baseUrl);
+
+  // The freelancer answers on "Mine shows", and an employee registers "Kan" for another after a call
+  await answer(freelancers.a, { showIds: [engsalen], answer: 'accepted' });
+  await call(`/api/shows/${engsalen}/freelancers/${freelancers.b.id}/accept`, { method: 'POST' });
+  const links = await Promise.all([freelancers.a, freelancers.b].map(async (f) => (await anon(`/api/answer-links/${tokenOf(f)}`)).status));
+  assert.deepEqual(links, [410, 410]);
 });
 
 test('en ny mail erstatter freelancerens gamle link, og det nye samler alt ubesvaret på tværs af artister (FR-028)', async () => {

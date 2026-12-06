@@ -82,8 +82,8 @@ const staffedShow = async () => {
   const { id: setupId, artistId, freelancerId } = await createMember();
   const { id } = await createShow({ setupId, startDate: '2031-01-01' });
   await query('INSERT INTO show_freelancer (show_id, freelancer_user_id, relation) VALUES ($1, $2, $3)', [id, freelancerId, 'Bassist']);
-  await query('UPDATE show SET production_at = now(), staffing_approved_at = now() WHERE id = $1', [id]);
-  return { id, artistId };
+  const { rows } = await query('UPDATE show SET production_at = now(), staffing_approved_at = now() WHERE id = $1 RETURNING production_at', [id]);
+  return { id, artistId, productionAt: rows[0].production_at };
 };
 const myAnswer = () => ({ showIds: [1], answer: 'accepted' });
 // 003 FR-025: a show with a freelancer to swap for another
@@ -254,7 +254,7 @@ operations.push(
     method: 'POST',
     path: '/api/artists/:artistId/staffing/approve',
     target: staffedShow,
-    body: (show) => ({ showIds: [show.id] }),
+    body: (show) => ({ shows: [{ id: show.id, productionAt: show.productionAt }] }),
     expect: internal(200),
   },
   { method: 'POST', path: '/api/artists/:artistId/staffing/send', target: staffedShow, body: () => ({}), expect: internal(200) },

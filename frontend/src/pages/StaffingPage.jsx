@@ -173,10 +173,12 @@ export default function StaffingPage() {
     if (loaded && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [loaded, hash]);
 
-  async function approve(showIds) {
+  // Med den overdragelse, siden viste, så et show, der er sendt til produktion igen imens, aldrig godkendes uset
+  async function approve(shown) {
     setNotice('');
-    const ok = await run(() => api(`/api/artists/${artistId}/staffing/approve`, { method: 'POST', body: { showIds } }));
-    if (ok) setNotice(`${plural(showIds.length, 'show', 'shows')} er godkendt og kommer med i næste mail.`);
+    const body = { shows: shown.map(({ id, productionAt }) => ({ id, productionAt })) };
+    const ok = await run(() => api(`/api/artists/${artistId}/staffing/approve`, { method: 'POST', body }));
+    if (ok) setNotice(`${plural(shown.length, 'show', 'shows')} er godkendt og kommer med i næste mail.`);
   }
 
   async function seen() {
@@ -197,7 +199,7 @@ export default function StaffingPage() {
         action={
           toApprove.length > 0 ? (
             // Kun de viste, så et show, der kom til imens, aldrig bliver godkendt uset
-            <Button onClick={() => approve(toApprove.map((s) => s.id))}>
+            <Button onClick={() => approve(toApprove)}>
               Godkend alle ({toApprove.length}) <span aria-hidden="true">→</span>
             </Button>
           ) : (

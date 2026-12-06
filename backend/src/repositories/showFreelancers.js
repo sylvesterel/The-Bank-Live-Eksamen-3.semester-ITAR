@@ -1,4 +1,5 @@
 import { selectMember } from './setups.js';
+import { ANSWERED, coming } from './staffingRules.js';
 
 // A show's freelancers are its own copy of its setup's (migration 006). Only a new show, a change of
 // setup and the explicit sync copy them again; an artist import changes the setup alone.
@@ -39,9 +40,9 @@ export const SHOW_FREELANCERS = `
 // the deleting statement itself, so neither way of leaving a show can forget it. One who declined the latest
 // request already knows. gone is the CTE of deleted rows.
 const RECORD_REMOVED = `INSERT INTO show_removal (show_id, freelancer_user_id)
-  SELECT show_id, freelancer_user_id FROM gone WHERE requested_at IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM show_answer a WHERE a.show_id = gone.show_id AND a.freelancer_user_id = gone.freelancer_user_id
-                      AND a.answer = 'declined' AND a.answered_at >= gone.requested_at)
+  SELECT m.show_id, m.freelancer_user_id FROM gone m WHERE m.requested_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM show_answer a WHERE a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
+                      AND a.answer = 'declined' AND ${ANSWERED})
   ON CONFLICT (show_id, freelancer_user_id) DO UPDATE SET removed_at = now(), notified_at = NULL`;
 
 // A freelancer back on the show before the mail is asked again instead (FR-020)
@@ -92,7 +93,7 @@ export async function syncShow(client, showId) {
 
 const COMING = `
   FROM show s JOIN setup st ON st.id = s.setup_id
-  WHERE st.artist_id = $1 AND s.start_date >= $2`;
+  WHERE st.artist_id = $1 AND ${coming('$2')}`;
 // A show edited by hand is never part of the artist's mass update
 const COMING_OUT_OF_SYNC = `${COMING} AND s.freelancers_edited_at IS NULL AND ${OUT_OF_SYNC}`;
 

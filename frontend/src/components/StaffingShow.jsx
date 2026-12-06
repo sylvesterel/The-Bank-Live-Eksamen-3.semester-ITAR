@@ -37,7 +37,7 @@ export default function StaffingShow({ artistId, show, reload, from }) {
 
   async function approve() {
     setNotice('');
-    const ok = await run(() => api(`/api/artists/${artistId}/staffing/approve`, { method: 'POST', body: { showIds: [show.id] } }));
+    const ok = await run(() => api(`/api/artists/${artistId}/staffing/approve`, { method: 'POST', body: { shows: [{ id: show.id, productionAt: show.productionAt }] } }));
     if (ok) setNotice('Showet er godkendt og kommer med i næste mail.');
   }
 

@@ -13,7 +13,7 @@ staffingRouter.get('/api/artists/:id/staffing', requireInternal, async (req, res
 });
 
 staffingRouter.post('/api/artists/:id/staffing/approve', requireInternal, async (req, res) => {
-  res.json(await staffing.approve(Number(req.params.id), req.body.showIds, req.user.id));
+  res.json(await staffing.approve(Number(req.params.id), req.body.shows, req.user.id));
 });
 
 staffingRouter.post('/api/artists/:id/staffing/send', requireInternal, async (req, res) => {

@@ -1,11 +1,10 @@
 import { FREELANCERS_DIFF } from './showFreelancers.js';
+import { ANSWERED, ASKED, coming, UNSENT } from './staffingRules.js';
 
 // Staffing (003). Fragments are built from fixed aliases, never from input: s is the show, m its show_freelancer.
 
 // FR-003: sent to production, not cancelled, and coming. $today is the caller's parameter number.
-const toStaff = (today) => `s.production_at IS NOT NULL AND s.presence <> 'cancelled' AND s.start_date >= ${today}`;
-// Not asked since the show's latest hand-over; memberState holds the same rule for one freelancer
-const UNSENT = '(m.requested_at IS NULL OR m.requested_at < s.production_at)';
+const toStaff = (today) => `s.production_at IS NOT NULL AND s.presence <> 'cancelled' AND ${coming(today)}`;
 const NEEDS_SEND = `EXISTS (SELECT 1 FROM show_freelancer m JOIN app_user u ON u.id = m.freelancer_user_id
   WHERE m.show_id = s.id AND u.is_active AND ${UNSENT})`;
 
@@ -17,17 +16,22 @@ const PENDING_REMOVAL = `EXISTS (SELECT 1 FROM show_removal r JOIN app_user u ON
 // else, so it holds the staffing task until the freelancer is swapped or removed (FR-015)
 const DECLINED_AT = `(SELECT min(a.answered_at) FROM show_freelancer m
   JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
-  WHERE m.show_id = s.id AND a.answer = 'declined' AND a.answered_at >= m.requested_at AND m.requested_at >= s.production_at)`;
+  WHERE m.show_id = s.id AND a.answer = 'declined' AND ${ANSWERED} AND ${ASKED})`;
+
+// A time the page showed against the column: JSON has milliseconds and the column microseconds, hence the margin
+const sameInstant = (column, shown) => `abs(extract(epoch FROM ${column} - ${shown})) < 0.001`;
 
 const userRef = (id) => `(SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = ${id})`;
 // A deactivated production manager counts as none (FR-001)
 const PRODUCTION = `CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END`;
 
 // FR-002: the round's shows for the released artists. A new hand-over clears the approval, since the
-// show has changed since it was approved.
+// show has changed since it was approved. production_at, requested_at and answered_at are compared across
+// transactions, so they take the clock at the write, not the transaction's start: a transaction that waited on
+// a lock would otherwise stamp a time before what it waited for.
 export async function release(client, roundId, artistIds) {
   await client.query(
-    `UPDATE show s SET production_at = now(), staffing_approved_at = NULL, staffing_approved_by = NULL
+    `UPDATE show s SET production_at = clock_timestamp(), staffing_approved_at = NULL, staffing_approved_by = NULL
      FROM setup st
      WHERE st.id = s.setup_id AND st.artist_id = ANY($2)
        AND s.id IN (SELECT show_id FROM show_change WHERE round_id = $1)`,
@@ -108,13 +112,16 @@ export async function show(client, showId) {
   return rows[0] ?? null;
 }
 
-// The given shows that are the artist's to staff, row-locked so a release waits for the approval
-export async function staffable(client, artistId, showIds, today) {
+// The given shows that are the artist's to staff, still at the hand-over the page showed, so a page fetched
+// before a new hand-over never approves the changed show unseen. Row-locked so a release waits for the approval.
+export async function staffable(client, artistId, shown, today) {
   const { rows } = await client.query(
     `SELECT s.id FROM show s JOIN setup st ON st.id = s.setup_id
-     WHERE s.id = ANY($2) AND st.artist_id = $1 AND ${toStaff('$3')}
+     WHERE st.artist_id = $1 AND ${toStaff('$4')}
+       AND EXISTS (SELECT 1 FROM unnest($2::bigint[], $3::timestamptz[]) AS shown(id, production_at)
+                   WHERE shown.id = s.id AND ${sameInstant('s.production_at', 'shown.production_at')})
      FOR UPDATE OF s`,
-    [artistId, showIds, today],
+    [artistId, shown.map((s) => s.id), shown.map((s) => s.productionAt), today],
   );
   return rows.map((r) => r.id);
 }
@@ -128,18 +135,35 @@ export async function approve(client, showIds, actorUserId) {
   return rowCount;
 }
 
-// FR-007: one statement is both the list and the lock, so two sends never ask the same freelancer twice.
-// Only active freelancers on approved shows to staff.
-export async function request(client, artistId, today) {
+// FR-007: active freelancers on the artist's ($1) approved shows to staff ($2 today), not asked since the hand-over
+const TO_ASK = `st.artist_id = $1 AND ${toStaff('$2')} AND s.staffing_approved_at IS NOT NULL AND u.is_active AND ${UNSENT}`;
+
+// The freelancers a send will ask, locked in id order before anything of theirs is written. Answers and links
+// take the same lock first (freelancers.lock), so a send never deadlocks with them, and two sends to the same
+// freelancer run one after the other and leave one link (FR-028).
+export async function lockToAsk(client, artistId, today) {
   const { rows } = await client.query(
-    `UPDATE show_freelancer m SET requested_at = now()
+    `SELECT user_id AS id FROM freelancer WHERE user_id IN (
+       SELECT m.freelancer_user_id FROM show_freelancer m
+       JOIN show s ON s.id = m.show_id JOIN setup st ON st.id = s.setup_id JOIN app_user u ON u.id = m.freelancer_user_id
+       WHERE ${TO_ASK})
+     ORDER BY user_id FOR UPDATE`,
+    [artistId, today],
+  );
+  return rows.map((r) => r.id);
+}
+
+// Only the freelancers locked by lockToAsk; one added since waits for the next send. One statement is both the
+// list and the row lock, so two sends never ask the same freelancer twice.
+export async function request(client, artistId, today, freelancerIds) {
+  const { rows } = await client.query(
+    `UPDATE show_freelancer m SET requested_at = clock_timestamp()
      FROM show s, setup st, artist ar, app_user u
      WHERE s.id = m.show_id AND st.id = s.setup_id AND ar.id = st.artist_id AND u.id = m.freelancer_user_id
-       AND st.artist_id = $1 AND ${toStaff('$2')} AND s.staffing_approved_at IS NOT NULL
-       AND u.is_active AND ${UNSENT}
+       AND ${TO_ASK} AND m.freelancer_user_id = ANY($3)
      RETURNING u.id AS "freelancerId", u.name, u.email, m.relation, ar.name AS "artistName", s.id AS "showId",
                s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText", s.venue, s.city`,
-    [artistId, today],
+    [artistId, today, freelancerIds],
   );
   return rows;
 }
@@ -175,14 +199,14 @@ export async function unseenDeclines(client, artistId) {
 }
 
 // Only the declines the page showed, at the time it showed them, so a new decline of the same show is never
-// marked unseen (FR-019, analyse H1). JSON has milliseconds and the column microseconds, hence the margin.
+// marked unseen (FR-019, analyse H1)
 export async function markSeen(client, artistId, declines, actorUserId) {
   const { rowCount } = await client.query(
     `UPDATE show_answer a SET seen_at = now(), seen_by = $5
      FROM show s, setup st, unnest($2::bigint[], $3::bigint[], $4::timestamptz[]) AS shown(show_id, freelancer_id, answered_at)
      WHERE s.id = a.show_id AND st.id = s.setup_id AND st.artist_id = $1
        AND a.show_id = shown.show_id AND a.freelancer_user_id = shown.freelancer_id
-       AND abs(extract(epoch FROM a.answered_at - shown.answered_at)) < 0.001
+       AND ${sameInstant('a.answered_at', 'shown.answered_at')}
        AND a.answer = 'declined' AND a.seen_at IS NULL`,
     [artistId, declines.map((d) => d.showId), declines.map((d) => d.freelancerId), declines.map((d) => d.answeredAt), actorUserId],
   );
