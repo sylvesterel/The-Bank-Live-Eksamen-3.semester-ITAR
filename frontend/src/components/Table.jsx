@@ -4,10 +4,11 @@ import { useNavigate } from 'react-router';
 // wide er tabeller, der er bredere end deres plads (tourplanen); de ruller vandret og opgiver sticky.
 // border-separate, fordi en sticky celle mister sin kant med border-collapse.
 // framed er en liste, der står alene på siden: papirfladen med ramme, uden en Section om.
-export default function Table({ label, headers, wide = false, framed = false, children }) {
+// fixed giver lige brede kolonner, så flere ens tabeller under hinanden står på linje (fx bemandingens shows).
+export default function Table({ label, headers, wide = false, framed = false, fixed = false, children }) {
   const table = (
     <div className={wide ? 'overflow-x-auto' : 'overflow-x-auto lg:overflow-visible'}>
-      <table className="w-full border-separate border-spacing-0 [&_td]:border-b [&_td]:border-soft [&_td]:py-2 [&_td]:pr-3.5 [&_td]:whitespace-nowrap">
+      <table className={`w-full ${fixed ? 'table-fixed' : ''} border-separate border-spacing-0 [&_td]:border-b [&_td]:border-soft [&_td]:py-2 [&_td]:pr-3.5 [&_td]:whitespace-nowrap`}>
         <caption className="sr-only">{label}</caption>
         <thead>
           <tr>

@@ -36,7 +36,8 @@ function Declines({ declines, onSeen }) {
 
 // Én mail per freelancer for alle godkendte shows; den produktionsansvarliges egen tekst står øverst (constitution I).
 // Fjernelser sendes uanset godkendelse, fordi freelanceren allerede er taget af showet (FR-020).
-function Send({ artistId, shows, run, onSent }) {
+// Højst én sort primær ad gangen (ui-guidelines): mens der er shows til godkendelse, er "Godkend alle" den.
+function Send({ artistId, shows, primary, run, onSent }) {
   const asked = shows.filter((s) => s.state !== 'approve').flatMap((s) => s.members.filter((m) => m.isActive && m.state === 'unsent'));
   const waiting = new Set([...asked, ...shows.flatMap((s) => s.removals)].map((m) => m.freelancerId));
   if (waiting.size === 0) return null;
@@ -56,7 +57,7 @@ function Send({ artistId, shows, run, onSent }) {
     <Section title="Send mail">
       <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5">
         <Field as="textarea" label="Personlig tekst (valgfri)" name="message" rows={3} maxLength={2000} />
-        <Button type="submit" className="self-start">
+        <Button type="submit" variant={primary ? 'primary' : 'ghost'} className="self-start">
           Send mail til {plural(waiting.size, 'freelancer', 'freelancere')} <span aria-hidden="true">→</span>
         </Button>
       </form>
@@ -142,7 +143,7 @@ export default function StaffingPage() {
       <ErrorText>{error}</ErrorText>
       {!data && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {data && <Declines declines={data.declines} onSeen={seen} />}
-      {data && <Send artistId={artistId} shows={shows} run={run} onSent={setNotice} />}
+      {data && <Send artistId={artistId} shows={shows} primary={toApprove.length === 0} run={run} onSent={setNotice} />}
       {data && <Setups artistId={artistId} onChanged={load} />}
       {data && shows.length === 0 && <EmptyState>Der er ingen kommende shows til bemanding for {name}.</EmptyState>}
       {shows.map((show) => (

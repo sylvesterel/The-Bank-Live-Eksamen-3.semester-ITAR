@@ -53,7 +53,8 @@ export default function StaffingShow({ show, run, onApprove }) {
         <div className="flex items-center gap-3">
           <span className={`px-1.5 py-0.5 text-label whitespace-nowrap ${look.className}`}>{look.label}</span>
           {show.state === 'approve' && (
-            <Button size="sm" onClick={() => onApprove([show.id])}>
+            // Sekundær, så "Godkend alle" øverst er sidens eneste primære handling (ui-guidelines)
+            <Button variant="ghost" size="sm" onClick={() => onApprove([show.id])}>
               Godkend <span aria-hidden="true">→</span>
             </Button>
           )}
@@ -68,7 +69,7 @@ export default function StaffingShow({ show, run, onApprove }) {
       {show.members.length === 0 ? (
         <p className="text-muted normal-case">Der er ingen freelancere på showet.</p>
       ) : (
-        <Table label="Freelancere på showet" headers={['Navn', 'Relation', 'Svar', '']}>
+        <Table label="Freelancere på showet" headers={['Navn', 'Relation', 'Svar', '']} fixed>
           {show.members.map((m) => (
             <tr key={m.freelancerId} className="normal-case">
               <td className="font-medium">
