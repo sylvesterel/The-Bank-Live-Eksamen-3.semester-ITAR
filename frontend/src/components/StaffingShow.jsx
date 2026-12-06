@@ -99,6 +99,17 @@ export default function StaffingShow({ show, run, onApprove }) {
           ))}
         </ul>
       )}
+      {/* En spurgt freelancer, der er fjernet, får besked med næste "Send mail" (FR-020), så den venter stille her. */}
+      {show.removals.length > 0 && (
+        <ul className="flex flex-col gap-1 normal-case">
+          {show.removals.map((r) => (
+            <li key={r.freelancerId}>
+              <span className="border border-dashed border-ink px-1.5 py-0.5 text-label uppercase">Fjernet</span> {r.name} får besked
+              ved næste afsendelse
+            </li>
+          ))}
+        </ul>
+      )}
       <AddShowFreelancer show={show} run={run} onAdded={setNotice} />
     </section>
   );
