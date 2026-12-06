@@ -106,7 +106,7 @@ export default function FreelancerLogin({ onLoggedIn }) {
         {info}
       </p>
 
-      <p className="text-label text-muted">Ikke på listen? Kontakt din produktionsleder</p>
+      <p className="text-label text-muted">Ikke på listen? Kontakt din produktionsansvarlige</p>
     </div>
   );
 }

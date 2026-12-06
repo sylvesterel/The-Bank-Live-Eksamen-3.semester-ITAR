@@ -1,4 +1,4 @@
-import { Link, useOutletContext, useSearchParams } from 'react-router';
+import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router';
 import Button, { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
@@ -10,7 +10,6 @@ import Table, { LinkRow } from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { plural } from '../format.js';
 import useList from '../useList.js';
-
 
 const taskTypes = {
   round: {
@@ -29,11 +28,16 @@ const taskTypes = {
     title: (t) => (t.missingProduction ? `Vælg produktionsansvarlig: ${t.artist.name}` : `Bemanding: ${t.artist.name}`),
     to: (t) => (t.missingProduction ? `/artister/${t.artist.id}/rediger` : `/bemanding/${t.artist.id}`),
   },
-  declines: { title: (t) => `Afvisninger: ${t.artist.name}`, to: (t) => `/bemanding/${t.artist.id}` },
+  declines: { title: (t) => `Se afvisninger: ${t.artist.name}`, to: (t) => `/bemanding/${t.artist.id}` },
 };
 
-// Titel og link per opgave; Overblik viser de samme opgaver under "Kræver dig".
-export const taskLink = (task) => ({ title: taskTypes[task.type].title(task), to: taskTypes[task.type].to(task) });
+// Titel og link per opgave; Overblik viser de samme opgaver under "Kræver dig". from er siden, opgaven blev åbnet fra,
+// så fx redigeringen af en artist sender tilbage dertil efter gem.
+export const taskLink = (task, from) => ({
+  title: taskTypes[task.type].title(task),
+  to: taskTypes[task.type].to(task),
+  state: { from },
+});
 export const taskKey = (task) => `${task.type}-${task.round?.id ?? task.artist?.id ?? ''}`;
 
 function Details({ task }) {
@@ -64,12 +68,13 @@ function Details({ task }) {
 export const Due = ({ task }) => <Overdue at={task.dueAt} overdue={task.overdue} />;
 
 function TaskTable({ label, tasks }) {
+  const { search } = useLocation();
   return (
     <Table label={label} headers={['Opgave', 'Ansvarlig', 'Frist', '']} framed>
       {tasks.map((task) => {
-        const { title, to } = taskLink(task);
+        const { title, to, state } = taskLink(task, [`/opgaver${search}`, 'Opgaver']);
         return (
-          <LinkRow key={taskKey(task)} to={to}>
+          <LinkRow key={taskKey(task)} to={to} state={state}>
             <td className="normal-case">
               <span className="block font-medium">{title}</span>
               <Details task={task} />
@@ -80,7 +85,7 @@ function TaskTable({ label, tasks }) {
             </td>
             <td className="text-right">
               {/* Den eneste knap i en tabelrække, fordi rækken er en opgave. */}
-              <Button as={Link} to={to} variant="ghost" size="sm">
+              <Button as={Link} to={to} state={state} variant="ghost" size="sm">
                 Fortsæt <span aria-hidden="true">→</span>
               </Button>
             </td>

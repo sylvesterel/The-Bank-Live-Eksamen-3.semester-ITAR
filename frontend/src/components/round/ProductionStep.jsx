@@ -1,21 +1,22 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { dueText, plural } from '../../format.js';
-import { textLink } from '../Button.jsx';
+import { dueText, plural, who } from '../../format.js';
 import ErrorText from '../ErrorText.jsx';
 import Notice from '../Notice.jsx';
 import Section from '../Section.jsx';
 import Table from '../Table.jsx';
-import ArtistAction from './ArtistAction.jsx';
-import ArtistState from './ArtistState.jsx';
+import ArtistRow from './ArtistRow.jsx';
+import ArtistState, { MissingPerson, useRoundFrom } from './ArtistState.jsx';
 
-const who = (user) => user?.name ?? 'en slettet bruger';
+const headers = ['Artist', 'Produktionsansvarlig', 'Status', 'Sendt', ''];
 
 // Trin 7 (003 FR-021): hvor hver artist er på vej til produktionen, og hvem der modtager den. En artist sendes, så
-// snart den er klar; godkendelsen af trinnet sender resten. Uden produktionsansvarlig vælger koordinatoren en.
+// snart den er klar; godkendelsen af trinnet sender resten. Artistnavnet fører til bemandingen, så tråden fra runde til
+// bemanding også står i en lukket runde.
 export default function ProductionStep({ round, onChanged }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const from = useRoundFrom();
   const done = (text) => {
     setNotice(text);
     onChanged();
@@ -26,39 +27,26 @@ export default function ProductionStep({ round, onChanged }) {
     return <p className="max-w-prose leading-relaxed text-muted normal-case">Ingen artister blev sendt til agenterne i runden.</p>;
   }
   return (
-    <Section label="Send til produktion">
+    <Section label={round.outcome === null ? 'Send til produktion' : 'Til produktion'}>
       <p className="text-muted normal-case">
         {plural(sent, 'artist', 'artister')} af {round.artists.length} er sendt til produktion.
       </p>
       <Notice>{notice}</Notice>
       <ErrorText>{error}</ErrorText>
-      <Table label="Artister til produktion" headers={['Artist', 'Produktionsansvarlig', 'Status', 'Sendt', '']}>
+      <Table label="Artister til produktion" headers={headers}>
         {round.artists.map((a) => (
-          <tr key={a.artistId}>
-            <td className="font-medium normal-case">{a.name}</td>
+          <ArtistRow key={a.artistId} round={round} artist={a} columns={headers.length} onDone={done} onError={setError}>
             <td className="normal-case">
-              {a.production?.name ?? (
-                <Link to={`/artister/${a.artistId}/rediger`} className={textLink}>
-                  Vælg produktionsansvarlig →
-                </Link>
-              )}
+              <Link to={`/bemanding/${a.artistId}`} state={{ from }} className="font-medium underline-offset-4 hover:underline">
+                {a.name}
+              </Link>
             </td>
+            <td className="normal-case">{a.production?.name ?? <MissingPerson artistId={a.artistId} role="produktionsansvarlig" />}</td>
             <td>
               <ArtistState state={a.state} />
             </td>
-            <td className="text-muted normal-case">
-              {a.productionAt ? (
-                <Link to={`/bemanding/${a.artistId}`} className="hover:bg-mint">
-                  {who(a.productionBy)}, {dueText(a.productionAt)}
-                </Link>
-              ) : (
-                '–'
-              )}
-            </td>
-            <td className="text-right">
-              <ArtistAction round={round} artist={a} onDone={done} onError={setError} />
-            </td>
-          </tr>
+            <td className="text-muted normal-case">{a.productionAt ? `${who(a.productionBy)}, ${dueText(a.productionAt)}` : '–'}</td>
+          </ArtistRow>
         ))}
       </Table>
     </Section>

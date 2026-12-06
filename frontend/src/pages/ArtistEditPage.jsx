@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
 import EmployeeSelect from '../components/EmployeeSelect.jsx';
@@ -16,8 +16,10 @@ export default function ArtistEditPage() {
   const [agentId, setAgentId] = useState();
   const [productionId, setProductionId] = useState();
   const [error, setError] = useState('');
-  const back = `/artister/${id}`;
   const name = artist?.name ?? 'artist';
+  // Kom man fra en opgave eller runden for at vælge en person, er det dertil, man skal tilbage, ikke artistsiden.
+  const from = useLocation().state?.from;
+  const back = from?.[0] ?? `/artister/${id}`;
 
   async function save(event) {
     event.preventDefault();
@@ -34,10 +36,12 @@ export default function ArtistEditPage() {
   return (
     <>
       <PageHead
-        crumbs={[
-          ['/artister', 'Artister'],
-          [back, artist?.name ?? 'Artist'],
-        ]}
+        crumbs={
+          from ? [from] : [
+            ['/artister', 'Artister'],
+            [back, artist?.name ?? 'Artist'],
+          ]
+        }
         title={`Rediger ${name}`}
         action={
           <>

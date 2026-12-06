@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import RoundPipeline, { outcomeText, weekText } from '../components/RoundPipeline.jsx';
 import { textLink } from '../components/Button.jsx';
@@ -28,7 +29,7 @@ function NeedsYou({ tasks }) {
   return (
     <ul className="flex flex-col">
       {tasks.map((task) => {
-        const { title, to } = taskLink(task);
+        const { title, to, state } = taskLink(task, ['/', 'Overblik']);
         return (
           <li key={taskKey(task)} className="flex flex-wrap items-center gap-3 border-b border-soft py-2">
             <span aria-hidden="true" className={`size-2.5 ${task.overdue ? 'bg-alert' : 'bg-ink'}`} />
@@ -36,7 +37,7 @@ function NeedsYou({ tasks }) {
             <span className="text-muted">
               <Due task={task} />
             </span>
-            <Button as={Link} to={to} variant="ghost" size="sm" className="ml-auto">
+            <Button as={Link} to={to} state={state} variant="ghost" size="sm" className="ml-auto">
               Fortsæt <span aria-hidden="true">→</span>
             </Button>
           </li>
@@ -46,26 +47,31 @@ function NeedsYou({ tasks }) {
   );
 }
 
-// FR-022: efter afsendelse til agenterne står det her, hvad der kan gøres nu, uden at åbne runden. Hver linje fører
-// til trinnet, hvor det gøres.
+// FR-022: efter afsendelse til agenterne står det her, hvad der kan gøres nu, uden at åbne runden. Kun det, der venter på
+// koordinatoren, er et link til trinnet; det, der venter på andre eller er færdigt, er dæmpet status.
 function Progress({ round }) {
   if (round.steps.find((s) => s.key === 'send').status !== 'done' || round.artists.length === 0) return null;
   const count = (...states) => round.artists.filter((a) => states.includes(a.state)).length;
+  const artists = (n) => plural(n, 'artist', 'artister');
   const waiting = count('sent');
   const lines = [
-    [waiting === 0 ? 'Alle agenter er færdige' : `${plural(waiting, 'artist', 'artister')} afventer agenten`, 'checkups'],
-    count('checked') > 0 && [`${plural(count('checked'), 'artist', 'artister')} klar til at sende videre`, 'checkups'],
-    count('corrections') > 0 && [`${plural(count('corrections'), 'artist', 'artister')} med agentrettelser til SystemOne`, 'agentCorrections'],
-    count('ready') > 0 && [`${plural(count('ready'), 'artist', 'artister')} klar til produktion`, 'production'],
-    count('production') > 0 && [`${plural(count('production'), 'artist', 'artister')} sendt til produktion`, 'production'],
+    [waiting === 0 ? 'Alle agenter er færdige' : `${artists(waiting)} afventer agenten`],
+    count('checked') > 0 && [`${artists(count('checked'))} klar til at sende videre`, 'checkups'],
+    count('corrections') > 0 && [`${artists(count('corrections'))} med agentrettelser til SystemOne`, 'agentCorrections'],
+    count('ready') > 0 && [`${artists(count('ready'))} klar til produktion`, 'production'],
+    count('production') > 0 && [`${artists(count('production'))} sendt til produktion`],
   ].filter(Boolean);
   return (
     <ul className="flex flex-col gap-1 normal-case">
       {lines.map(([text, step]) => (
         <li key={text}>
-          <Link to={`/runde?runde=${round.id}&trin=${step}`} className={textLink}>
-            {text} →
-          </Link>
+          {step ? (
+            <Link to={`/runde?runde=${round.id}&trin=${step}`} className={textLink}>
+              {text} <span aria-hidden="true">→</span>
+            </Link>
+          ) : (
+            <span className="text-muted">{text}</span>
+          )}
         </li>
       ))}
     </ul>
@@ -94,6 +100,7 @@ export default function OverviewPage() {
   return (
     <>
       <PageHead title="Overblik" />
+      <NavigationNotice />
       <ErrorText>{error || taskError}</ErrorText>
 
       <Block title="Kræver dig">

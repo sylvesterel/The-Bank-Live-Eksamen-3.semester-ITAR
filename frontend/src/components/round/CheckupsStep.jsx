@@ -5,8 +5,10 @@ import ErrorText from '../ErrorText.jsx';
 import Notice from '../Notice.jsx';
 import Section from '../Section.jsx';
 import Table from '../Table.jsx';
-import ArtistAction from './ArtistAction.jsx';
+import ArtistRow from './ArtistRow.jsx';
 import ArtistState, { CheckupDue, MissingAgent } from './ArtistState.jsx';
+
+const headers = ['Artist', 'Agent', 'Status', 'Frist', 'Agentrettelser', ''];
 
 // Trin 5: status per artist med agent og frist. Selve tjek-up'en laves af agenten på sin egen side.
 // En tjekket artist kan sendes videre og til produktion med det samme, så én agent, der ikke svarer, ikke holder de andre.
@@ -25,9 +27,9 @@ export default function CheckupsStep({ round, onChanged }) {
     <Section label="Artister i runden">
       <Notice>{notice}</Notice>
       <ErrorText>{error}</ErrorText>
-      <Table label="Agenternes tjek-up" headers={['Artist', 'Agent', 'Status', 'Frist', 'Agentrettelser', '']}>
+      <Table label="Agenternes tjek-up" headers={headers}>
         {round.artists.map((a) => (
-          <tr key={a.artistId}>
+          <ArtistRow key={a.artistId} round={round} artist={a} columns={headers.length} onDone={done} onError={setError}>
             <td className="normal-case">
               <Link to={`/opgaver/tjek-up/${a.artistId}`} className="font-medium underline-offset-4 hover:underline">
                 {a.name}
@@ -49,10 +51,7 @@ export default function CheckupsStep({ round, onChanged }) {
               <CheckupDue artist={a} />
             </td>
             <td>{a.counts.corrections || '–'}</td>
-            <td className="text-right">
-              <ArtistAction round={round} artist={a} onDone={done} onError={setError} />
-            </td>
-          </tr>
+          </ArtistRow>
         ))}
       </Table>
     </Section>

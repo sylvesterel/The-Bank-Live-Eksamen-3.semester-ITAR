@@ -1,18 +1,18 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { changeKinds } from '../../showFields.js';
 import Overdue from '../Overdue.jsx';
+import Tag from '../Tag.jsx';
 
-// Form og tekst, ikke kun farve: fyldt mint = godt, ink-kant = klar til næste skridt, stiplet = venter.
 // Ingen status er alert, fordi en ventende artist ikke er en fejl. Efter agenten går hver artist sin egen vej:
 // tjekket → sendt videre (Ret i SystemOne eller Klar til produktion) → sendt til produktion (003 FR-021).
 const states = {
-  pending: { label: 'Afventer', glyph: '○', className: 'border border-dashed border-ink' },
-  approved: { label: 'Godkendt', glyph: '■', className: 'bg-mint' },
-  sent: { label: 'Afventer agent', glyph: '○', className: 'border border-dashed border-ink' },
-  checked: { label: 'Tjekket', glyph: '□', className: 'border border-ink' },
-  corrections: { label: 'Ret i SystemOne', glyph: '○', className: 'border border-dashed border-ink' },
-  ready: { label: 'Klar til produktion', glyph: '□', className: 'border border-ink' },
-  production: { label: 'Sendt til produktion', glyph: '■', className: 'bg-mint' },
+  pending: { label: 'Afventer', look: 'waiting' },
+  approved: { label: 'Godkendt', look: 'done' },
+  sent: { label: 'Afventer agent', look: 'waiting' },
+  checked: { label: 'Tjekket', look: 'ready' },
+  corrections: { label: 'Ret i SystemOne', look: 'waiting' },
+  ready: { label: 'Klar til produktion', look: 'ready' },
+  production: { label: 'Sendt til produktion', look: 'done' },
 };
 
 // Agenten har godkendt, så tjek-up'en venter ikke længere på noget.
@@ -20,13 +20,7 @@ export const isChecked = (artist) => ['checked', 'corrections', 'ready', 'produc
 
 export default function ArtistState({ state }) {
   const look = states[state];
-  if (!look) return null;
-  return (
-    <span className={`px-1.5 py-0.5 text-label whitespace-nowrap ${look.className}`}>
-      <span aria-hidden="true">{look.glyph} </span>
-      {look.label}
-    </span>
-  );
+  return look ? <Tag look={look.look}>{look.label}</Tag> : null;
 }
 
 const kindKeys = Object.keys(changeKinds);
@@ -45,11 +39,22 @@ export function CheckupDue({ artist: a }) {
   return <Overdue at={a.checkupDueAt} overdue={a.checkupOverdue && !isChecked(a)} />;
 }
 
-// Uden agent sendes tjek-up'en ikke til nogen; koordinatoren vælger en agent, som så får mailen.
-export function MissingAgent({ artistId }) {
+// Tilbage til samme trin i runden, når man har været væk for at vælge en person eller se bemandingen.
+export function useRoundFrom() {
+  const { pathname, search } = useLocation();
+  return [pathname + search, 'Ugens runde'];
+}
+
+// Uden agent eller produktionsansvarlig går arbejdet ikke til nogen. Koordinatoren vælger en, og redigeringen sender
+// tilbage til runden bagefter.
+export function MissingPerson({ artistId, role }) {
   return (
-    <Link to={`/artister/${artistId}/rediger`} className="border border-dashed border-ink px-1.5 py-0.5 text-label whitespace-nowrap hover:bg-mint">
-      <span aria-hidden="true">○ </span>Uden agent · vælg agent <span aria-hidden="true">→</span>
+    <Link to={`/artister/${artistId}/rediger`} state={{ from: useRoundFrom() }} className="hover:[&>span]:bg-mint">
+      <Tag look="waiting">
+        Uden {role} · vælg <span aria-hidden="true">→</span>
+      </Tag>
     </Link>
   );
 }
+
+export const MissingAgent = ({ artistId }) => <MissingPerson artistId={artistId} role="agent" />;
