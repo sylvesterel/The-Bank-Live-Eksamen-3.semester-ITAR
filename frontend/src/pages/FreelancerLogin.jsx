@@ -51,8 +51,9 @@ export default function FreelancerLogin({ onLoggedIn }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* key: to forskellige formularer, så kodefeltet aldrig arver mailfeltets værdi fra det samme input. */}
       {step === 'email' ? (
-        <form onSubmit={sendCode} className="flex flex-col gap-6">
+        <form key="email" onSubmit={sendCode} className="flex flex-col gap-6">
           <p className="max-w-[34ch] leading-relaxed">Ingen kode at huske. Vi sender en engangskode til din mail.</p>
           <Field
             label="Din e-mail"
@@ -68,7 +69,7 @@ export default function FreelancerLogin({ onLoggedIn }) {
           </Button>
         </form>
       ) : (
-        <form onSubmit={verify} className="flex flex-col gap-6">
+        <form key="code" onSubmit={verify} className="flex flex-col gap-6">
           {/* Serveren afslører ikke, om mailen findes, så teksten må heller ikke. */}
           <p className="max-w-[34ch] leading-relaxed">
             Hvis <span className="normal-case">{email}</span> er på listen, har vi sendt en kode.
