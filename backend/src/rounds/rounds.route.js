@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireInternal } from '../http/authorize.js';
+import * as actions from './roundActions.service.js';
 import * as rounds from './rounds.service.js';
 
 export const roundsRouter = Router();
@@ -17,16 +18,21 @@ roundsRouter.get('/api/rounds/:id', requireInternal, async (req, res) => {
 });
 
 roundsRouter.post('/api/rounds/:id/artists/:artistId/release', requireInternal, async (req, res) => {
-  await rounds.releaseArtist(Number(req.params.id), Number(req.params.artistId), req.user.id);
+  await actions.releaseArtist(Number(req.params.id), Number(req.params.artistId), req.user.id);
+  res.status(204).end();
+});
+
+roundsRouter.post('/api/rounds/:id/artists/:artistId/production', requireInternal, async (req, res) => {
+  await actions.sendToProduction(Number(req.params.id), Number(req.params.artistId), req.body ?? {}, req.user.id);
   res.status(204).end();
 });
 
 roundsRouter.post('/api/rounds/:id/steps/:step/approve', requireInternal, async (req, res) => {
-  await rounds.approveStep(Number(req.params.id), req.params.step, req.body ?? {}, req.user.id);
+  await actions.approveStep(Number(req.params.id), req.params.step, req.body ?? {}, req.user.id);
   res.status(204).end();
 });
 
 roundsRouter.post('/api/rounds/:id/skip', requireInternal, async (req, res) => {
-  await rounds.skip(Number(req.params.id), req.user.id);
+  await actions.skip(Number(req.params.id), req.user.id);
   res.status(204).end();
 });

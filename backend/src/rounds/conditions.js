@@ -1,6 +1,6 @@
 import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter, ROUND_WORKDAYS } from '../config/tasks.js';
 
-// The six steps of BPMN TO-BE in their fixed order (FR-032). Pure: everything comes from counts the
+// The steps of BPMN TO-BE in their fixed order (FR-032; step 7 from 003 FR-021). Pure: everything comes from counts the
 // repositories read, so the rules are in one place and stored only as who approved what and when.
 // byButton: approved with "Godkend trin"; steps 1 and 4 are approved by the import and "Send til agenter".
 export const STEPS = [
@@ -10,6 +10,7 @@ export const STEPS = [
   { key: 'send', label: 'Send til agenter', next: 'Send til agenterne', byButton: false },
   { key: 'checkups', label: 'Agenternes tjek-up', next: 'Følg agenternes tjek-up', byButton: true },
   { key: 'agentCorrections', label: 'Agentrettelser i SystemOne', next: 'Ret agenternes rettelser i SystemOne', byButton: true },
+  { key: 'production', label: 'Send til produktion', next: 'Send artisterne til de produktionsansvarlige', byButton: true },
 ];
 
 // The active step as the short lists show it (tasks, history), so no client repeats the labels
@@ -18,17 +19,21 @@ export function stepRef(key) {
   return { key, label: STEPS[i].label, number: i + 1, of: STEPS.length };
 }
 
-// The round's own sends decide before anything else. Open corrections hold no artist back: they stand
-// on the show from the start, and SystemOne is fixed in parallel (constitution I, v3.0.0).
+// Changes waiting for the agent decide first, then changes not yet sent in the round (in an active round,
+// also when an unresolved round moved checked changes in, 003 FR-023). After the agent, each artist goes on
+// alone: sent on, then SystemOne for its open agent corrections, then production (003 FR-021). Open
+// corrections hold no artist back for good: they stand on the show already (constitution I, v3.0.0).
 function stateOf(a) {
-  if (a.sent && !a.unchecked) return a.releasedAt ? 'released' : 'checked';
   if (a.unchecked) return 'sent';
   if (a.pending) return 'pending';
-  return 'approved';
+  if (a.unsent || !a.sent) return 'approved';
+  if (a.productionAt) return 'production';
+  if (a.releasedAt) return a.agentCorrections ? 'corrections' : 'ready';
+  return 'checked';
 }
 
 // Which of rounds.artists' kind counts an artist's state shows: the work that state stands for
-const STAGE = { pending: 'pending', approved: 'approved', sent: 'sent', checked: 'sent', released: 'sent' };
+const STAGE = { pending: 'pending', approved: 'approved', sent: 'sent', checked: 'sent', corrections: 'sent', ready: 'sent', production: 'sent' };
 
 const iso = (date) => date?.toISOString() ?? null;
 const earliest = (dates) => dates.filter(Boolean).sort((a, b) => a - b)[0] ?? null;
@@ -54,6 +59,7 @@ function conditions(artists, agentCorrections, hasCoordinator) {
     checkups: unchecked,
     // Step 5's condition must still hold: a rejected agent correction sends a change back (H3)
     agentCorrections: [...unchecked, ...open],
+    production: unchecked,
   };
 }
 
@@ -74,6 +80,7 @@ function deadlines(round, artists, agentCorrections) {
     send: roundDue,
     checkups,
     agentCorrections: oldest ? dueAfter(oldest, CORRECTIONS_WORKDAYS) : null,
+    production: approvals.agentCorrections.at ? dueAfter(approvals.agentCorrections.at, CORRECTIONS_WORKDAYS) : null,
   };
 }
 
@@ -95,8 +102,11 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
     // Before sending, the coordinator's corrections hold the artist; after, the agent's are the work
     counts: { ...a.kinds[STAGE[a.state]], corrections: STAGE[a.state] === 'sent' ? a.agentCorrections : a.coordinatorCorrections },
     agent: a.agent,
+    production: a.production,
     releasedAt: iso(a.releasedAt),
     releasedBy: a.releasedBy,
+    productionAt: iso(a.productionAt),
+    productionBy: a.productionBy,
     checkupDueAt: iso(a.checkupDueAt),
     checkupOverdue: a.checkupDueAt !== null && now > a.checkupDueAt,
   }));

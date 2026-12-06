@@ -4,6 +4,7 @@ import { agentCheckupMail } from '../mail/agentCheckupMail.js';
 import { sendMail } from '../mail/sendMail.js';
 import * as artists from '../repositories/artists.js';
 import * as imports from '../repositories/imports.js';
+import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as showChanges from '../repositories/showChanges.js';
 import * as showFreelancers from '../repositories/showFreelancers.js';
@@ -30,6 +31,8 @@ export async function send(actorUserId, now = new Date()) {
     await imports.lock(client);
     const { roundId } = await approveSend(client, actorUserId, now);
     const artistIds = await showChanges.sendReady(client, roundId);
+    // An artist moved in sent on by an unresolved round has new changes for the agent, so it is sent on again (003 FR-023)
+    await rounds.clearReleased(client, roundId, artistIds);
     // The freelancers the agent sees are the ones the shows keep (contract 14)
     await showFreelancers.lockForRound(client, roundId, actorUserId);
     if (!artistIds.length) return [];
