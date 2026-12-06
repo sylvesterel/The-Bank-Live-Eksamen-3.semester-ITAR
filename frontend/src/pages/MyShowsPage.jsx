@@ -7,7 +7,7 @@ import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
-import Logo from '../components/Logo.jsx';
+import FreelancerFrame from '../components/FreelancerFrame.jsx';
 import Notice from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Table from '../components/Table.jsx';
@@ -94,102 +94,99 @@ export default function MyShowsPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <header className="flex flex-wrap items-center justify-between gap-4 bg-ink px-5 py-4 text-paper lg:px-12">
-        <Logo className="-ml-5 w-52 lg:-ml-12" />
+    <FreelancerFrame
+      right={
         <div className="flex items-center gap-4">
           <span>{me.name}</span>
           <Button variant="ghost" size="sm" onClick={logout}>
             Log ud <span aria-hidden="true">→</span>
           </Button>
         </div>
-      </header>
+      }
+    >
+      <ErrorText>{logoutError || error}</ErrorText>
+      <PageHead title="Mine shows" />
+      <Notice>{notice}</Notice>
+      {shows === null && !error && <p className="text-muted normal-case">Henter shows …</p>}
+      {shows?.length === 0 && <EmptyState>Du har ingen shows endnu. Når du bliver spurgt til et show, kan du se det her.</EmptyState>}
 
-      <main className="flex flex-col gap-7 px-5 pt-5 pb-20 lg:px-12">
-        <ErrorText>{logoutError || error}</ErrorText>
-        <PageHead title="Mine shows" />
-        <Notice>{notice}</Notice>
-        {shows === null && !error && <p className="text-muted normal-case">Henter shows …</p>}
-        {shows?.length === 0 && <EmptyState>Du har ingen shows endnu. Når du bliver spurgt til et show, kan du se det her.</EmptyState>}
-
-        {shows?.length > 0 && (
-          <>
-            {artists.length > 1 && (
-              <Field as="select" label="Artist" value={artist} onChange={(e) => chooseArtist(e.target.value)} className="max-w-sm">
-                <option value="">Alle artister</option>
-                {artists.map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Field>
-            )}
-            <Answers
-              chosen={chosen}
-              run={run}
-              onDone={(text) => {
-                setChosen([]);
-                setNotice(text);
-              }}
-            />
-            <Table
-              label="Mine shows"
-              framed
-              headers={[
-                <label key="all" className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={allChosen}
-                    disabled={open.length === 0}
-                    onChange={() => setChosen(allChosen ? [] : open.map((s) => s.id))}
-                  />
-                  <span className="sr-only">Vælg alle viste shows</span>
-                </label>,
-                'Dato',
-                'Tid',
-                'Sted',
-                'Artist',
-                'Din rolle',
-                'Svar',
-              ]}
-            >
-              {shown.map((s) => (
-                <tr key={s.id} className={`normal-case ${s.cancelled ? 'text-muted' : ''}`}>
-                  <td>
-                    {answerable(s) && (
-                      <input
-                        type="checkbox"
-                        checked={chosen.includes(s.id)}
-                        onChange={() => toggle(s.id)}
-                        aria-label={`Vælg ${dateText(s.startDate, s.endDate)} ${place(s)}`}
-                      />
-                    )}
-                  </td>
-                  <td>
-                    <span className="block">{weekday(s.startDate, s.endDate)}</span>
-                    {dateText(s.startDate, s.endDate)}
-                  </td>
-                  <td>{s.timeText}</td>
-                  <td>
-                    <span className="block font-medium">{place(s)}</span>
-                    <span className="block max-w-80 truncate text-muted" title={[s.setLength, s.stage, s.notes].filter(Boolean).join(' · ')}>
-                      {[s.setLength, s.stage, s.notes].filter(Boolean).join(' · ')}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="block">{s.artist.name}</span>
-                    <span className="text-muted">{s.setupName}</span>
-                  </td>
-                  <td>{s.relation}</td>
-                  <td>
-                    <Answer show={s} />
-                  </td>
-                </tr>
+      {shows?.length > 0 && (
+        <>
+          {artists.length > 1 && (
+            <Field as="select" label="Artist" value={artist} onChange={(e) => chooseArtist(e.target.value)} className="max-w-sm">
+              <option value="">Alle artister</option>
+              {artists.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
               ))}
-            </Table>
-          </>
-        )}
-      </main>
-    </div>
+            </Field>
+          )}
+          <Answers
+            chosen={chosen}
+            run={run}
+            onDone={(text) => {
+              setChosen([]);
+              setNotice(text);
+            }}
+          />
+          <Table
+            label="Mine shows"
+            framed
+            headers={[
+              <label key="all" className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={allChosen}
+                  disabled={open.length === 0}
+                  onChange={() => setChosen(allChosen ? [] : open.map((s) => s.id))}
+                />
+                <span className="sr-only">Vælg alle viste shows</span>
+              </label>,
+              'Dato',
+              'Tid',
+              'Sted',
+              'Artist',
+              'Din rolle',
+              'Svar',
+            ]}
+          >
+            {shown.map((s) => (
+              <tr key={s.id} className={`normal-case ${s.cancelled ? 'text-muted' : ''}`}>
+                <td>
+                  {answerable(s) && (
+                    <input
+                      type="checkbox"
+                      checked={chosen.includes(s.id)}
+                      onChange={() => toggle(s.id)}
+                      aria-label={`Vælg ${dateText(s.startDate, s.endDate)} ${place(s)}`}
+                    />
+                  )}
+                </td>
+                <td>
+                  <span className="block">{weekday(s.startDate, s.endDate)}</span>
+                  {dateText(s.startDate, s.endDate)}
+                </td>
+                <td>{s.timeText}</td>
+                <td>
+                  <span className="block font-medium">{place(s)}</span>
+                  <span className="block max-w-80 truncate text-muted" title={[s.setLength, s.stage, s.notes].filter(Boolean).join(' · ')}>
+                    {[s.setLength, s.stage, s.notes].filter(Boolean).join(' · ')}
+                  </span>
+                </td>
+                <td>
+                  <span className="block">{s.artist.name}</span>
+                  <span className="text-muted">{s.setupName}</span>
+                </td>
+                <td>{s.relation}</td>
+                <td>
+                  <Answer show={s} />
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </>
+      )}
+    </FreelancerFrame>
   );
 }
