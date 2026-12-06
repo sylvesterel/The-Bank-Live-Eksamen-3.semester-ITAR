@@ -7,10 +7,22 @@ import Field from './Field.jsx';
 
 const option = (f) => `${f.name} · ${f.email}`;
 
-// Søgbar liste (datalist) frem for en dropdown, fordi der er ca. 500 freelancere. Kun aktive, som ikke allerede er på showet.
 export default function AddShowFreelancer({ show, run, onAdded }) {
-  const { list: freelancers } = useList('/api/freelancers');
   const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <Button variant="ghost" size="sm" className="self-start" onClick={() => setOpen(true)}>
+        Tilføj freelancer <span aria-hidden="true">+</span>
+      </Button>
+    );
+  }
+  return <AddForm show={show} run={run} onAdded={onAdded} onClose={() => setOpen(false)} />;
+}
+
+// Søgbar liste (datalist) frem for en dropdown, fordi der er ca. 500 freelancere. Kun aktive, som ikke allerede er på showet.
+// Listen hentes først her, når formularen åbnes, så en side med mange shows ikke henter den én gang per show.
+function AddForm({ show, run, onAdded, onClose }) {
+  const { list: freelancers } = useList('/api/freelancers');
   const [error, setError] = useState('');
   const onShow = new Set(show.members.map((m) => m.freelancerId));
   const choices = freelancers?.filter((f) => f.isActive && !onShow.has(f.id)) ?? [];
@@ -27,16 +39,8 @@ export default function AddShowFreelancer({ show, run, onAdded }) {
     const relation = form.get('relation').trim();
     const ok = await run(() => api(`/api/shows/${show.id}/freelancers`, { method: 'POST', body: { freelancerId: chosen.id, relation } }));
     if (!ok) return;
-    setOpen(false);
+    onClose();
     onAdded(`${chosen.name} er tilføjet showet som ${relation}.`);
-  }
-
-  if (!open) {
-    return (
-      <Button variant="ghost" size="sm" className="self-start" onClick={() => setOpen(true)}>
-        Tilføj freelancer <span aria-hidden="true">+</span>
-      </Button>
-    );
   }
 
   return (
@@ -52,7 +56,7 @@ export default function AddShowFreelancer({ show, run, onAdded }) {
         <Button type="submit" size="sm">
           Tilføj <span aria-hidden="true">+</span>
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
+        <Button variant="ghost" size="sm" onClick={onClose}>
           Annullér
         </Button>
       </div>
