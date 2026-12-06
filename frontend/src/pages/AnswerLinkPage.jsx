@@ -10,8 +10,10 @@ import Table from '../components/Table.jsx';
 import { dateText, dueText, place, weekday } from '../format.js';
 import useList from '../useList.js';
 
+// Login med freelancer-fanen valgt og "Mine shows" bagefter, hvor alle shows kan besvares
+const loginState = { tab: 'freelancer', from: '/mine-shows' };
 const toLogin = (
-  <Link to="/login" className={textLink}>
+  <Link to="/login" state={loginState} className={textLink}>
     Log ind med din mail for at se alle dine shows →
   </Link>
 );
@@ -33,7 +35,7 @@ function Choice({ show, value, onChange }) {
   );
 }
 
-// 003 FR-028: mailens link, uden login. Ét svar for hele mailen, og så er linket brugt, så alle shows skal have et
+// 003 FR-028: mailens link, uden login. Ét svar for hele linket, og så er det brugt, så alle shows skal have et
 // valg. Et tidligere svar står som valgt, så freelanceren kun skal ændre det, der er nyt.
 export default function AnswerLinkPage() {
   const { token } = useParams();
@@ -63,11 +65,14 @@ export default function AnswerLinkPage() {
   return (
     <FreelancerFrame right={link && <span>{link.name}</span>}>
       <PageHead title="Dit svar" />
+      {/* Et brugt eller udløbet link beder om login, hvor freelanceren kan se og svare på alle sine shows */}
       {error && (
-        <p className="flex max-w-prose flex-col gap-3 normal-case">
+        <div className="flex max-w-prose flex-col items-start gap-5 normal-case">
           <ErrorText>{error}</ErrorText>
-          {toLogin}
-        </p>
+          <Button as={Link} to="/login" state={loginState}>
+            Log ind <span aria-hidden="true">→</span>
+          </Button>
+        </div>
       )}
       {!link && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {done && (
@@ -80,7 +85,8 @@ export default function AnswerLinkPage() {
       {link && !done && (
         <form onSubmit={submit} className="flex flex-col gap-5">
           <p className="max-w-prose leading-relaxed normal-case">
-            Svar for hvert show, om du kan. Linket virker til du har svaret, dog højst til {dueText(link.expiresAt)}.
+            Svar for hvert show, om du kan. Her er alle de shows, du mangler at svare på. Linket virker, til du har svaret,
+            dog højst til {dueText(link.expiresAt)}.
           </p>
           {open.length > 1 && (
             <Button
@@ -92,29 +98,32 @@ export default function AnswerLinkPage() {
               Jeg kan alle <span aria-hidden="true">✓</span>
             </Button>
           )}
-          <Table label="Shows i mailen" framed headers={['Dato', 'Tid', 'Sted', 'Artist', 'Din rolle', 'Svar']}>
-            {link.shows.map((s) => (
-              <tr key={s.id} className={`normal-case ${s.cancelled ? 'text-muted' : ''}`}>
-                <td>
-                  <span className="block">{weekday(s.startDate, s.endDate)}</span>
-                  {dateText(s.startDate, s.endDate)}
-                </td>
-                <td>{s.timeText}</td>
-                <td>
-                  <span className="block font-medium">{place(s)}</span>
-                  <span className="block max-w-80 truncate text-muted">{[s.setLength, s.stage, s.notes].filter(Boolean).join(' · ')}</span>
-                </td>
-                <td>
-                  <span className="block">{s.artist.name}</span>
-                  <span className="text-muted">{s.setupName}</span>
-                </td>
-                <td>{s.relation}</td>
-                <td>
-                  {s.cancelled ? 'Aflyst' : <Choice show={s} value={choiceOf(s)} onChange={(v) => setChosen({ ...chosen, [s.id]: v })} />}
-                </td>
-              </tr>
-            ))}
-          </Table>
+          {/* Linket samler alle de shows, freelanceren mangler at svare på, også for andre artister, én artist ad gangen */}
+          {[...Map.groupBy(link.shows, (s) => s.artist.name)].map(([artist, shows]) => (
+            <section key={artist} aria-label={artist} className="flex flex-col gap-3">
+              <h2 className="font-display text-2xl font-semibold tracking-display normal-case">{artist}</h2>
+              <Table label={`Shows for ${artist}`} framed headers={['Dato', 'Tid', 'Sted', 'Setup', 'Din rolle', 'Svar']}>
+                {shows.map((s) => (
+                  <tr key={s.id} className={`normal-case ${s.cancelled ? 'text-muted' : ''}`}>
+                    <td>
+                      <span className="block">{weekday(s.startDate, s.endDate)}</span>
+                      {dateText(s.startDate, s.endDate)}
+                    </td>
+                    <td>{s.timeText}</td>
+                    <td>
+                      <span className="block font-medium">{place(s)}</span>
+                      <span className="block max-w-80 truncate text-muted">{[s.setLength, s.stage, s.notes].filter(Boolean).join(' · ')}</span>
+                    </td>
+                    <td>{s.setupName}</td>
+                    <td>{s.relation}</td>
+                    <td>
+                      {s.cancelled ? 'Aflyst' : <Choice show={s} value={choiceOf(s)} onChange={(v) => setChosen({ ...chosen, [s.id]: v })} />}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            </section>
+          ))}
           {declined.length > 0 && (
             <Field label="Hvorfor kan du ikke?" name="reason" required maxLength={500} pattern=".*\S.*" className="max-w-xl" />
           )}
