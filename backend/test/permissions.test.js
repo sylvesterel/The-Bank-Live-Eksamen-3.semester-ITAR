@@ -275,6 +275,13 @@ operations.push(
   // 003 FR-021: a round sent without artists has none to send to production, so an employee gets past the check to 409
   { method: 'POST', path: '/api/rounds/:id/artists/1/production', target: sentRound, body: () => ({}), expect: internal(409) },
   { method: 'POST', path: '/api/rounds/:id/steps/production/approve', target: sentRound, body: () => ({}), expect: internal(409) },
+  { method: 'POST', path: '/api/shows/:id/freelancers/:freelancerId/accept', target: swapTarget, expect: internal(204) },
+  // 003 FR-028: the token is the access, so nobody gets past an unknown one, logged in or not
+  {
+    method: 'GET',
+    path: `/api/answer-links/${'x'.repeat(43)}`,
+    expect: { anonym: 404, freelancer: 404, medarbejder: 404, administrator: 404 },
+  },
   // 003 FR-016: a freelancer's own; another's show is refused like an unknown one
   { method: 'GET', path: '/api/my/shows', expect: { anonym: 401, freelancer: 200, medarbejder: 403, administrator: 403 } },
   { method: 'POST', path: '/api/my/answers', body: myAnswer, expect: { anonym: 401, freelancer: 404, medarbejder: 403, administrator: 403 } },

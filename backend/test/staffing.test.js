@@ -379,3 +379,36 @@ test('den produktionsansvarlige kan registrere "Kan" for en freelancer uden at s
   await approve([lysgaarden]);
   assert.equal((await send()).status, 409);
 });
+
+test('mailens link svarer uden login, kun på mailens shows, og er brugt, når svaret er registreret (FR-028)', async () => {
+  await setProduction(testartist, production);
+  await release();
+  await sendThree();
+  const sent = await mails();
+  const tokenOf = (freelancer) => /\/svar\/([A-Za-z0-9_-]{43})/.exec(sent.find((m) => to(m)[0] === freelancer.email).Text)[1];
+  const tokenB = tokenOf(freelancers.b);
+  const [engsalen, kornhuset, kulturkajen] = [await showId('Engsalen'), await showId('Kornhuset'), await showId('Kulturkajen')];
+  const anon = api(app.baseUrl);
+  const answerLink = (token, body) => anon(`/api/answer-links/${token}/answers`, { method: 'POST', body });
+
+  const { status, body: link } = await anon(`/api/answer-links/${tokenB}`);
+  assert.deepEqual([status, link.name, link.shows.map((s) => s.venue)], [200, freelancers.b.name, ['Engsalen', 'Kornhuset']]);
+  assert.ok(link.shows.every((s) => !('fee' in s)));
+
+  // Only the mail's shows, and a decline needs its reason
+  assert.equal((await answerLink(tokenB, { accepted: [kulturkajen] })).status, 404);
+  assert.equal((await answerLink(tokenB, { declined: [kornhuset] })).status, 400);
+  assert.equal((await answerLink(tokenB, { accepted: [engsalen], declined: [engsalen], reason: 'x' })).status, 400);
+
+  await clearMail();
+  const res = await answerLink(tokenB, { accepted: [engsalen], declined: [kornhuset], reason: 'Syg' });
+  assert.deepEqual([res.status, res.body], [200, { answered: 2 }]);
+  assert.deepEqual((await myShows(freelancers.b)).map((s) => s.state), ['accepted', 'declined']);
+  assert.deepEqual((await mails()).map(to), [[production.email]]);
+
+  // Used once the answer is registered
+  assert.equal((await anon(`/api/answer-links/${tokenB}`)).status, 410);
+  assert.equal((await answerLink(tokenB, { accepted: [kornhuset] })).status, 410);
+  assert.equal((await anon(`/api/answer-links/${'x'.repeat(43)}`)).status, 404);
+  assert.equal((await anon('/api/answer-links/kort')).status, 400);
+});
