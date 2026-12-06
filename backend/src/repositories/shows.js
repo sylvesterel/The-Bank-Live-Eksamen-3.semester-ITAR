@@ -123,11 +123,18 @@ export async function list(client, { artistId = null, freelancersEdited = false 
   return rows;
 }
 
+// The shows the freelancer is on, and every show they answered, so a decline stays after the production
+// manager replaces them (003 FR-014). The answer is the last one given.
 export async function listForFreelancer(client, freelancerId) {
   const { rows } = await client.query(
-    `${SELECT_LIST}
-     WHERE s.id IN (SELECT show_id FROM show_freelancer WHERE freelancer_user_id = $1)
-     ${ORDER}`,
+    `SELECT l.*, (
+       SELECT json_build_object('answer', a.answer, 'reason', a.reason, 'answeredAt', a.answered_at)
+       FROM show_answer a WHERE a.show_id = l.id AND a.freelancer_user_id = $1
+     ) AS answer
+     FROM (${SELECT_LIST}
+           WHERE s.id IN (SELECT show_id FROM show_freelancer WHERE freelancer_user_id = $1
+                          UNION SELECT show_id FROM show_answer WHERE freelancer_user_id = $1)) l
+     ORDER BY l."startDate", l."timeText", l.id`,
     [freelancerId],
   );
   return rows;

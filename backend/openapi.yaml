@@ -640,7 +640,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
-      summary: Shows, freelanceren er på (showets egne freelancere), i dato- og tidsorden (interne)
+      summary: 'Shows, freelanceren er på (showets egne freelancere) eller har svaret på (003 FR-014), i dato- og tidsorden (interne)'
       responses:
         '200':
           description: OK
@@ -648,7 +648,21 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/ShowListItem' }
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/ShowListItem'
+                    - type: object
+                      required: [answer]
+                      properties:
+                        answer:
+                          type: object
+                          nullable: true
+                          description: 'Freelancerens seneste svar på showet'
+                          required: [answer, reason, answeredAt]
+                          properties:
+                            answer: { type: string, enum: [accepted, declined] }
+                            reason: { type: string, nullable: true }
+                            answeredAt: { type: string, format: date-time }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
