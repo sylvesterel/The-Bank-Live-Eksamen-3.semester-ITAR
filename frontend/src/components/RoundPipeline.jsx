@@ -58,7 +58,7 @@ export default function RoundPipeline({ round, stepHref, current }) {
                 {String(i + 1).padStart(2, '0')}
                 <span className="sr-only"> ({look.text})</span>
               </span>
-              <span className={`font-medium normal-case ${current === step.key ? 'underline underline-offset-4' : ''}`}>
+              <span className={`font-medium normal-case hyphens-auto ${current === step.key ? 'underline underline-offset-4' : ''}`}>
                 {step.label}
               </span>
               <span className="flex flex-col text-label normal-case">

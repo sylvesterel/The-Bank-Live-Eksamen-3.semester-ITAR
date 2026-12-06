@@ -35,13 +35,15 @@ export default function CheckupsStep({ round, onChanged }) {
             </td>
             <td className="normal-case">{a.agent?.name ?? <MissingAgent artistId={a.artistId} />}</td>
             <td>
-              <ArtistState state={a.state} />
-              {a.releasedAt && (
-                <span className="ml-2 text-muted normal-case">
-                  {a.releasedBy && `${a.releasedBy.name}, `}
-                  {dueText(a.releasedAt)}
-                </span>
-              )}
+              {/* Hvem der sendte videre, under status, så rækken ikke bliver bredere end rammen */}
+              <span className="flex flex-col items-start gap-1">
+                <ArtistState state={a.state} />
+                {a.releasedAt && (
+                  <span className="whitespace-normal text-muted normal-case">
+                    Sendt videre{a.releasedBy && ` af ${a.releasedBy.name}`}, {dueText(a.releasedAt)}
+                  </span>
+                )}
+              </span>
             </td>
             <td>
               <CheckupDue artist={a} />
