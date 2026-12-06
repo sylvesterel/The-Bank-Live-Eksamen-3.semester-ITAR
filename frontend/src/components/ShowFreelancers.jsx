@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
 import { dueText } from '../format.js';
-import AddShowFreelancer from './AddShowFreelancer.jsx';
+import AddShowFreelancer, { SwapRow } from './AddShowFreelancer.jsx';
+import AnswerState from './AnswerState.jsx';
 import Button, { actionLink, quietLink } from './Button.jsx';
 import Notice from './Notice.jsx';
 import Section from './Section.jsx';
@@ -13,7 +14,10 @@ const who = (user) => user?.name ?? 'en slettet bruger';
 
 // Kun fakta om listen; intet vises, når den bare er kopieret fra setuppet.
 function Origin({ show }) {
+  const { staffing } = show;
   const parts = [
+    staffing?.productionAt && `Sendt til produktion ${dueText(staffing.productionAt)}`,
+    staffing?.approvedAt && `Freelancere godkendt ${dueText(staffing.approvedAt)} af ${who(staffing.approvedBy)}`,
     show.freelancersEditedAt && `Ændret manuelt ${dueText(show.freelancersEditedAt)} af ${who(show.freelancersEditedBy)}`,
     show.freelancersLockedAt && `Låst ${dueText(show.freelancersLockedAt)} af ${who(show.freelancersLockedBy)}`,
   ].filter(Boolean);
@@ -66,8 +70,22 @@ function Diff({ show, onSync }) {
   );
 }
 
+// Hvem der er spurgt, og hvad de har svaret (003 FR-026). Uden svar står intet, fordi showet ikke er sendt ud.
+function Answer({ member }) {
+  if (!member || member.state === 'unsent') return <span className="text-muted">Ikke sendt</span>;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <AnswerState state={member.state} />
+      {member.reason && <span className="whitespace-normal">"{member.reason}"</span>}
+      {member.answeredAt && <span className="text-muted">{dueText(member.answeredAt)}</span>}
+    </span>
+  );
+}
+
 export default function ShowFreelancers({ show, run }) {
   const [notice, setNotice] = useState('');
+  const [swapping, setSwapping] = useState(null);
+  const answers = new Map(show.staffing?.members.map((m) => [m.freelancerId, m]));
 
   async function sync() {
     let counts;
@@ -90,33 +108,55 @@ export default function ShowFreelancers({ show, run }) {
       <Diff show={show} onSync={sync} />
       {show.members.length === 0 && <p className="text-muted normal-case">Der er ingen freelancere på showet.</p>}
       {show.members.length > 0 && (
-        <Table label="Freelancere på showet" headers={['Navn', 'Relation', 'Mail', 'Telefon', 'Status', '']}>
+        <Table label="Freelancere på showet" headers={['Navn', 'Relation', 'Mail', 'Telefon', 'Status', 'Svar', '']}>
           {show.members.map((m) => (
-            <tr key={m.freelancerId} className="normal-case">
-              <td className="font-medium">
-                <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
-                  {m.name}
-                </Link>
-              </td>
-              <td>{m.relation}</td>
-              <td>
-                <a href={`mailto:${m.email}`} className="hover:bg-mint">
-                  {m.email}
-                </a>
-              </td>
-              <td>{m.phone}</td>
-              <td>
-                <Status active={m.isActive} />
-              </td>
-              <td className="text-right">
-                {/* Kan fortrydes ved at tilføje igen, så der er ingen bekræftelse (FR-045) */}
-                <button type="button" className={quietLink} onClick={() => remove(m)}>
-                  Fjern<span className="sr-only"> {m.name} fra showet</span>
-                </button>
-              </td>
-            </tr>
+            <Fragment key={m.freelancerId}>
+              <tr className="normal-case">
+                <td className="font-medium">
+                  <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
+                    {m.name}
+                  </Link>
+                </td>
+                <td>{m.relation}</td>
+                <td>
+                  <a href={`mailto:${m.email}`} className="hover:bg-mint">
+                    {m.email}
+                  </a>
+                </td>
+                <td>{m.phone}</td>
+                <td>
+                  <Status active={m.isActive} />
+                </td>
+                <td>
+                  <Answer member={answers.get(m.freelancerId)} />
+                </td>
+                <td className="text-right">
+                  {/* Kan fortrydes ved at tilføje igen, så der er ingen bekræftelse (FR-045) */}
+                  <span className="flex justify-end gap-4">
+                    <button type="button" className={quietLink} onClick={() => setSwapping(m.freelancerId)}>
+                      Skift<span className="sr-only"> {m.name}</span>
+                    </button>
+                    <button type="button" className={quietLink} onClick={() => remove(m)}>
+                      Fjern<span className="sr-only"> {m.name} fra showet</span>
+                    </button>
+                  </span>
+                </td>
+              </tr>
+              {swapping === m.freelancerId && (
+                <SwapRow colSpan={7} show={show} member={m} run={run} onDone={setNotice} onClose={() => setSwapping(null)} />
+              )}
+            </Fragment>
           ))}
         </Table>
+      )}
+      {show.staffing?.formerDeclines.length > 0 && (
+        <ul className="flex flex-col gap-1 text-muted normal-case">
+          {show.staffing.formerDeclines.map((d) => (
+            <li key={d.freelancerId}>
+              {d.name} kunne ikke ({dueText(d.answeredAt)}): "{d.reason}"
+            </li>
+          ))}
+        </ul>
       )}
       <AddShowFreelancer show={show} run={run} onAdded={setNotice} />
     </Section>
