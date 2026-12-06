@@ -37,3 +37,9 @@ export function dueAfter(date, workdays) {
   }
   return atDeadlineHour(day);
 }
+
+// A deadline in a mail, in Danish local time ("fredag 11. december kl. 16.00")
+const dueFormat = new Intl.DateTimeFormat('da-DK', {
+  timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+});
+export const dueText = (date) => dueFormat.format(date);
