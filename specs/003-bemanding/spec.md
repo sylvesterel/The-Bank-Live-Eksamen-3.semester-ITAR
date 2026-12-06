@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Næste funktion er, at musikere siger ja eller nej til et show. Når ugens runde er i gang, og den ansvarlige til sidst har trykket OK på en artists eller agentens rettelser, skal showene sendes til artistens produktionsansvarlige (et nyt felt på artisten; en intern medarbejder ligesom agenten). Den produktionsansvarlige finder pr. show pr. artist ud af, hvilke freelancere der skal med, og godkender dem: enten pr. show eller for hele artisten. Derefter trykker de 'Send mail', og freelancerne får besked om, at der er nye shows, som de skal godkende eller afvise, hvis de ikke kan. En freelancer får én mail pr. artist, ikke én pr. show. Den produktionsansvarlige må lade nogle shows blive og vende tilbage til dem i en senere omgang, og kan ændre freelancere pr. show eller for hele setuppet, mens de godkender. Freelanceren logger ind og ser et overblik over alle sine shows eller pr. artist. Freelanceren godkender eller afviser pr. show, men kan lave massehandlinger. En afvisning kræver en begrundelse, som står hos medarbejderne i systemet, så man kan se, hvem der kan hvornår. En afvisning giver også en mail mellem freelanceren og den produktionsansvarlige med begrundelsen. Afviser freelanceren flere shows for samme artist, samles de i én mail."
 

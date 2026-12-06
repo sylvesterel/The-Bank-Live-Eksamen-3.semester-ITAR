@@ -26,48 +26,48 @@ Som 002 (tasks.md, "Regler for hver opgave"): læs constitution og den kode, der
 
 ## Phase 1: Setup
 
-- [ ] T001 Migration `backend/migrations/011_staffing.sql` efter data-model.md: `artist.production_user_id`, `show.production_at` og `staffing_approved_at/by`, `show_freelancer.requested_at`, tabellen `show_answer` og hændelserne 29–33.
-- [ ] T002 [P] `ANSWER_WORKDAYS = 3`, `STAFFING_WORKDAYS = 2` og `DECLINES_WORKDAYS = 1` i `backend/src/config/tasks.js`.
-- [ ] T003 [P] `sendMail` i `backend/src/mail/sendMail.js` sender `cc` og `replyTo` videre.
+- [X] T001 Migration `backend/migrations/011_staffing.sql` efter data-model.md: `artist.production_user_id`, `show.production_at` og `staffing_approved_at/by`, `show_freelancer.requested_at`, tabellen `show_answer` og hændelserne 29–33.
+- [X] T002 [P] `ANSWER_WORKDAYS = 3`, `STAFFING_WORKDAYS = 2` og `DECLINES_WORKDAYS = 1` i `backend/src/config/tasks.js`.
+- [X] T003 [P] `sendMail` i `backend/src/mail/sendMail.js` sender `cc` og `replyTo` videre.
 
 ## Phase 2: Foundational
 
-- [ ] T004 `backend/src/staffing/memberState.js`: ren funktion `memberState({ requestedAt, productionAt, answer, answeredAt }, now)` → `{ state, dueAt }` efter data-model.md. Test i `backend/test/staffing.test.js`.
-- [ ] T005 `copyFromSetup` i `backend/src/repositories/showFreelancers.js` sletter kun rækker, der ikke er i setuppet med samme relation, og indsætter de manglende, så `requested_at` bevares (research §7). Kør `showFreelancers.test.js`.
-- [ ] T006 [P] `requireFreelancer` i `backend/src/http/authorize.js`.
+- [X] T004 `backend/src/staffing/memberState.js`: ren funktion `memberState({ requestedAt, productionAt, answer, answeredAt }, now)` → `{ state, dueAt }` efter data-model.md. Test i `backend/test/staffing.test.js`.
+- [X] T005 `copyFromSetup` i `backend/src/repositories/showFreelancers.js` sletter kun rækker, der ikke er i setuppet med samme relation, og indsætter de manglende, så `requested_at` bevares (research §7). Kør `showFreelancers.test.js`.
+- [X] T006 [P] `requireFreelancer` i `backend/src/http/authorize.js`.
 
 ## Phase 3: User Story 1 - Produktionsansvarlig og overdragelse (P1)
 
-- [ ] T007 [US1] `artists.setProduction` og `production` i `findDetail` i `backend/src/repositories/artists.js`. `PUT /api/artists/:id/production` i `backend/src/artists/production.route.js` og `production.service.js` (aktiv medarbejder, hændelse). Kontrakt i `openapi.yaml`.
-- [ ] T008 [US1] `staffing.release(client, roundId, artistIds)` i `backend/src/repositories/staffing.js`. Kald den fra én hjælper i `backend/src/rounds/rounds.service.js`, som både `releaseArtist` og godkendelsen af trin 5 bruger.
-- [ ] T009 [US1] Opgaven `staffing` i `backend/src/tasks/derived.js` og `tasks.service.js` (ansvarlig: produktionsansvarlig, ellers koordinatoren som "Vælg produktionsansvarlig"). `Task` i `openapi.yaml`.
-- [ ] T010 [P] [US1] Frontend: "Produktionsansvarlig" på `ArtistEditPage.jsx` og i artistens meta på `ArtistPage.jsx` med link til bemanding. Opgavetypen i `TasksPage.jsx`.
+- [X] T007 [US1] `artists.setProduction` og `production` i `findDetail` i `backend/src/repositories/artists.js`. `PUT /api/artists/:id/production` i `backend/src/artists/production.route.js` og `production.service.js` (aktiv medarbejder, hændelse). Kontrakt i `openapi.yaml`.
+- [X] T008 [US1] `staffing.release(client, roundId, artistIds)` i `backend/src/repositories/staffing.js`. Kald den fra én hjælper i `backend/src/rounds/rounds.service.js`, som både `releaseArtist` og godkendelsen af trin 5 bruger.
+- [X] T009 [US1] Opgaven `staffing` i `backend/src/tasks/derived.js` og `tasks.service.js` (ansvarlig: produktionsansvarlig, ellers koordinatoren som "Vælg produktionsansvarlig"). `Task` i `openapi.yaml`.
+- [X] T010 [P] [US1] Frontend: "Produktionsansvarlig" på `ArtistEditPage.jsx` og i artistens meta på `ArtistPage.jsx` med link til bemanding. Opgavetypen i `TasksPage.jsx`.
 
 ## Phase 4: User Story 2 - Godkendelse (P1)
 
-- [ ] T011 [US2] `staffing.shows(client, artistId, today)`, `staffing.approve(...)` og `staffing.unseenDeclines(...)` i `backend/src/repositories/staffing.js`. `GET /api/artists/:id/staffing` og `POST .../staffing/approve` i `backend/src/staffing/staffing.route.js` og `staffing.service.js`. Kontrakt i `openapi.yaml`.
-- [ ] T012 [US2] `frontend/src/pages/StaffingPage.jsx` (`/bemanding/:artistId`) og `frontend/src/components/StaffingShow.jsx`: shows med freelancere og tilstand, "Godkend" per show og "Godkend alle", tilføj og fjern med 002's `AddShowFreelancer` og link til setuppet på artistsiden. Tekster for tilstande i `frontend/src/answers.js`.
+- [X] T011 [US2] `staffing.shows(client, artistId, today)`, `staffing.approve(...)` og `staffing.unseenDeclines(...)` i `backend/src/repositories/staffing.js`. `GET /api/artists/:id/staffing` og `POST .../staffing/approve` i `backend/src/staffing/staffing.route.js` og `staffing.service.js`. Kontrakt i `openapi.yaml`.
+- [X] T012 [US2] `frontend/src/pages/StaffingPage.jsx` (`/bemanding/:artistId`) og `frontend/src/components/StaffingShow.jsx`: shows med freelancere og tilstand, "Godkend" per show og "Godkend alle", tilføj og fjern med 002's `AddShowFreelancer` og link til setuppet på artistsiden. Svarets tilstand vises ét sted, `frontend/src/components/AnswerState.jsx`.
 
 ## Phase 5: User Story 3 - Send mail (P2)
 
-- [ ] T013 [US3] `staffing.request(client, artistId, today)` (én `UPDATE ... RETURNING`), `backend/src/mail/staffingRequestMail.js` og `POST .../staffing/send` (grupperet per freelancer, mail efter commit, hændelse, 409 uden nogen at spørge).
-- [ ] T014 [US3] "Send mail" med personlig tekst på `StaffingPage.jsx`.
+- [X] T013 [US3] `staffing.request(client, artistId, today)` (én `UPDATE ... RETURNING`), `backend/src/mail/staffingRequestMail.js` og `POST .../staffing/send` (grupperet per freelancer, mail efter commit, hændelse, 409 uden nogen at spørge).
+- [X] T014 [US3] "Send mail" med personlig tekst på `StaffingPage.jsx`.
 
 ## Phase 6: User Story 4 - Freelancerens svar (P2)
 
-- [ ] T015 [US4] `staffing.myShows(client, freelancerId)` og `staffing.answer(...)`. `GET /api/my/shows` og `POST /api/my/answers` i `backend/src/staffing/answers.route.js` og `answers.service.js`. `/api/my` i `requireAuth`-listen. Kontrakt i `openapi.yaml`.
-- [ ] T016 [US4] `MyShowsPage.jsx`: liste i datoorden, filter på artist i URL'en, valg af flere shows, "Kan" og "Kan ikke" med begrundelse. Login fører tilbage til den side, der krævede det (`RequireUser.jsx`, `LoginPage.jsx`).
+- [X] T015 [US4] `answers.myShows(client, freelancerId, today)`, `answers.answerable(...)` og `answers.saveAnswers(...)` i `backend/src/repositories/answers.js`. `GET /api/my/shows` og `POST /api/my/answers` i `backend/src/staffing/answers.route.js` og `answers.service.js`. `/api/my` i `requireAuth`-listen. Kontrakt i `openapi.yaml`.
+- [X] T016 [US4] `MyShowsPage.jsx`: liste i datoorden, filter på artist i URL'en, valg af flere shows, "Kan" og "Kan ikke" med begrundelse. Login fører tilbage til den side, der krævede det (`RequireUser.jsx`, `LoginPage.jsx`).
 
 ## Phase 7: User Story 5 - Afvisninger (P3)
 
-- [ ] T017 [US5] `backend/src/mail/declinesMail.js`: én mail per artist i et svar til den produktionsansvarlige (ellers `settings.responsibleEmails`) med freelanceren som `cc` og `replyTo`.
-- [ ] T018 [US5] Opgaven `declines` i `derived.js`, `staffing.markSeen(...)` og `POST .../staffing/declines/seen`. "Set" på `StaffingPage.jsx`.
-- [ ] T019 [P] [US5] `GET /api/freelancers/:id/shows` med `answer`, også for shows freelanceren er fjernet fra. Svar og afvisninger på `FreelancerPage.jsx`.
+- [X] T017 [US5] `backend/src/mail/declinesMail.js`: én mail per artist i et svar til den produktionsansvarlige (ellers `settings.responsibleEmails`) med freelanceren som `cc` og `replyTo`.
+- [X] T018 [US5] Opgaven `declines` i `derived.js`, `staffing.markSeen(...)` og `POST .../staffing/declines/seen`. "Set" på `StaffingPage.jsx`.
+- [X] T019 [P] [US5] `GET /api/freelancers/:id/shows` med `answer`, også for shows freelanceren er fjernet fra. Svar og afvisninger på `FreelancerPage.jsx`.
 
 ## Phase 8: Polish
 
-- [ ] T020 Integrationstest `backend/test/staffing.test.js` for hele flowet (overdragelse, godkendelse, én mail per freelancer per artist, synlighed uden honorar, massesvar, begrundelse, afvisningsmail per artist, opgaver og "Set") og nye rækker i `backend/test/permissions.test.js`.
-- [ ] T021 README og `openapi.yaml`-beskrivelsen nævner 003. Kør `make lint` og `make test`.
+- [X] T020 Integrationstest `backend/test/staffing.test.js` for hele flowet (overdragelse, godkendelse, én mail per freelancer per artist, synlighed uden honorar, massesvar, begrundelse, afvisningsmail per artist, opgaver og "Set") og nye rækker i `backend/test/permissions.test.js`.
+- [X] T021 README og `openapi.yaml`-beskrivelsen nævner 003. Kør `make lint` og `make test`.
 
 ## Dependencies
 

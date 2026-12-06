@@ -78,7 +78,9 @@ backend/
     ├── mail/sendMail.js              # + cc, replyTo
     ├── mail/staffingRequestMail.js
     ├── mail/declinesMail.js
-    ├── repositories/staffing.js      # overdragelse, godkendelse, afsendelse, svar, set
+    ├── mail/showLine.js              # én showlinje i begge mails
+    ├── repositories/staffing.js      # overdragelse, godkendelse, afsendelse, set og opgaver
+    ├── repositories/answers.js       # freelancerens shows og svar
     ├── repositories/showFreelancers.js  # copyFromSetup bevarer requested_at
     ├── rounds/rounds.service.js      # send videre → staffing.release
     ├── staffing/memberState.js       # ren: tilstand og frist
@@ -95,8 +97,9 @@ frontend/src/
 ├── pages/ArtistEditPage.jsx          # + produktionsansvarlig
 ├── pages/FreelancerPage.jsx          # + svar og afvisninger
 ├── pages/TasksPage.jsx               # + opgavetyper
+├── auth/RequireUser.jsx, pages/LoginPage.jsx  # login fører tilbage til mailens link
 ├── components/StaffingShow.jsx
-└── answers.js                        # tekster for tilstande, ét sted
+└── components/AnswerState.jsx        # svarets tilstand, ét sted
 ```
 
 **Structure Decision**: Samme tre lag som 001–002. Bemanding får sin egen mappe, fordi den hverken er runde eller show.
