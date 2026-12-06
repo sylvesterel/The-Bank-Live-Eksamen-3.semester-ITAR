@@ -1,0 +1,51 @@
+# Research: Bemanding
+
+Kun beslutninger, som koden ikke selv viser. Ingen nye dependencies.
+
+## 1. Overdragelsen til produktionen er 002's "send videre"
+
+**Beslutning**: `round_artist`-rækken (002, trin 5) er overdragelsen. Samme transaktion sætter `show.production_at` på artistens shows med ændringer sendt i runden og fjerner en tidligere godkendelse af freelancerne.
+
+**Hvorfor**: BPMN lægger "Send showdata" efter agentens tjek. Ét sted i `rounds.service` kalder både enkelt-afsendelsen og godkendelsen af trin 5, så overdragelsen kan ikke glemmes i den ene af dem.
+
+**Fravalgt**: En egen kø-tabel. Den ville gentage, hvad `show` og `round_artist` allerede ved.
+
+## 2. Status beregnes, kun tidsstempler gemmes
+
+**Beslutning**: Showets status ("Til godkendelse", "Klar til afsendelse", "Sendt") og freelancerens svar ("Ikke sendt", "Afventer svar", "Kan", "Kan ikke", "Ledig (intet svar)") udledes af tre tidsstempler: `show.production_at`, `show.staffing_approved_at` og `show_freelancer.requested_at`, plus `show_answer.answered_at`.
+
+- En freelancer er "Ikke sendt", når `requested_at` er tom eller ældre end `production_at` (showet er sendt til produktionen igen efter en ændring).
+- Et svar gælder kun, når `answered_at >= requested_at` (FR-012), så det gamle svar bliver stående som historik uden en ekstra kolonne.
+- "Ledig (intet svar)" er et svar, der mangler efter fristen (`dueAfter(requested_at, 3)`). Det beregnes i én ren funktion, `memberState`.
+
+**Hvorfor**: Samme mønster som 002 (research §7): opgaver og status kan ikke glide fra data.
+
+## 3. Svar i egen tabel
+
+**Beslutning**: `show_answer (show_id, freelancer_user_id)` er adskilt fra `show_freelancer`.
+
+**Hvorfor**: Den produktionsansvarlige fjerner ofte en freelancer, der har afvist, og så forsvinder `show_freelancer`-rækken. Afvisningen skal blive stående (FR-014). Begge tabeller kaskaderer ved sletning af freelanceren (GDPR, FR-018).
+
+## 4. Én mail per freelancer per artist
+
+**Beslutning**: "Send mail" er én `UPDATE show_freelancer ... RETURNING` for artistens godkendte shows. Rækkerne grupperes per freelancer i servicen, og hver gruppe er én mail. Mails sendes efter commit (som 002).
+
+**Hvorfor**: Opdateringen er både låsen og listen, så to samtidige afsendelser ikke sender den samme freelancer to gange.
+
+## 5. Afvisningsmail og notifikation
+
+**Beslutning**: Et svar grupperer sine afvisninger per artist og sender én mail per artist til den produktionsansvarlige (fallback `settings.responsibleEmails`, som 002) med freelanceren i `cc` og `replyTo`. `sendMail` får derfor `cc` og `replyTo`. Notifikationen er en afledt opgave per artist over afvisninger med `seen_at IS NULL`. "Set" sætter `seen_at` på de viste afvisninger.
+
+**Hvorfor**: "Mail mellem freelancer og produktionsansvarlig": den produktionsansvarlige kan svare direkte. Notifikationen bruger samme opgavemodel som tjek-up og har dermed en ansvarlig og en frist (constitution I).
+
+## 6. Link til freelanceren uden token
+
+**Beslutning**: Mailen linker til `/mine-shows?artist=<id>`. Freelanceren logger ind med 001's kode. Login-siden sender brugeren tilbage til den side, der krævede login.
+
+**Hvorfor**: En token i linket ville kræve en ny tokenmekanisme. Koden er allerede uforudsigelig, tidsbegrænset og giver kun adgang til egne data (constitution III).
+
+## 7. Opdatering til setuppets freelancere bevarer svar
+
+**Beslutning**: `copyFromSetup` sletter kun de rækker, der ikke er i setuppet med samme relation, og indsætter de manglende. Rækker, der bliver, beholder `requested_at`.
+
+**Hvorfor**: Den produktionsansvarlige ændrer setuppet og opdaterer showene midt i en bemanding. Uden det ville alle blive spurgt igen.
