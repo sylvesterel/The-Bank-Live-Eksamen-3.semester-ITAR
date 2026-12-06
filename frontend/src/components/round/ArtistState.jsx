@@ -2,18 +2,21 @@ import { Link } from 'react-router';
 import { changeKinds } from '../../showFields.js';
 import Overdue from '../Overdue.jsx';
 
-// Form og tekst, ikke kun farve: fyldt mint = godt, ink-kant = kræver gennemsyn, stiplet = venter.
-// Ingen status er alert, fordi en ventende artist ikke er en fejl.
+// Form og tekst, ikke kun farve: fyldt mint = godt, ink-kant = klar til næste skridt, stiplet = venter.
+// Ingen status er alert, fordi en ventende artist ikke er en fejl. Efter agenten går hver artist sin egen vej:
+// tjekket → sendt videre (Ret i SystemOne eller Klar til produktion) → sendt til produktion (003 FR-021).
 const states = {
   pending: { label: 'Afventer', glyph: '○', className: 'border border-dashed border-ink' },
   approved: { label: 'Godkendt', glyph: '■', className: 'bg-mint' },
-  sent: { label: 'Sendt', glyph: '○', className: 'border border-dashed border-ink' },
-  checked: { label: 'Tjekket', glyph: '■', className: 'bg-mint' },
-  released: { label: 'Sendt videre', glyph: '■', className: 'bg-mint' },
+  sent: { label: 'Afventer agent', glyph: '○', className: 'border border-dashed border-ink' },
+  checked: { label: 'Tjekket', glyph: '□', className: 'border border-ink' },
+  corrections: { label: 'Ret i SystemOne', glyph: '○', className: 'border border-dashed border-ink' },
+  ready: { label: 'Klar til produktion', glyph: '□', className: 'border border-ink' },
+  production: { label: 'Sendt til produktion', glyph: '■', className: 'bg-mint' },
 };
 
 // Agenten har godkendt, så tjek-up'en venter ikke længere på noget.
-export const isChecked = (artist) => artist.state === 'checked' || artist.state === 'released';
+export const isChecked = (artist) => ['checked', 'corrections', 'ready', 'production'].includes(artist.state);
 
 export default function ArtistState({ state }) {
   const look = states[state];

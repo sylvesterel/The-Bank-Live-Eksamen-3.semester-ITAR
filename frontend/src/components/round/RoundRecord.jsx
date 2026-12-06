@@ -7,7 +7,8 @@ import RoundPipeline, { outcomeText, weekText } from '../RoundPipeline.jsx';
 import CheckupsStep from './CheckupsStep.jsx';
 
 const closedText = (round) =>
-  `${outcomeText(round)} Lukket${round.closedBy ? ` af ${round.closedBy.name}` : ''}, ${dueText(round.closedAt)}.`;
+  `${outcomeText(round)} Lukket${round.closedBy ? ` af ${round.closedBy.name}` : ''}, ${dueText(round.closedAt)}.` +
+  (round.outcome === 'unresolved' ? ' Det, der manglede, fortsatte i næste uges runde.' : '');
 
 // En lukket runde fra historikken: kun det, der skete, og ingen handlinger, da arbejdet nu hører til en ny runde.
 export default function RoundRecord({ id }) {
