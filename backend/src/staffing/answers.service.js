@@ -45,24 +45,37 @@ async function declineNotices(client, showIds, reason, freelancer) {
   return notices;
 }
 
-// FR-010: the whole answer or nothing, so a stale list never saves only part of what was chosen
-export async function answer(freelancerId, { showIds, answer: given, reason }) {
-  const text = given === 'declined' ? reason?.trim() : null;
-  if (given === 'declined' && !text) throw new HttpError(400, 'bad_request', 'Skriv, hvorfor du ikke kan');
-  const ids = [...new Set(showIds)];
-  const notices = await withTransaction(async (client) => {
-    if ((await answers.answerable(client, freelancerId, ids)).length < ids.length) {
-      throw new HttpError(404, 'not_found', 'Et eller flere af showene findes ikke blandt dine shows');
-    }
-    await answers.saveAnswers(client, freelancerId, ids, given, text);
-    await securityEvents.record(client, 'show_answered', { actorUserId: freelancerId });
-    return text ? declineNotices(client, ids, text, await users.findMe(client, freelancerId)) : [];
-  });
-  // After commit, so a failed mail never loses the answer; the decline stands in Opgaver anyway
-  await Promise.all(
+// One answer for some shows; a decline needs a reason (FR-010)
+export function toGroup(answer, showIds, reason) {
+  const text = answer === 'declined' ? reason?.trim() : null;
+  if (answer === 'declined' && !text) throw new HttpError(400, 'bad_request', 'Skriv, hvorfor du ikke kan');
+  return { showIds, answer, reason: text };
+}
+
+// FR-010: the whole answer or nothing, so a stale list never saves only part of what was chosen. Shared by the
+// freelancer's own page and the mail's link (FR-028). Returns the decline mails to send after commit.
+export async function register(client, freelancerId, groups) {
+  const ids = [...new Set(groups.flatMap((g) => g.showIds))];
+  if ((await answers.answerable(client, freelancerId, ids)).length < ids.length) {
+    throw new HttpError(404, 'not_found', 'Et eller flere af showene findes ikke blandt dine shows');
+  }
+  for (const g of groups) await answers.saveAnswers(client, freelancerId, g.showIds, g.answer, g.reason);
+  await securityEvents.record(client, 'show_answered', { actorUserId: freelancerId });
+  const declined = groups.find((g) => g.answer === 'declined');
+  return declined ? declineNotices(client, declined.showIds, declined.reason, await users.findMe(client, freelancerId)) : [];
+}
+
+// After commit, so a failed mail never loses the answer; the decline stands in Opgaver anyway
+export function sendNotices(notices) {
+  return Promise.all(
     notices.filter((n) => n.to.length).map(({ artistId, ...mail }) =>
       sendMail(mail).catch((err) => console.error(`Afvisningsmail for artist ${artistId} fejlede`, err)),
     ),
   );
-  return { answered: ids.length };
+}
+
+export async function answer(freelancerId, { showIds, answer: given, reason }) {
+  const group = toGroup(given, [...new Set(showIds)], reason);
+  await sendNotices(await withTransaction((client) => register(client, freelancerId, [group])));
+  return { answered: group.showIds.length };
 }

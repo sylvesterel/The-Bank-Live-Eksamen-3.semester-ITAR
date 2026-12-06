@@ -24,6 +24,7 @@ const KNOWN = {
   404: ['not_found', 'Findes ikke'],
   405: ['not_found', 'Findes ikke'],
   409: ['conflict', 'Konflikt'],
+  410: ['gone', 'Findes ikke længere'],
   429: ['too_many_requests', 'For mange forsøg. Prøv igen senere.'],
 };
 

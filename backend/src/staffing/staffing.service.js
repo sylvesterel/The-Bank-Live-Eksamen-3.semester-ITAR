@@ -6,6 +6,7 @@ import { sendMail } from '../mail/sendMail.js';
 import { staffingRequestMail } from '../mail/staffingRequestMail.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as staffing from '../repositories/staffing.js';
+import { create as createAnswerLink } from './answerLinks.service.js';
 import { memberState } from './memberState.js';
 
 const date = (value) => (value ? new Date(value) : null);
@@ -76,17 +77,23 @@ export function approve(artistId, showIds, actorUserId, now = new Date()) {
 }
 
 const myShowsLink = (artistId) => `${getConfig().frontendOrigin}/mine-shows?artist=${artistId}`;
+const answerLink = (token) => `${getConfig().frontendOrigin}/svar/${token}`;
 
 // FR-007, FR-008, FR-020: the requests and removals are stored first; the mails go after commit, one per
-// freelancer, and a failed one is logged, since the freelancer sees the shows at login anyway
+// freelancer, and a failed one is logged, since the freelancer sees the shows at login anyway. Each mail with
+// shows to answer gets its own link, made in the same transaction (FR-028).
 export async function send(artistId, message, actorUserId, now = new Date()) {
-  const { requested, removed } = await withTransaction(async (client) => {
+  const { requested, removed, tokens } = await withTransaction(async (client) => {
     const today = localToday(now);
     const result = { requested: await staffing.request(client, artistId, today), removed: await staffing.notifyRemovals(client, artistId, today) };
     if (!result.requested.length && !result.removed.length) {
       throw new HttpError(409, 'conflict', 'Der er intet at sende. Godkend et show med freelancere først.');
     }
     await securityEvents.record(client, 'freelancers_requested', { actorUserId });
+    result.tokens = new Map();
+    for (const [freelancerId, rows] of Map.groupBy(result.requested, (r) => r.freelancerId)) {
+      result.tokens.set(freelancerId, await createAnswerLink(client, freelancerId, rows.map((r) => r.showId), now));
+    }
     return result;
   });
   const perFreelancer = Map.groupBy([...requested, ...removed], (r) => r.freelancerId);
@@ -94,7 +101,8 @@ export async function send(artistId, message, actorUserId, now = new Date()) {
   const text = message?.trim();
   await Promise.all(
     [...perFreelancer.values()].map((rows) => {
-      const [{ email, name, artistName }] = rows;
+      const [{ freelancerId, email, name, artistName }] = rows;
+      const token = tokens.get(freelancerId);
       const mail = staffingRequestMail({
         name,
         artistName,
@@ -102,7 +110,8 @@ export async function send(artistId, message, actorUserId, now = new Date()) {
         shows: rows.filter((r) => requested.includes(r)),
         removed: rows.filter((r) => removed.includes(r)),
         due,
-        link: myShowsLink(artistId),
+        link: token ? answerLink(token) : null,
+        overview: myShowsLink(artistId),
       });
       return sendMail({ to: email, ...mail }).catch((err) => console.error(`Bemandingsmail for artist ${artistId} fejlede`, err));
     }),

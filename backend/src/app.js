@@ -20,6 +20,7 @@ import { requireAuth } from './http/session.js';
 import { changesRouter } from './shows/changes.route.js';
 import { checkupsRouter } from './shows/checkups.route.js';
 import { settingsRouter } from './settings/settings.route.js';
+import { answerLinksRouter } from './staffing/answerLinks.route.js';
 import { answersRouter } from './staffing/answers.route.js';
 import { staffingRouter } from './staffing/staffing.route.js';
 import { correctionsRouter } from './shows/corrections.route.js';
@@ -57,6 +58,8 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(['/api/auth/dev-login', '/api/auth/freelancer/verify'], limiter({ skipSuccessfulRequests: true }));
   // Code requests always answer 202, so every call counts; this caps mail sending per IP.
   app.use('/api/auth/freelancer/code', limiter());
+  // A guessed token fails like a wrong login code; answering through a link is one success per mail
+  app.use('/api/answer-links', limiter({ skipSuccessfulRequests: true }));
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
   app.use(
@@ -106,6 +109,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(settingsRouter);
   app.use(staffingRouter);
   app.use(answersRouter);
+  app.use(answerLinksRouter);
 
   app.use('/api', notFoundApi);
   app.use(errorHandler);
