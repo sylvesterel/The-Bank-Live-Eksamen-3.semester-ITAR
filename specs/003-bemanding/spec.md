@@ -1,0 +1,217 @@
+# Feature Specification: Bemanding (produktionsansvarlig og freelancernes svar)
+
+**Feature Branch**: `003-bemanding`
+
+**Created**: 2026-12-06
+
+**Status**: Draft
+
+**Input**: User description: "Næste funktion er, at musikere siger ja eller nej til et show. Når ugens runde er i gang, og den ansvarlige til sidst har trykket OK på en artists eller agentens rettelser, skal showene sendes til artistens produktionsansvarlige (et nyt felt på artisten; en intern medarbejder ligesom agenten). Den produktionsansvarlige finder pr. show pr. artist ud af, hvilke freelancere der skal med, og godkender dem: enten pr. show eller for hele artisten. Derefter trykker de 'Send mail', og freelancerne får besked om, at der er nye shows, som de skal godkende eller afvise, hvis de ikke kan. En freelancer får én mail pr. artist, ikke én pr. show. Den produktionsansvarlige må lade nogle shows blive og vende tilbage til dem i en senere omgang, og kan ændre freelancere pr. show eller for hele setuppet, mens de godkender. Freelanceren logger ind og ser et overblik over alle sine shows eller pr. artist. Freelanceren godkender eller afviser pr. show, men kan lave massehandlinger. En afvisning kræver en begrundelse, som står hos medarbejderne i systemet, så man kan se, hvem der kan hvornår. En afvisning giver også en mail mellem freelanceren og den produktionsansvarlige med begrundelsen. Afviser freelanceren flere shows for samme artist, samles de i én mail."
+
+**Kilder**: BPMN TO-BE v4 (lanes Produktionsansvarlig og Freelancer: "Send showdata" → "Bekræft dato"); constitution v3.0.0 (I: mennesket bevares, synlighed, frister og freelancerlinks; III: adgang og persondata); 002-shows (runde, trin 5 "send videre", showets egen freelancerliste FR-048 og FR-054).
+
+## Clarifications
+
+### Session 2026-12-06
+
+- Q: Hvornår kommer et show til den produktionsansvarlige? → A: Når koordinatoren sender artisten videre i ugens runde (trin 5, enkeltvis eller ved godkendelse af trinnet). Da er agentens tjek og rettelser godkendt, og det er BPMN's "Send showdata".
+- Q: Hvem er produktionsansvarlig? → A: En aktiv medarbejder valgt per artist, ligesom agenten. Det er en jobfunktion, ikke en systemrolle.
+- Q: Hvad godkender den produktionsansvarlige? → A: Showets freelancerliste. Et show eller alle shows for artisten kan godkendes med ét valg. Uden godkendelse sendes intet til freelancerne (constitution I: mennesket bevares).
+- Q: Hvor mange mails får en freelancer? → A: Én per artist per afsendelse med alle de shows, freelanceren skal svare på for den artist. Den produktionsansvarlige kan skrive en personlig tekst i mailen (constitution I).
+- Q: Hvad betyder det, når en freelancer ikke svarer? → A: Freelanceren regnes som ledig efter fristen (constitution I). Det vises som "Ledig (intet svar)".
+- Q: Hvem får afvisningsmailen? → A: Artistens produktionsansvarlige med freelanceren som kopi og svar-til, så de kan tale videre i samme tråd. Uden produktionsansvarlig går den til den ansvarlige koordinator eller administratorerne (som 002 FR-029).
+- Q: Hvordan får den produktionsansvarlige besked om afvisninger i systemet? → A: Som én notifikation per artist i Opgaver. Den forsvinder, når den produktionsansvarlige trykker "Set".
+- Q: Ændrer et show sig efter afsendelsen (ny runde), skal freelancerne så svare igen? → A: Ja. Showet kommer tilbage til den produktionsansvarlige, og ved næste afsendelse bliver freelancerne spurgt igen, så ingen har sagt ja til en dato, der ikke gælder længere (constitution I: korrekthed).
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Artisten har en produktionsansvarlig, og sendte artister går til produktionen (Priority: P1)
+
+**Som** koordinator **vil jeg**, at en artist, jeg sender videre i ugens runde, havner hos artistens produktionsansvarlige, **så** bemandingen starter, uden at jeg skal give besked.
+
+En medarbejder vælger artistens produktionsansvarlige på artistens redigeringsside, ligesom agenten. Når koordinatoren sender en tjekket artist videre i runden (trin 5), eller godkender trin 5, så alle tjekkede artister sendes videre, bliver artistens shows fra runden sendt til produktionen. Den produktionsansvarlige får opgaven "Bemanding: artist" i Opgaver med en frist.
+
+**Why this priority**: Uden et sted, hvor showene havner, er der intet at bemande.
+
+**Independent Test**: Vælg en produktionsansvarlig for en artist. Kør en runde til trin 5, og send artisten videre. Bekræft, at den produktionsansvarlige har én opgave "Bemanding" for artisten, og at bemandingssiden viser rundens shows.
+
+**Acceptance Scenarios**:
+
+1. **Given** en artist, **When** en medarbejder vælger en aktiv medarbejder som produktionsansvarlig, **Then** gemmes det, og skiftet logges med hvem og hvornår. En deaktiveret eller ukendt bruger afvises.
+2. **Given** en tjekket artist i trin 5, **When** koordinatoren sender artisten videre, **Then** er artistens kommende shows fra runden sendt til produktionen og venter på godkendelse af freelancerne.
+3. **Given** en artist uden produktionsansvarlig, **When** artisten sendes videre, **Then** står opgaven som "Vælg produktionsansvarlig" hos den ansvarlige koordinator (eller administratorerne), så intet venter uden en ansvarlig.
+4. **Given** et aflyst show eller et show med en startdato før i dag, **When** artisten sendes videre, **Then** skal showet ikke bemandes.
+
+---
+
+### User Story 2 - Den produktionsansvarlige godkender freelancerne per show eller for hele artisten (Priority: P1)
+
+**Som** produktionsansvarlig **vil jeg** se artistens shows med deres freelancere og godkende dem enkeltvis eller alle på én gang, **så** jeg kun sender det, jeg har tjekket, og kan vente med resten.
+
+Bemandingssiden viser én artist ad gangen. Hvert show har dato, tid, venue, by, setup og showets freelancere med relation og svar. Den produktionsansvarlige kan tilføje og fjerne freelancere på det enkelte show (som i 002 FR-054) og følge et link til artistens side for at ændre setuppets freelancere og opdatere de kommende shows (002 FR-048). Hvert show kan godkendes alene, eller alle shows, der venter, kan godkendes med ét valg. Shows, der ikke godkendes, bliver stående til en senere omgang.
+
+**Why this priority**: Godkendelsen er det menneskelige tjek, før noget sendes til freelancerne (constitution I).
+
+**Independent Test**: Med tre shows til bemanding: godkend ét show alene, ret freelancerne på et andet, og lad det tredje stå. Bekræft, at kun det første er godkendt, og at de to andre stadig venter.
+
+**Acceptance Scenarios**:
+
+1. **Given** shows til bemanding, **When** den produktionsansvarlige åbner bemandingen for artisten, **Then** vises de kommende shows med freelancere, relation, svar og status: "Til godkendelse", "Klar til afsendelse" eller "Sendt".
+2. **Given** et show til godkendelse, **When** den produktionsansvarlige godkender det, **Then** gemmes hvem og hvornår, og showet er klar til afsendelse.
+3. **Given** flere shows til godkendelse, **When** den produktionsansvarlige godkender alle, **Then** godkendes præcis de viste shows.
+4. **Given** et godkendt show, **When** en freelancer tilføjes, **Then** står den nye freelancer som "Ikke sendt", og showet er igen klar til afsendelse.
+5. **Given** et show, der ikke skal bemandes (aflyst, fortid eller ikke sendt til produktionen), **When** nogen forsøger at godkende det (også ved at kalde systemet direkte), **Then** afvises det.
+
+---
+
+### User Story 3 - "Send mail" giver hver freelancer én mail per artist (Priority: P2)
+
+**Som** produktionsansvarlig **vil jeg** sende de godkendte shows til freelancerne med ét tryk og en personlig tekst, **så** hver freelancer får én samlet mail per artist i stedet for en mail per show.
+
+"Send mail" sender for alle godkendte shows for artisten, hvor en freelancer endnu ikke er spurgt. Hver freelancer får én mail med showene (dato, tid, venue, by, relation), svarfristen, den personlige tekst og et link til "Mine shows" for artisten. Freelancerne kan derefter se showene. Honorar står aldrig i mailen eller hos freelanceren.
+
+**Why this priority**: Mailen er det, der flytter arbejdet til freelancerne, men kræver US1 og US2.
+
+**Independent Test**: Godkend to shows med samme to freelancere og et tredje med én af dem. Send. Bekræft præcis to mails: den ene freelancer får tre shows, den anden to. Send igen: ingen nye mails.
+
+**Acceptance Scenarios**:
+
+1. **Given** godkendte shows, **When** den produktionsansvarlige trykker "Send mail", **Then** får hver freelancer på showene præcis én mail for artisten med de shows, freelanceren er på, og afsendelsen logges.
+2. **Given** en personlig tekst, **When** der sendes, **Then** står teksten øverst i hver mail.
+3. **Given** at intet godkendt show har en freelancer, der ikke er spurgt, **When** der sendes, **Then** afvises det med en forklaring, og ingen mails sendes.
+4. **Given** et show, der ikke er godkendt, **When** der sendes, **Then** kommer det ikke med, og dets freelancere kan ikke se det.
+5. **Given** en deaktiveret freelancer på et godkendt show, **When** der sendes, **Then** får den freelancer ingen mail.
+6. **Given** et sendt show, der får ændringer i en senere runde og sendes videre igen, **When** den produktionsansvarlige godkender og sender igen, **Then** bliver freelancerne spurgt igen, og deres tidligere svar gælder ikke længere.
+
+---
+
+### User Story 4 - Freelanceren ser sine shows og svarer ja eller nej, også for mange på én gang (Priority: P2)
+
+**Som** freelancer **vil jeg** se alle de shows, jeg er spurgt til, samlet eller per artist, og svare på dem enkeltvis eller mange på én gang, **så** jeg hurtigt kan melde tilbage og ikke mister arbejde på en forkert dato.
+
+Freelanceren logger ind med kode på mail (uden konto, som i 001) og ser "Mine shows": én liste i datoorden, der kan filtreres på artist. Hvert show har dato, tid, venue, by, artist, setup, relation, setlængde, scene, noter, svarfrist og freelancerens svar. Freelanceren vælger et eller flere shows og trykker "Kan" eller "Kan ikke". "Kan ikke" kræver en begrundelse. Et svar kan ændres.
+
+**Why this priority**: Svaret er hele formålet, men kræver en afsendelse (US3).
+
+**Independent Test**: Log ind som freelancer med tre shows for to artister. Filtrér på den ene artist. Vælg begge dens shows og svar "Kan". Vælg det tredje og svar "Kan ikke" uden begrundelse (afvist) og med begrundelse (gemt).
+
+**Acceptance Scenarios**:
+
+1. **Given** en freelancer med sendte shows, **When** freelanceren åbner "Mine shows", **Then** vises kun de shows, freelanceren er spurgt til, uden honorar eller breakeven.
+2. **Given** listen, **When** freelanceren vælger en artist, **Then** vises kun den artists shows, og valget står i URL'en, så mailens link åbner listen for artisten.
+3. **Given** flere valgte shows, **When** freelanceren svarer "Kan", **Then** gemmes svaret for hvert show med tidspunkt.
+4. **Given** valgte shows, **When** freelanceren svarer "Kan ikke" uden begrundelse, **Then** afvises det.
+5. **Given** et show, freelanceren ikke er spurgt til, et aflyst show eller en anden freelancers show, **When** freelanceren forsøger at svare eller se det (også ved at kalde systemet direkte), **Then** afvises det.
+6. **Given** en freelancer, der ikke har svaret, **When** fristen er overskredet, **Then** vises freelanceren som "Ledig (intet svar)" hos medarbejderne (constitution I).
+7. **Given** et sendt show, der senere er aflyst, **When** freelanceren åbner listen, **Then** står det som "Aflyst" uden svarmulighed.
+
+---
+
+### User Story 5 - En afvisning når den produktionsansvarlige og står i systemet (Priority: P3)
+
+**Som** produktionsansvarlig **vil jeg** få besked, når en freelancer ikke kan, med begrundelsen, og kunne se det senere, **så** jeg kan finde en afløser og vide, hvem der kan hvornår.
+
+Afviser en freelancer et eller flere shows i ét svar, får artistens produktionsansvarlige én mail per artist med alle de afviste shows og begrundelsen. Freelanceren står som kopi og svar-til, så de kan skrive sammen. Afvisningen står ved freelanceren på bemandingssiden og på freelancerens side hos medarbejderne, også efter at freelanceren er fjernet fra showet. Den produktionsansvarlige får desuden en notifikation som én opgave per artist, "Afvisninger: artist", med de afviste shows. Opgaven forsvinder, når den produktionsansvarlige trykker "Set".
+
+**Why this priority**: Afvisningen er undtagelsen, men uden den hænger processen.
+
+**Independent Test**: Lad en freelancer afvise tre shows for artist A og ét for artist B i ét svar. Bekræft præcis to mails (én til A's og én til B's produktionsansvarlige). Bekræft én opgave "Afvisninger" for A med tre shows og én for B. Tryk "Set" for A: opgaven forsvinder, og B's står. Fjern freelanceren fra et af A's shows: afvisningen står stadig på freelancerens side.
+
+**Acceptance Scenarios**:
+
+1. **Given** en freelancer, der afviser flere shows for samme artist i ét svar, **When** svaret gemmes, **Then** sendes én mail til artistens produktionsansvarlige med alle de afviste shows og begrundelsen, med freelanceren som kopi og svar-til.
+2. **Given** afviste shows for to artister i ét svar, **When** svaret gemmes, **Then** sendes én mail per artist.
+3. **Given** et svar "Kan", **When** det gemmes, **Then** sendes ingen mail.
+4. **Given** en afvisning, **When** en medarbejder åbner bemandingen eller freelancerens side, **Then** vises afvisningen med show, begrundelse og tidspunkt.
+5. **Given** en artist uden produktionsansvarlig, **When** en freelancer afviser, **Then** går mailen til den ansvarlige koordinator eller administratorerne.
+6. **Given** nye afvisninger for en artist, **When** den produktionsansvarlige åbner Opgaver, **Then** står der én opgave "Afvisninger: artist" med antallet af afviste shows, uanset hvor mange freelancere og svar de kommer fra.
+7. **Given** en opgave "Afvisninger", **When** den produktionsansvarlige trykker "Set", **Then** forsvinder opgaven, og det gemmes, hvem der så afvisningerne hvornår. Afvisningerne står stadig på bemandingssiden og freelancerens side.
+8. **Given** en set afvisning, **When** freelanceren afviser det samme show igen eller et nyt show for artisten, **Then** kommer opgaven igen med kun de nye afvisninger.
+
+### Edge Cases
+
+- Koordinatoren sender artisten videre, mens den produktionsansvarlige er midt i en bemanding. Shows fra runden, der allerede er godkendt, mister godkendelsen, fordi de kan være ændret, og venter igen.
+- En freelancer fjernes fra et show efter afsendelsen. Freelanceren kan ikke længere se showet. Den produktionsansvarlige giver selv besked; intet sendes automatisk (constitution I).
+- Showets freelancere opdateres til setuppets (002 FR-048). Freelancere, der stadig er på showet med samme relation, beholder deres svar.
+- Et show uden freelancere kan godkendes, men giver ingen mail.
+- Mailen fejler. Afsendelsen er gemt, og freelanceren ser showene ved login; fejlen logges.
+- Den produktionsansvarlige deaktiveres. Artisten har så ingen produktionsansvarlig, og opgaven går til koordinatoren som "Vælg produktionsansvarlig".
+- En freelancer afviser, og den produktionsansvarlige har siden åben. "Set" markerer kun de afvisninger, siden viste, så en ny afvisning ikke forsvinder uset.
+- En freelancer slettes (GDPR, 001). Svar og afvisninger slettes med freelanceren.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Produktionsansvarlig**
+
+- **FR-001**: Hver artist MUST kunne have højst én produktionsansvarlig, som er en aktiv medarbejder. Interne MUST kunne vælge og skifte den på artistens redigeringsside. Skiftet MUST logges med hvem og hvornår. En deaktiveret produktionsansvarlig regnes som ingen.
+- **FR-002**: Når koordinatoren sender en artist videre i ugens runde (002 FR-049, også ved godkendelse af trin 5), MUST artistens shows med ændringer sendt i runden sendes til produktionen. En eventuel tidligere godkendelse af freelancerne på de shows MUST fjernes, så de godkendes igen.
+- **FR-003**: Et show MUST bemandes, når det er sendt til produktionen, ikke er aflyst og har startdato i dag eller senere.
+
+**Godkendelse og afsendelse**
+
+- **FR-004**: Interne MUST kunne se en artists shows til bemanding med showets freelancere, relation, svar og status per show: "Til godkendelse" (ikke godkendt), "Klar til afsendelse" (godkendt, og mindst én aktiv freelancer er ikke spurgt) eller "Sendt".
+- **FR-005**: Interne MUST kunne godkende freelancerne på ét eller flere shows for én artist ad gangen. Kun shows, der skal bemandes (FR-003), MUST kunne godkendes. Godkendelsen MUST gemmes med hvem og hvornår.
+- **FR-006**: Freelancerne på et show MUST kunne ændres som i 002 FR-054 og for hele setuppet som i 002 FR-048. En freelancer, der tilføjes et godkendt show, MUST stå som "Ikke sendt". En opdatering til setuppets freelancere MUST bevare svar og afsendelse for freelancere, der bliver på showet med samme relation.
+- **FR-007**: "Send mail" MUST for én artist spørge alle aktive freelancere på artistens godkendte shows, der skal bemandes, og som ikke er spurgt, siden showet sidst blev sendt til produktionen. Hver freelancer MUST få præcis én mail per afsendelse med sine shows for artisten (dato, tid, venue, by, relation), svarfristen, den produktionsansvarliges valgfrie personlige tekst (højst 2000 tegn) og et link til "Mine shows" filtreret på artisten. Mailen MUST ikke indeholde honorar, breakeven eller login-oplysninger. Er der ingen at spørge, MUST "Send mail" afvises med 409. Afsendelsen MUST logges.
+- **FR-008**: Mails MUST sendes efter, at afsendelsen er gemt, så en fejlet mail aldrig ruller arbejdet tilbage (som 002).
+
+**Freelancerens svar**
+
+- **FR-009**: Freelancere MUST kun kunne se de shows, de er spurgt til og stadig er på. Listen MUST vise dato, tid, venue, by, artist, setup, relation, setlængde, scene, noter, svarfrist, svar og om showet er aflyst, og MUST aldrig vise honorar eller breakeven (constitution I). Den MUST kunne filtreres på artist.
+- **FR-010**: Freelancere MUST kunne svare "Kan" eller "Kan ikke" for ét eller flere af deres shows i ét svar (højst 500). "Kan ikke" MUST have en begrundelse på 1–500 tegn. Et svar MUST kunne ændres. Serveren MUST afvise hele svaret, hvis et af showene ikke er freelancerens, ikke er spurgt eller er aflyst.
+- **FR-011**: Svarfristen MUST være 3 arbejdsdage efter spørgsmålet, kl. 16:00 dansk tid (som 002 FR-029). En freelancer uden svar efter fristen MUST vises som "Ledig (intet svar)" (constitution I).
+- **FR-012**: Et svar MUST kun gælde det seneste spørgsmål. Spørges freelanceren igen (US3 scenarie 6), står freelanceren som "Afventer svar", og det gamle svar bevares som historik.
+
+**Afvisninger**
+
+- **FR-013**: Et svar med afvisninger MUST give én mail per artist til artistens produktionsansvarlige, med alle afviste shows fra svaret og begrundelsen, og med freelanceren som kopi og svar-til. Uden produktionsansvarlig går mailen til den ansvarlige koordinator eller administratorerne. Et svar uden afvisninger giver ingen mail.
+- **FR-014**: Afvisninger MUST bevares, også når freelanceren fjernes fra showet, og MUST vises med show, begrundelse og tidspunkt på bemandingssiden og på freelancerens side hos medarbejderne.
+
+**Opgaver**
+
+- **FR-015**: Interne MUST have én opgave "Bemanding" per artist med shows, der skal bemandes, og som er til godkendelse eller klar til afsendelse. Den ansvarlige er artistens produktionsansvarlige. Uden en er opgaven "Vælg produktionsansvarlig" hos den ansvarlige koordinator eller administratorerne. Fristen er 2 arbejdsdage efter den ældste afsendelse til produktionen, der venter.
+- **FR-019**: Afvisninger, der ikke er set, MUST give én notifikation per artist som opgave, "Afvisninger: artist", med antallet af afviste shows, hos samme ansvarlige som FR-015. Fristen er 1 arbejdsdag efter den ældste afvisning, der ikke er set. Interne MUST kunne trykke "Set" for artisten, hvilket markerer præcis de viste afvisninger som set med hvem og hvornår. En ny afvisning (også af det samme show) er ikke set.
+
+**Adgang og sikkerhed**
+
+- **FR-016**: Kun interne MUST kunne vælge produktionsansvarlig, se bemanding, godkende og sende. Kun freelancere MUST kunne se "Mine shows" og svare, og kun for sig selv. Serveren MUST håndhæve det for hver forespørgsel.
+- **FR-017**: Valg af produktionsansvarlig, godkendelse, afsendelse, svar og "Set" MUST logges som hændelser med hvem og hvornår.
+- **FR-018**: Svar og afvisninger er persondata om freelanceren og MUST slettes med freelanceren (001, GDPR).
+
+### Rettigheder
+
+| Handling | Administrator | Medarbejder | Freelancer |
+|----------|---------------|-------------|------------|
+| Vælge produktionsansvarlig for en artist | Ja | Ja | Nej |
+| Se bemanding, godkende freelancere og sende mail | Ja | Ja | Nej |
+| Markere afvisninger som set | Ja | Ja | Nej |
+| Se egne shows og svare | Nej | Nej | Ja, kun egne |
+
+### Key Entities *(include if feature involves data)*
+
+- **Artist** (udvidet): Har højst én produktionsansvarlig (medarbejder).
+- **Show** (udvidet): Hvornår det sidst blev sendt til produktionen, og hvem der godkendte freelancerne hvornår.
+- **Showets freelancer** (udvidet): Hvornår freelanceren sidst blev spurgt.
+- **Svar**: En freelancers svar på et show: "Kan" eller "Kan ikke", begrundelse og tidspunkt, og for en afvisning hvem der så den hvornår. Bevares, når freelanceren fjernes fra showet.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: En freelancer på 10 shows for samme artist får præcis 1 mail ved én afsendelse.
+- **SC-002**: En produktionsansvarlig kan godkende og sende en artists uge med 20 shows på under 5 minutter.
+- **SC-003**: En freelancer kan svare på 10 shows med 3 handlinger (filtrér, vælg alle, svar).
+- **SC-004**: 100 % af afvisninger har en begrundelse og står hos medarbejderne, også efter at freelanceren er fjernet fra showet.
+- **SC-005**: 100 % af forsøgene på at se honorar, andre freelanceres shows eller ikke-sendte shows som freelancer, og alle forsøg på at bemande som freelancer, afvises af serveren.
+- **SC-006**: 100 % af shows, der venter på bemanding, har en synlig ansvarlig og en frist.
+
+## Assumptions
+
+- **Freelancerlogin er 001's kode på mail.** Linket i mailen fører til "Mine shows" efter login og bærer ingen token, så constitution III's krav til links (uforudsigelige, tidsbegrænsede, kun egne datoer) opfyldes af koden og sessionen.
+- **"Sendt videre" i runden er overdragelsen til produktionen.** Koordinatorens OK på agentens tjek og rettelser er trin 5; agentrettelser rettes i SystemOne parallelt (002, BPMN).
+- **Ledig efter fristen er kun en visning.** Systemet ændrer ikke svaret og sender ingen påmindelser.
+- **En fjernet freelancer får ikke automatisk besked.** Den produktionsansvarlige ringer eller skriver selv (constitution I).
+- **Uden for scope**: tourplan-PDF og weblink til band og crew (F16, F17), påmindelser, honorar til freelancere og statistik over svar.
+- **Sprog.** Brugerfladen og mails er på dansk.
