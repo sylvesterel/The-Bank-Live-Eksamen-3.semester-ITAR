@@ -1,138 +1,89 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api.js';
-import { dateText, dueText, place, weekday } from '../format.js';
-import AddShowFreelancer, { SwapRow } from './AddShowFreelancer.jsx';
-import { MemberAnswer } from './AnswerState.jsx';
-import FreelancersDiff from './FreelancersDiff.jsx';
-import Button, { quietLink } from './Button.jsx';
+import { dateText, dueText, place, weekday, who } from '../format.js';
+import { useRun } from '../useList.js';
+import Button from './Button.jsx';
+import ErrorText from './ErrorText.jsx';
 import Notice from './Notice.jsx';
-import Table from './Table.jsx';
+import ShowMembers from './ShowMembers.jsx';
+import Tag from './Tag.jsx';
 
-// Showets trin hos den produktionsansvarlige. Kun en afvisning er alert, fordi den kræver en afløser (FR-015); et show,
-// der venter, er arbejde, ikke en fejl.
-const showStates = {
-  approve: { label: 'Til godkendelse', className: 'border border-dashed border-ink' },
-  send: { label: 'Klar til afsendelse', className: 'border border-ink' },
-  replace: { label: 'Find afløser', className: 'bg-alert' },
-  sent: { label: 'Sendt', className: 'bg-mint' },
+// Showets trin hos den produktionsansvarlige. Kun "Find afløser" er handling (alert), fordi en freelancer har sagt nej
+// (FR-015); et show, der venter, er arbejde, ikke en fejl. Står også på showsiden.
+export const showStates = {
+  approve: { label: 'Til godkendelse', look: 'waiting' },
+  send: { label: 'Klar til afsendelse', look: 'ready' },
+  replace: { label: 'Find afløser', look: 'action' },
+  sent: { label: 'Sendt', look: 'done' },
 };
+
+export function StaffingState({ state }) {
+  const { label, look } = showStates[state];
+  return <Tag look={look}>{label}</Tag>;
+}
 
 // Det, den produktionsansvarlige skal vide om showet for at vælge folk (FR-024); honoraret hører ikke til her.
 const details = (show) => [show.setLength, show.stage, show.setupText, show.systemoneStatus, show.notes].filter(Boolean).join(' · ');
 
-const who = (user) => user?.name ?? 'en slettet bruger';
+export const showAnchor = (id) => `show-${id}`;
 
-// Et show med sine freelancere. Freelancerne rettes her som på showsiden (002 FR-054); setuppet rettes på artistsiden.
-export default function StaffingShow({ show, run, onApprove, from }) {
+// Et show med sine freelancere. Fejl og kvittering står på kortet, ved den handling der gav dem.
+export default function StaffingShow({ artistId, show, reload, from }) {
   const [notice, setNotice] = useState('');
-  const [swapping, setSwapping] = useState(null);
+  const { run, error } = useRun(reload);
   const { pathname } = useLocation();
-  const look = showStates[show.state];
+  const done = (text) => setNotice(text);
 
-  async function accept(m) {
+  async function approve() {
     setNotice('');
-    const ok = await run(() => api(`/api/shows/${show.id}/freelancers/${m.freelancerId}/accept`, { method: 'POST' }));
-    if (ok) setNotice(`${m.name} står som "Kan".`);
-  }
-
-  async function remove(m) {
-    setNotice('');
-    const ok = await run(() => api(`/api/shows/${show.id}/freelancers/${m.freelancerId}`, { method: 'DELETE' }));
-    if (ok) setNotice(`${m.name} er fjernet fra showet.`);
+    const ok = await run(() => api(`/api/artists/${artistId}/staffing/approve`, { method: 'POST', body: { showIds: [show.id] } }));
+    if (ok) setNotice('Showet er godkendt og kommer med i næste mail.');
   }
 
   return (
-    <section aria-label={`${dateText(show.startDate, show.endDate)} ${place(show)}`} className="flex flex-col gap-4 border border-ink bg-paper p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 normal-case">
+    <section
+      id={showAnchor(show.id)}
+      aria-label={`${dateText(show.startDate, show.endDate)} ${place(show)}`}
+      className="flex scroll-mt-5 flex-col gap-4 border border-ink bg-paper p-5"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1 normal-case">
           {/* Brødkrummen på showet fører tilbage hertil, ikke til showlisten */}
-          <Link to={`/shows/${show.id}`} state={{ from: [pathname, from] }} className="font-display text-lg font-semibold hover:bg-mint">
+          <Link to={`/shows/${show.id}`} state={{ from: [pathname, from] }} className="self-start font-display text-lg font-semibold hover:bg-mint">
             {weekday(show.startDate, show.endDate)} {dateText(show.startDate, show.endDate)}
           </Link>
-          <span>{[show.timeText, place(show)].filter(Boolean).join(' · ')}</span>
-          <span className="text-muted">{show.setupName}</span>
+          <span>{[show.timeText, place(show), show.setupName].filter(Boolean).join(' · ')}</span>
+          {details(show) && <span className="max-w-prose text-muted">{details(show)}</span>}
         </div>
-        <div className="flex items-center gap-3">
-          <span className={`px-1.5 py-0.5 text-label whitespace-nowrap ${look.className}`}>{look.label}</span>
+        <div className="flex flex-col items-end gap-2">
+          <StaffingState state={show.state} />
           {show.state === 'approve' && (
-            // Sekundær, så "Godkend alle" øverst er sidens eneste primære handling (ui-guidelines)
-            <Button variant="ghost" size="sm" onClick={() => onApprove([show.id])}>
-              Godkend <span aria-hidden="true">→</span>
+            // Sekundær, så "Godkend alle" øverst er sidens eneste primære handling
+            <Button variant="ghost" size="sm" onClick={approve}>
+              Godkend freelancere <span aria-hidden="true">→</span>
             </Button>
+          )}
+          {show.approvedAt && (
+            <span className="text-muted normal-case">
+              Godkendt {dueText(show.approvedAt)} af {who(show.approvedBy)}
+            </span>
           )}
         </div>
       </header>
-      {details(show) && <p className="max-w-prose normal-case">{details(show)}</p>}
-      {show.approvedAt && (
-        <p className="text-muted normal-case">
-          Godkendt {dueText(show.approvedAt)} af {who(show.approvedBy)}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
       <Notice>{notice}</Notice>
-      <FreelancersDiff show={show} run={run} onSynced={setNotice} />
-      {show.members.length === 0 ? (
-        <p className="text-muted normal-case">Der er ingen freelancere på showet.</p>
-      ) : (
-        <Table label="Freelancere på showet" headers={['Navn', 'Relation', 'Svar', '']} fixed>
-          {show.members.map((m) => (
-            <Fragment key={m.freelancerId}>
-              <tr className="normal-case">
-                <td className="font-medium">
-                  <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
-                    {m.name}
-                  </Link>
-                  {!m.isActive && <span className="text-muted"> (deaktiveret)</span>}
-                </td>
-                <td>{m.relation}</td>
-                <td>
-                  <MemberAnswer member={m} />
-                </td>
-                <td className="text-right">
-                  <span className="flex justify-end gap-4">
-                    {/* "Kan" for freelanceren, fx efter et opkald, uden at spørge (FR-027) */}
-                    {m.state !== 'accepted' && (
-                      <button type="button" className={quietLink} onClick={() => accept(m)}>
-                        Kan<span className="sr-only"> registreres for {m.name}</span>
-                      </button>
-                    )}
-                    <button type="button" className={quietLink} onClick={() => setSwapping(m.freelancerId)}>
-                      Skift<span className="sr-only"> {m.name}</span>
-                    </button>
-                    <button type="button" className={quietLink} onClick={() => remove(m)}>
-                      Fjern<span className="sr-only"> {m.name} fra showet</span>
-                    </button>
-                  </span>
-                </td>
-              </tr>
-              {swapping === m.freelancerId && (
-                <SwapRow colSpan={4} show={show} member={m} run={run} onDone={setNotice} onClose={() => setSwapping(null)} />
-              )}
-            </Fragment>
-          ))}
-        </Table>
-      )}
-      {show.formerDeclines.length > 0 && (
-        <ul className="flex flex-col gap-1 text-muted normal-case">
-          {show.formerDeclines.map((d) => (
-            <li key={d.freelancerId}>
-              {d.name} kunne ikke ({dueText(d.answeredAt)}): "{d.reason}"
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* En spurgt freelancer, der er fjernet, får besked med næste "Send mail" (FR-020), så den venter stille her. */}
-      {show.removals.length > 0 && (
-        <ul className="flex flex-col gap-1 normal-case">
-          {show.removals.map((r) => (
-            <li key={r.freelancerId}>
-              <span className="border border-dashed border-ink px-1.5 py-0.5 text-label uppercase">Fjernet</span> {r.name} får besked
-              ved næste afsendelse
-            </li>
-          ))}
-        </ul>
-      )}
-      <AddShowFreelancer show={show} run={run} onAdded={setNotice} />
+      <ShowMembers
+        show={show}
+        members={show.members}
+        formerDeclines={show.formerDeclines}
+        removals={show.removals}
+        run={(request) => {
+          setNotice('');
+          return run(request);
+        }}
+        onDone={done}
+      />
     </section>
   );
 }

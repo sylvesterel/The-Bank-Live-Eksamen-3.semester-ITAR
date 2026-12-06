@@ -88,7 +88,7 @@ export default function ShowTable({ label, shows }) {
                     {/* Et show taget ud af runden får ikke sine ændringer gennemgået, så de står ikke som mærker. */}
                     <Badges show={s.sendExcludedAt ? { ...s, badges: [] } : s} />
                     {s.sendExcludedAt && <Mark title="Showet er taget ud af ugens runde">Sendes ikke ud</Mark>}
-                    {s.freelancersEdited && <Mark title="Freelancerne er ændret manuelt på showet">Manuel bemanding</Mark>}
+                    {s.freelancersEdited && <Mark title="Freelancerne er ændret manuelt på showet">Ændret manuelt</Mark>}
                   </div>
                 </td>
               </tr>

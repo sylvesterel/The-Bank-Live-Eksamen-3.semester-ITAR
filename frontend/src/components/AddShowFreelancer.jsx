@@ -61,13 +61,13 @@ function AddForm({ show, run, onAdded, onClose, replacing = null }) {
     );
     if (!ok) return;
     onClose();
-    onAdded(replacing ? `${chosen.name} har erstattet ${replacing.name} som ${relation}.` : `${chosen.name} er tilføjet showet som ${relation}.`);
+    onAdded(replacing ? `${replacing.name} er skiftet ud med ${chosen.name} som ${relation}. ${chosen.name} står som "Kan".` : `${chosen.name} er tilføjet showet som ${relation}.`);
   }
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-5 normal-case">
       <Field
-        label={replacing ? `Erstat ${replacing.name} med` : 'Freelancer'}
+        label={replacing ? `Skift ${replacing.name} ud med` : 'Freelancer'}
         name="freelancer"
         list={`freelancers-${show.id}`}
         required
@@ -80,12 +80,12 @@ function AddForm({ show, run, onAdded, onClose, replacing = null }) {
         ))}
       </datalist>
       <Field
-        label="Relation"
+        label="Rolle"
         name="relation"
         required
         maxLength={100}
         pattern=".*\S.*"
-        placeholder="Fx Afløser"
+        placeholder="Fx Trommeslager"
         defaultValue={replacing?.relation}
       />
       <div className="flex gap-2">

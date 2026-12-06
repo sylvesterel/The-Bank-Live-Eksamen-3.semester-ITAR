@@ -1,76 +1,113 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import Button, { textLink } from '../components/Button.jsx';
+import Confirm from '../components/Confirm.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import Notice, { NavigationNotice } from '../components/Notice.jsx';
-import PageHead from '../components/PageHead.jsx';
 import OutOfSync from '../components/OutOfSync.jsx';
+import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
 import SetupMembers from '../components/SetupMembers.jsx';
-import StaffingShow from '../components/StaffingShow.jsx';
+import StaffingShow, { showAnchor, StaffingState } from '../components/StaffingShow.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { dateText, dueText, place, plural } from '../format.js';
 import useList from '../useList.js';
 
-// Notifikationen om afvisninger. "Set" sender præcis de viste, så en afvisning, der kom imens, ikke forsvinder uset.
+// Afvisningerne kræver en afløser, så de står øverst med vej til showet. "Markér som set" sender præcis de viste, så en
+// afvisning, der kom imens, ikke forsvinder uset (FR-019).
 function Declines({ declines, onSeen }) {
   if (declines.length === 0) return null;
   return (
     <Section title="Nye afvisninger">
       <ul className="flex flex-col gap-2 normal-case">
         {declines.map((d) => (
-          <li key={`${d.showId}-${d.freelancerId}`}>
-            <span className="font-medium">{d.name}</span> kan ikke {dateText(d.startDate, d.endDate)}, {place(d)}: "{d.reason}"
-            <span className="text-muted"> · {dueText(d.answeredAt)}</span>
+          <li key={`${d.showId}-${d.freelancerId}-${d.answeredAt}`}>
+            <span className="font-medium">{d.name}</span> kan ikke{' '}
+            <a href={`#${showAnchor(d.showId)}`} className={textLink}>
+              {dateText(d.startDate, d.endDate)}, {place(d)}
+            </a>
+            : "{d.reason}"<span className="text-muted"> · {dueText(d.answeredAt)}</span>
           </li>
         ))}
       </ul>
       <Button variant="ghost" size="sm" className="self-start" onClick={onSeen}>
-        Set <span aria-hidden="true">✓</span>
+        Markér som set <span aria-hidden="true">✓</span>
       </Button>
     </Section>
   );
 }
 
-// Én mail per freelancer for alle godkendte shows; den produktionsansvarliges egen tekst står øverst (constitution I).
-// Fjernelser sendes uanset godkendelse, fordi freelanceren allerede er taget af showet (FR-020).
-// Højst én sort primær ad gangen (ui-guidelines): mens der er shows til godkendelse, er "Godkend alle" den.
-function Send({ artistId, shows, primary, run, onSent }) {
-  const asked = shows.filter((s) => s.state !== 'approve').flatMap((s) => s.members.filter((m) => m.isActive && m.state === 'unsent'));
-  const waiting = new Set([...asked, ...shows.flatMap((s) => s.removals)].map((m) => m.freelancerId));
-  if (waiting.size === 0) return null;
+// Hvem næste mail går til: spurgte på godkendte shows og fjernede (FR-007, FR-020). To med samme navn får mailen med.
+function recipients(shows) {
+  const people = new Map();
+  for (const s of shows) {
+    if (s.state !== 'approve') for (const m of s.members) if (m.isActive && m.state === 'unsent') people.set(m.freelancerId, m);
+    for (const r of s.removals) people.set(r.freelancerId, r);
+  }
+  const all = [...people.values()];
+  const twice = (p) => all.filter((o) => o.name === p.name).length > 1;
+  return all.map((p) => (twice(p) ? `${p.name} (${p.email})` : p.name)).sort((a, b) => a.localeCompare(b, 'da'));
+}
 
-  async function submit(event) {
-    event.preventDefault();
-    const message = new FormData(event.currentTarget).get('message').trim();
+// Én mail per freelancer for alle godkendte shows; den produktionsansvarliges egen tekst står øverst (constitution I).
+// Afsendelsen kan ikke fortrydes, så den bekræftes med modtagerne, og det, der ikke kommer med, siges.
+function Send({ artistId, shows, run, onSent }) {
+  const [confirming, setConfirming] = useState(false);
+  const names = recipients(shows);
+  const unapproved = shows.filter((s) => s.state === 'approve').length;
+  if (names.length === 0) return null;
+
+  async function send(form) {
+    setConfirming(false);
+    const message = new FormData(form).get('message').trim();
     let result;
     const ok = await run(async () => {
       result = await api(`/api/artists/${artistId}/staffing/send`, { method: 'POST', body: message ? { message } : {} });
     });
     const removed = result?.removed ? ` og ${plural(result.removed, 'fjernelse', 'fjernelser')}` : '';
-    if (ok) onSent(`Sendt til ${plural(result.freelancers, 'freelancer', 'freelancere')} om ${plural(result.shows, 'show', 'shows')}${removed}.`);
+    if (ok) onSent(`Mail sendt til ${plural(result.freelancers, 'freelancer', 'freelancere')} om ${plural(result.shows, 'show', 'shows')}${removed}.`);
   }
 
   return (
-    <Section title="Send mail">
-      <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5">
-        <Field as="textarea" label="Personlig tekst (valgfri)" name="message" rows={3} maxLength={2000} />
-        <Button type="submit" variant={primary ? 'primary' : 'ghost'} className="self-start">
-          Send mail til {plural(waiting.size, 'freelancer', 'freelancere')} <span aria-hidden="true">→</span>
-        </Button>
+    <section id="send" className="flex scroll-mt-5 flex-col gap-5 border border-ink bg-paper p-7">
+      <h2 className="font-display text-2xl font-semibold tracking-display normal-case">Send mail til freelancerne</h2>
+      <p className="max-w-prose leading-relaxed normal-case">
+        {plural(names.length, 'freelancer', 'freelancere')} får én mail med alle deres shows og et link til at svare:{' '}
+        {names.join(', ')}.
+        {unapproved > 0 && (
+          <span className="text-muted"> {plural(unapproved, 'show', 'shows')} til godkendelse kommer ikke med.</span>
+        )}
+      </p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setConfirming(true);
+        }}
+        className="flex max-w-2xl flex-col gap-5"
+      >
+        <Field as="textarea" label="Personlig tekst øverst i mailen (valgfri)" name="message" rows={3} maxLength={2000} />
+        {confirming ? (
+          <Confirm verb="Send" onConfirm={(event) => send(event.currentTarget.form)} onCancel={() => setConfirming(false)}>
+            Send mail til {plural(names.length, 'freelancer', 'freelancere')} nu? Det kan ikke fortrydes.
+          </Confirm>
+        ) : (
+          <Button type="submit" className="self-start">
+            Send mail til {plural(names.length, 'freelancer', 'freelancere')} <span aria-hidden="true">→</span>
+          </Button>
+        )}
       </form>
-    </Section>
+    </section>
   );
 }
 
-// Setuppets freelancere rettes her midt i godkendelsen (FR-006), med samme komponenter som artistsiden. Sammenfoldet, fordi
-// det sker sjældnere end ændringer på det enkelte show. Bemandingen hentes igen, når et setup eller showene ændres.
+// Setuppets freelancere rettes her midt i godkendelsen (FR-006), med samme komponenter som artistsiden. Sammenfoldet,
+// fordi det sker sjældnere end ændringer på det enkelte show. Bemandingen hentes igen, når et setup ændres.
 function Setups({ artistId, onChanged, staffing }) {
   const { list: artist, error, run, load } = useList(`/api/artists/${artistId}`);
-  // En opdatering af ét show ændrer artistens tal, så de hentes igen, hver gang bemandingen er hentet igen
+  // En ændring af et show ændrer artistens tal, så de hentes igen, hver gang bemandingen er hentet igen
   useEffect(() => {
     load();
   }, [staffing, load]);
@@ -79,7 +116,6 @@ function Setups({ artistId, onChanged, staffing }) {
     if (ok) await onChanged();
     return ok;
   };
-  // Masseopdateringen står synligt over listen: den springer manuelt ændrede shows over, som får en notits per show
   return (
     <>
       {artist && <OutOfSync artist={artist} run={runAndReload} />}
@@ -98,49 +134,78 @@ function Setups({ artistId, onChanged, staffing }) {
   );
 }
 
-// Nye er det, der venter på den produktionsansvarlige (godkend, send eller find afløser); sendt er færdigt, indtil
-// nogen svarer nej. Valget står i URL'en, så det overlever navigation (002 FR-045).
+// "Kræver handling" er det, der venter på den produktionsansvarlige, med afløserne først, fordi en freelancer har sagt
+// nej. Valget står i URL'en, så det overlever navigation (002 FR-045).
+const order = { replace: 0, approve: 1, send: 2, sent: 3 };
 const views = [
-  { id: 'nye', label: 'Nye', shows: (s) => s.state !== 'sent' },
+  { id: 'handling', label: 'Kræver handling', shows: (s) => s.state !== 'sent' },
   { id: 'sendt', label: 'Sendt', shows: (s) => s.state === 'sent' },
   { id: 'alle', label: 'Alle', shows: () => true },
 ];
 
+function Summary({ shows }) {
+  return Object.keys(order)
+    .map((state) => [state, shows.filter((s) => s.state === state).length])
+    .filter(([, n]) => n > 0)
+    .map(([state, n]) => (
+      <span key={state} className="flex items-center gap-1.5">
+        <span className="font-medium">{n}</span>
+        <StaffingState state={state} />
+      </span>
+    ));
+}
+
 export default function StaffingPage() {
   const { artistId } = useParams();
+  const { hash, state } = useLocation();
   const { list: data, error, run, load } = useList(`/api/artists/${artistId}/staffing`);
   const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const view = views.find((v) => v.id === params.get('vis')) ?? views[0];
   const shows = data?.shows ?? [];
-  const shown = shows.filter(view.shows);
+  const shown = shows.filter(view.shows).sort((a, b) => (view.id === 'handling' ? order[a.state] - order[b.state] : 0));
   const toApprove = shows.filter((s) => s.state === 'approve');
   const name = data?.artist.name ?? 'Artist';
+
+  // Et link til et bestemt show (fra showsiden eller en afvisning) ruller dertil, når showene er hentet
+  const loaded = Boolean(data);
+  useEffect(() => {
+    if (loaded && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [loaded, hash]);
 
   async function approve(showIds) {
     setNotice('');
     const ok = await run(() => api(`/api/artists/${artistId}/staffing/approve`, { method: 'POST', body: { showIds } }));
-    if (ok) setNotice(`${plural(showIds.length, 'show', 'shows')} er godkendt.`);
+    if (ok) setNotice(`${plural(showIds.length, 'show', 'shows')} er godkendt og kommer med i næste mail.`);
   }
 
   async function seen() {
+    setNotice('');
     const declines = data.declines.map(({ showId, freelancerId, answeredAt }) => ({ showId, freelancerId, answeredAt }));
     if (await run(() => api(`/api/artists/${artistId}/staffing/declines/seen`, { method: 'POST', body: { declines } }))) {
       setNotice('Afvisningerne er markeret som set.');
     }
   }
 
+  const sending = data && recipients(shows).length > 0;
+
   return (
     <>
       <PageHead
-        crumbs={[['/opgaver', 'Opgaver']]}
-        title={`Bemanding: ${name}`}
+        crumbs={[state?.from ?? ['/bemanding', 'Bemanding']]}
+        title={name}
         action={
-          toApprove.length > 0 && (
+          toApprove.length > 0 ? (
             // Kun de viste, så et show, der kom til imens, aldrig bliver godkendt uset
             <Button onClick={() => approve(toApprove.map((s) => s.id))}>
               Godkend alle ({toApprove.length}) <span aria-hidden="true">→</span>
             </Button>
+          ) : (
+            sending && (
+              <Button as="a" href="#send">
+                Til afsendelse <span aria-hidden="true">↓</span>
+              </Button>
+            )
           )
         }
         meta={
@@ -148,10 +213,15 @@ export default function StaffingPage() {
             <>
               <span>
                 <span className="text-label text-muted uppercase">Produktionsansvarlig </span>
-                {data.artist.production?.name ?? 'Ingen'}
+                {data.artist.production?.name ?? (
+                  <Link to={`/artister/${artistId}/rediger`} className={textLink}>
+                    Vælg →
+                  </Link>
+                )}
               </span>
+              <Summary shows={shows} />
               <Link to={`/artister/${artistId}`} className={textLink}>
-                Artist →
+                Artistside →
               </Link>
             </>
           )
@@ -162,23 +232,37 @@ export default function StaffingPage() {
       <ErrorText>{error}</ErrorText>
       {!data && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {data && <Declines declines={data.declines} onSeen={seen} />}
-      {data && <Send artistId={artistId} shows={shows} primary={toApprove.length === 0} run={run} onSent={setNotice} />}
       {data && <Setups artistId={artistId} onChanged={load} staffing={data} />}
       {data && shows.length > 0 && (
         <Tabs
           label="Shows"
           value={view.id}
-          onChange={(id) => setParams(id === 'nye' ? {} : { vis: id })}
+          onChange={(id) => setParams(id === 'handling' ? {} : { vis: id })}
           tabs={views.map((v) => ({ id: v.id, label: `${v.label} (${shows.filter(v.shows).length})` }))}
         />
       )}
-      {data && shows.length === 0 && <EmptyState>Der er ingen kommende shows til bemanding for {name}.</EmptyState>}
+      {data && shows.length === 0 && (
+        <EmptyState>
+          {name} har ingen kommende shows til bemanding. Shows kommer hertil, når koordinatoren sender artisten til
+          produktion i ugens runde.
+        </EmptyState>
+      )}
       {data && shows.length > 0 && shown.length === 0 && (
-        <EmptyState>{view.id === 'nye' ? `Alt for ${name} er sendt til freelancerne.` : 'Ingen shows her endnu.'}</EmptyState>
+        <EmptyState>{view.id === 'handling' ? `Alt for ${name} er sendt til freelancerne. Svarene står under "Sendt".` : 'Ingen shows her.'}</EmptyState>
       )}
       {shown.map((show) => (
-        <StaffingShow key={show.id} show={show} run={run} onApprove={approve} from={`Bemanding: ${name}`} />
+        <StaffingShow key={show.id} artistId={artistId} show={show} reload={load} from={name} />
       ))}
+      {data && <Send
+          artistId={artistId}
+          shows={shows}
+          run={run}
+          onSent={(text) => {
+            // Afsendelsen forsvinder, når alt er sendt, så kvitteringen øverst skal ses
+            setNotice(text);
+            window.scrollTo({ top: 0 });
+          }}
+        />}
     </>
   );
 }

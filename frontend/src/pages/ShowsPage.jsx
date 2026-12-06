@@ -54,7 +54,7 @@ export default function ShowsPage() {
           </label>
           <label className="flex cursor-pointer items-center gap-2">
             <input type="checkbox" checked={edited} onChange={(event) => setFilter('freelancere', event.target.checked ? 'manuelt' : '')} />
-            <span className="text-label text-muted">Kun manuelt ændrede freelancere</span>
+            <span className="text-label text-muted">Kun shows ændret manuelt</span>
           </label>
         </div>
 
@@ -62,7 +62,7 @@ export default function ShowsPage() {
         {shows?.length === 0 && (
           <EmptyState>
             {edited
-              ? 'Ingen shows har manuelt ændrede freelancere.'
+              ? 'Ingen shows har freelancere, der er ændret manuelt.'
               : artistId
                 ? 'Artisten har ingen shows.'
                 : 'Der er ingen shows endnu. Importér et udtræk fra SystemOne.'}
