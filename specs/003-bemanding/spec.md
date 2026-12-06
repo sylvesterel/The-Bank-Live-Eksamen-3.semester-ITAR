@@ -60,6 +60,10 @@
 - Q: Hvordan skelnes nye shows fra gamle i bemandingen? → A: Faner: "Nye" (til godkendelse, klar til afsendelse, find afløser), "Sendt" og "Alle", som standard "Nye" (FR-029).
 - Q: Freelancer-login beholdt mailen i kodefeltet. → A: Rodårsag: de to trin genbrugte det samme input-felt. De er nu to formularer.
 
+### Session 2026-12-06 (6): Opdatér til setuppet fra bemandingen
+
+- Q: Skal den produktionsansvarlige kunne opdatere freelancerne til setuppet, mens de godkender? → A: Ja. Masseopdateringen står synligt over listen, og hvert show, der afviger fra setuppet, viser forskellen og kan opdateres alene, som på showsiden. Et manuelt ændret show springes over af masseopdateringen og får en notits med hvem og hvornår, og det kan overrules med en bekræftelse (FR-030).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Artisten har en produktionsansvarlig, og sendte artister går til produktionen (Priority: P1)
@@ -254,6 +258,8 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **FR-027**: Interne MUST kunne registrere "Kan" for en freelancer på et show uden at spørge. En freelancer, der ikke er spurgt, regnes som spurgt, ser showet og får ingen mail om det. Svaret MUST gemmes med hvem der registrerede det, og det MUST vises.
 - **FR-028**: Hver mail med shows at svare på MUST have et link med et uforudsigeligt token (32 tilfældige bytes; kun en hash gemmes), der uden login viser og kun kan besvare den freelancers shows, som freelanceren manglede at svare på, da mailen blev sendt, på tværs af artister. Et nyt link MUST erstatte freelancerens ubrugte links. Linket MUST udløbe, når svaret er registreret, og senest efter 7 dage, og forespørgsler MUST være rate-limited. Et brugt, udløbet eller erstattet link MUST bede om login. Svaret gælder alle linkets shows på én gang og behandles som FR-010 og FR-013. Mailen MUST også linke til "Mine shows".
 - **FR-029**: Bemandingssiden MUST kunne filtreres i "Nye" (til godkendelse, klar til afsendelse eller find afløser), "Sendt" og "Alle" med antal, som standard "Nye", og valget MUST stå i URL'en.
+
+- **FR-030**: Bemandingssiden MUST vise artistens masseopdatering til setuppet (002 FR-048) over listen og for hvert show, der afviger fra setuppet, hvem der kommer til og går fra, med en knap, der opdaterer showet. Et manuelt ændret show (002 FR-054) MUST springes over af masseopdateringen og vise, hvem der ændrede det hvornår; det MUST kun kunne opdateres alene efter en bekræftelse ("Overrule").
 
 **Adgang og sikkerhed**
 

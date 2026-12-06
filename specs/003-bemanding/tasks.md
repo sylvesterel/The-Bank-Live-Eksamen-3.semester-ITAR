@@ -110,6 +110,12 @@ Som 002 (tasks.md, "Regler for hver opgave"): læs constitution og den kode, der
 - [X] T049 [P] [US2] Faner "Nye", "Sendt" og "Alle" på bemandingssiden (FR-029).
 - [X] T050 Test: et nyt link erstatter det gamle og samler to artister.
 
+## Phase 13: Opdatér til setuppet fra bemandingen (Session 2026-12-06 (6))
+
+- [X] T051 [US2] `FREELANCERS_DIFF` i `showFreelancers.js`, brugt af både showsiden og `staffing.shows` (FR-030). Kontrakt i `openapi.yaml`.
+- [X] T052 [US2] `FreelancersDiff.jsx` (fra showsiden) med "Overrule" for manuelt ændrede shows på show-kortet; masseopdateringen (`OutOfSync`) over listen, og artistens tal hentes igen efter hver opdatering.
+- [X] T053 Test: forskel og manuel ændring på bemandingens shows, og opdatering af et manuelt ændret show.
+
 ## Dependencies
 
 - Phase 1–2 før alt andet. US1 før US2 (shows skal være i produktionen). US2 før US3. US3 før US4 (freelanceren ser kun spurgte shows). US4 før US5.
