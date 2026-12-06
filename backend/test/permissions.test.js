@@ -77,6 +77,16 @@ const readyToSend = () => insertRound(['upload_done', 'review_done', 'correction
 // Sent without changes, so step 5 can be approved at once (analyse L2)
 const sentRound = () => insertRound(['upload_done', 'review_done', 'corrections_done', 'sent']);
 
+// 003: a coming show handed to production with an approved freelancer not yet asked, so "Send mail" succeeds
+const staffedShow = async () => {
+  const { id: setupId, artistId, freelancerId } = await createMember();
+  const { id } = await createShow({ setupId, startDate: '2031-01-01' });
+  await query('INSERT INTO show_freelancer (show_id, freelancer_user_id, relation) VALUES ($1, $2, $3)', [id, freelancerId, 'Bassist']);
+  await query('UPDATE show SET production_at = now(), staffing_approved_at = now() WHERE id = $1', [id]);
+  return { id, artistId };
+};
+const myAnswer = () => ({ showIds: [1], answer: 'accepted' });
+
 const actors = {
   anonym: async () => undefined,
   freelancer: async () => sessionFor((await createFreelancer()).id),
@@ -232,6 +242,26 @@ operations.push(
   { method: 'GET', path: '/api/employee-options', expect: internal(200) },
   { method: 'PUT', path: '/api/artists/:artistId/agent', target: createSetup, body: () => ({ userId: null }), expect: internal(204) },
   { method: 'GET', path: '/api/settings', expect: internal(200) },
+  { method: 'PUT', path: '/api/artists/:artistId/production', target: createSetup, body: () => ({ userId: null }), expect: internal(204) },
+  { method: 'GET', path: '/api/artists/:artistId/staffing', target: createSetup, expect: internal(200) },
+  {
+    method: 'POST',
+    path: '/api/artists/:artistId/staffing/approve',
+    target: staffedShow,
+    body: (show) => ({ showIds: [show.id] }),
+    expect: internal(200),
+  },
+  { method: 'POST', path: '/api/artists/:artistId/staffing/send', target: staffedShow, body: () => ({}), expect: internal(200) },
+  {
+    method: 'POST',
+    path: '/api/artists/:artistId/staffing/declines/seen',
+    target: createSetup,
+    body: () => ({ declines: [{ showId: 1, freelancerId: 1 }] }),
+    expect: internal(200),
+  },
+  // 003 FR-016: a freelancer's own; another's show is refused like an unknown one
+  { method: 'GET', path: '/api/my/shows', expect: { anonym: 401, freelancer: 200, medarbejder: 403, administrator: 403 } },
+  { method: 'POST', path: '/api/my/answers', body: myAnswer, expect: { anonym: 401, freelancer: 404, medarbejder: 403, administrator: 403 } },
   {
     method: 'PUT',
     path: '/api/settings',
