@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import Button, { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -11,6 +11,7 @@ import OutOfSync from '../components/OutOfSync.jsx';
 import Section from '../components/Section.jsx';
 import SetupMembers from '../components/SetupMembers.jsx';
 import StaffingShow from '../components/StaffingShow.jsx';
+import Tabs from '../components/Tabs.jsx';
 import { dateText, dueText, place, plural } from '../format.js';
 import useList from '../useList.js';
 
@@ -90,11 +91,22 @@ function Setups({ artistId, onChanged }) {
   );
 }
 
+// Nye er det, der venter på den produktionsansvarlige (godkend, send eller find afløser); sendt er færdigt, indtil
+// nogen svarer nej. Valget står i URL'en, så det overlever navigation (002 FR-045).
+const views = [
+  { id: 'nye', label: 'Nye', shows: (s) => s.state !== 'sent' },
+  { id: 'sendt', label: 'Sendt', shows: (s) => s.state === 'sent' },
+  { id: 'alle', label: 'Alle', shows: () => true },
+];
+
 export default function StaffingPage() {
   const { artistId } = useParams();
   const { list: data, error, run, load } = useList(`/api/artists/${artistId}/staffing`);
   const [notice, setNotice] = useState('');
+  const [params, setParams] = useSearchParams();
+  const view = views.find((v) => v.id === params.get('vis')) ?? views[0];
   const shows = data?.shows ?? [];
+  const shown = shows.filter(view.shows);
   const toApprove = shows.filter((s) => s.state === 'approve');
   const name = data?.artist.name ?? 'Artist';
 
@@ -145,8 +157,19 @@ export default function StaffingPage() {
       {data && <Declines declines={data.declines} onSeen={seen} />}
       {data && <Send artistId={artistId} shows={shows} primary={toApprove.length === 0} run={run} onSent={setNotice} />}
       {data && <Setups artistId={artistId} onChanged={load} />}
+      {data && shows.length > 0 && (
+        <Tabs
+          label="Shows"
+          value={view.id}
+          onChange={(id) => setParams(id === 'nye' ? {} : { vis: id })}
+          tabs={views.map((v) => ({ id: v.id, label: `${v.label} (${shows.filter(v.shows).length})` }))}
+        />
+      )}
       {data && shows.length === 0 && <EmptyState>Der er ingen kommende shows til bemanding for {name}.</EmptyState>}
-      {shows.map((show) => (
+      {data && shows.length > 0 && shown.length === 0 && (
+        <EmptyState>{view.id === 'nye' ? `Alt for ${name} er sendt til freelancerne.` : 'Ingen shows her endnu.'}</EmptyState>
+      )}
+      {shown.map((show) => (
         <StaffingShow key={show.id} show={show} run={run} onApprove={approve} from={`Bemanding: ${name}`} />
       ))}
     </>
