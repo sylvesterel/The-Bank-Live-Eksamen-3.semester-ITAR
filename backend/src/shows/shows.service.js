@@ -6,6 +6,7 @@ import * as imports from '../repositories/imports.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as shows from '../repositories/shows.js';
 import { reviewAgain } from '../rounds/rounds.service.js';
+import { forShow } from '../staffing/staffing.service.js';
 import { toCorrection } from './corrections.service.js';
 import { FIELDS } from './fields.js';
 
@@ -31,7 +32,7 @@ export async function list(filter) {
 export async function detail(id) {
   const show = await shows.detail(getPool(), id);
   if (!show) throw new HttpError(404, 'not_found', 'Showet findes ikke');
-  return { ...toShow(show), corrections: (await corrections.forShow(getPool(), id)).map(toCorrection) };
+  return { ...toShow(show), corrections: (await corrections.forShow(getPool(), id)).map(toCorrection), staffing: await forShow(id) };
 }
 
 export async function listForFreelancer(freelancerId) {

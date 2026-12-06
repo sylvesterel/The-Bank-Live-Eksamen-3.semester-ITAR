@@ -31,10 +31,12 @@ export const SHOW_FREELANCERS = `
     AS "freelancersEditedBy"`;
 
 // An asked freelancer who leaves a show is kept until the next "Send mail" tells them (analyse C1). Part of
-// the deleting statement itself, so neither way of leaving a show can forget it. gone is the CTE of
-// deleted rows.
+// the deleting statement itself, so neither way of leaving a show can forget it. One who declined the latest
+// request already knows. gone is the CTE of deleted rows.
 const RECORD_REMOVED = `INSERT INTO show_removal (show_id, freelancer_user_id)
   SELECT show_id, freelancer_user_id FROM gone WHERE requested_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM show_answer a WHERE a.show_id = gone.show_id AND a.freelancer_user_id = gone.freelancer_user_id
+                      AND a.answer = 'declined' AND a.answered_at >= gone.requested_at)
   ON CONFLICT (show_id, freelancer_user_id) DO UPDATE SET removed_at = now(), notified_at = NULL`;
 
 // A freelancer back on the show before the mail is asked again instead (FR-020)

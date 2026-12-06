@@ -11,6 +11,12 @@ const NEEDS_SEND = `EXISTS (SELECT 1 FROM show_freelancer m JOIN app_user u ON u
 const PENDING_REMOVAL = `EXISTS (SELECT 1 FROM show_removal r JOIN app_user u ON u.id = r.freelancer_user_id
   WHERE r.show_id = s.id AND r.notified_at IS NULL AND u.is_active)`;
 
+// The oldest current decline from a freelancer still on the show: the production manager must find someone
+// else, so it holds the staffing task until the freelancer is swapped or removed (FR-015)
+const DECLINED_AT = `(SELECT min(a.answered_at) FROM show_freelancer m
+  JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
+  WHERE m.show_id = s.id AND a.answer = 'declined' AND a.answered_at >= m.requested_at AND m.requested_at >= s.production_at)`;
+
 const userRef = (id) => `(SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = ${id})`;
 // A deactivated production manager counts as none (FR-001)
 const PRODUCTION = `CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END`;
@@ -38,11 +44,12 @@ export async function artist(client, artistId) {
 }
 
 // Timestamps inside json_agg come back as text; the service turns them into dates for memberState
-export async function shows(client, artistId, today) {
-  const { rows } = await client.query(
-    `SELECT s.id, s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText",
-            s.venue, s.city, st.name AS "setupName", s.production_at AS "productionAt",
-            CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} OR ${PENDING_REMOVAL} THEN 'send' ELSE 'sent' END AS state,
+const SELECT_STAFFING = `
+  SELECT s.id, s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText",
+            s.venue, s.city, st.name AS "setupName", s.set_length AS "setLength", s.stage, s.notes,
+            s.setup_text AS "setupText", s.systemone_status AS "systemoneStatus", s.production_at AS "productionAt",
+            CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} OR ${PENDING_REMOVAL} THEN 'send'
+                 WHEN ${DECLINED_AT} IS NOT NULL THEN 'replace' ELSE 'sent' END AS state,
             s.staffing_approved_at AS "approvedAt", ${userRef('s.staffing_approved_by')} AS "approvedBy",
             COALESCE((
               SELECT json_agg(x ORDER BY x.name, x."freelancerId") FROM (
@@ -66,12 +73,20 @@ export async function shows(client, artistId, today) {
               FROM show_removal r JOIN app_user u ON u.id = r.freelancer_user_id
               WHERE r.show_id = s.id AND r.notified_at IS NULL AND u.is_active
             ), '[]') AS removals
-     FROM show s JOIN setup st ON st.id = s.setup_id
-     WHERE st.artist_id = $1 AND ${toStaff('$2')}
-     ORDER BY s.start_date, s.time_text, s.id`,
+     FROM show s JOIN setup st ON st.id = s.setup_id`;
+
+export async function shows(client, artistId, today) {
+  const { rows } = await client.query(
+    `${SELECT_STAFFING} WHERE st.artist_id = $1 AND ${toStaff('$2')} ORDER BY s.start_date, s.time_text, s.id`,
     [artistId, today],
   );
   return rows;
+}
+
+// The show page's view of the same staffing, also before the show reaches production (FR-026)
+export async function show(client, showId) {
+  const { rows } = await client.query(`${SELECT_STAFFING} WHERE s.id = $1`, [showId]);
+  return rows[0] ?? null;
 }
 
 // The given shows that are the artist's to staff, row-locked so a release waits for the approval
@@ -158,10 +173,10 @@ export async function markSeen(client, artistId, declines, actorUserId) {
 // Tasks (FR-015, FR-019): one per artist, with the oldest that waits for the deadline
 export async function openStaffing(client, today) {
   const { rows } = await client.query(
-    `SELECT ar.id, ar.name, min(s.production_at) AS "oldestAt", count(*)::int AS shows, ${PRODUCTION} AS production
+    `SELECT ar.id, ar.name, min(COALESCE(${DECLINED_AT}, s.production_at)) AS "oldestAt", count(*)::int AS shows, ${PRODUCTION} AS production
      FROM show s JOIN setup st ON st.id = s.setup_id JOIN artist ar ON ar.id = st.artist_id
      LEFT JOIN app_user p ON p.id = ar.production_user_id AND p.is_active
-     WHERE ${toStaff('$1')} AND (s.staffing_approved_at IS NULL OR ${NEEDS_SEND} OR ${PENDING_REMOVAL})
+     WHERE ${toStaff('$1')} AND (s.staffing_approved_at IS NULL OR ${NEEDS_SEND} OR ${PENDING_REMOVAL} OR ${DECLINED_AT} IS NOT NULL)
      GROUP BY ar.id, p.id
      ORDER BY ar.name, ar.id`,
     [today],

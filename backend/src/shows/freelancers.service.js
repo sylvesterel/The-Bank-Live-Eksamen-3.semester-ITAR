@@ -44,3 +44,19 @@ export function remove(showId, freelancerId, actorUserId) {
     }
   });
 }
+
+// 003 FR-025: one step instead of remove and add, so the show is never without the role. The old freelancer
+// leaves as any removal does (FR-020) and the new one is asked at the next send.
+export function replace(showId, oldId, { freelancerId, relation }, actorUserId) {
+  return editShow(showId, actorUserId, async (client) => {
+    if (!(await showFreelancers.remove(client, { showId, freelancerId: oldId, actorUserId }))) {
+      throw new HttpError(404, 'not_found', 'Freelanceren er ikke på showet');
+    }
+    const added = await showFreelancers
+      .add(client, { showId, freelancerId, relation: relation.trim(), actorUserId })
+      .catch(rethrowConflict('Freelanceren er allerede på showet'));
+    if (!added) throw new HttpError(400, 'bad_request', 'Vælg en aktiv freelancer');
+    await securityEvents.record(client, 'show_freelancer_replaced', { actorUserId, subjectUserId: freelancerId });
+    return showFreelancers.findMember(client, showId, freelancerId);
+  });
+}

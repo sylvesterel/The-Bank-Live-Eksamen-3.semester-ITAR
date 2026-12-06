@@ -32,6 +32,10 @@ showsRouter.post('/api/shows/:id/freelancers', requireInternal, async (req, res)
   res.status(201).json(await freelancers.add(Number(req.params.id), req.body, req.user.id));
 });
 
+showsRouter.put('/api/shows/:id/freelancers/:freelancerId', requireInternal, async (req, res) => {
+  res.json(await freelancers.replace(Number(req.params.id), Number(req.params.freelancerId), req.body, req.user.id));
+});
+
 showsRouter.delete('/api/shows/:id/freelancers/:freelancerId', requireInternal, async (req, res) => {
   await freelancers.remove(Number(req.params.id), Number(req.params.freelancerId), req.user.id);
   res.status(204).end();

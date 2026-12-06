@@ -30,15 +30,34 @@ function member(m, productionAt, now) {
   };
 }
 
+const toShow = ({ productionAt, members, ...show }, now) => ({
+  ...show,
+  productionAt: iso(productionAt),
+  members: members.map((m) => member(m, productionAt, now)),
+});
+
 // FR-004, FR-014, FR-019
 export async function get(artistId, now = new Date(), client = getPool()) {
   const artist = await staffing.artist(client, artistId);
   if (!artist) throw new HttpError(404, 'not_found', 'Artisten findes ikke');
-  const shows = (await staffing.shows(client, artistId, localToday(now))).map(({ productionAt, members, ...show }) => ({
-    ...show,
-    members: members.map((m) => member(m, productionAt, now)),
-  }));
+  const shows = (await staffing.shows(client, artistId, localToday(now))).map((show) => toShow(show, now));
   return { artist, shows, declines: await staffing.unseenDeclines(client, artistId) };
+}
+
+// FR-026: who said yes and no and what was sent, on the show page. Before production there is no staffing state.
+export async function forShow(showId, now = new Date(), client = getPool()) {
+  const row = await staffing.show(client, showId);
+  if (!row) return null;
+  const show = toShow(row, now);
+  return {
+    state: show.productionAt ? show.state : null,
+    productionAt: show.productionAt,
+    approvedAt: show.approvedAt,
+    approvedBy: show.approvedBy,
+    members: show.members,
+    formerDeclines: show.formerDeclines,
+    removals: show.removals,
+  };
 }
 
 // FR-005: all or nothing, so a stale page never approves only part of what it showed
