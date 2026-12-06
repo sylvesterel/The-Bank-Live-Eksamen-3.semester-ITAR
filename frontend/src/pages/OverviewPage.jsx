@@ -3,6 +3,8 @@ import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
 import RoundPipeline, { outcomeText, weekText } from '../components/RoundPipeline.jsx';
+import { textLink } from '../components/Button.jsx';
+import { plural } from '../format.js';
 import useList from '../useList.js';
 import { Due, taskKey, taskLink } from './TasksPage.jsx';
 
@@ -44,6 +46,32 @@ function NeedsYou({ tasks }) {
   );
 }
 
+// FR-022: efter afsendelse til agenterne står det her, hvad der kan gøres nu, uden at åbne runden. Hver linje fører
+// til trinnet, hvor det gøres.
+function Progress({ round }) {
+  if (round.steps.find((s) => s.key === 'send').status !== 'done' || round.artists.length === 0) return null;
+  const count = (...states) => round.artists.filter((a) => states.includes(a.state)).length;
+  const waiting = count('sent');
+  const lines = [
+    [waiting === 0 ? 'Alle agenter er færdige' : `${plural(waiting, 'artist', 'artister')} afventer agenten`, 'checkups'],
+    count('checked') > 0 && [`${plural(count('checked'), 'artist', 'artister')} klar til at sende videre`, 'checkups'],
+    count('corrections') > 0 && [`${plural(count('corrections'), 'artist', 'artister')} med agentrettelser til SystemOne`, 'agentCorrections'],
+    count('ready') > 0 && [`${plural(count('ready'), 'artist', 'artister')} klar til produktion`, 'production'],
+    count('production') > 0 && [`${plural(count('production'), 'artist', 'artister')} sendt til produktion`, 'production'],
+  ].filter(Boolean);
+  return (
+    <ul className="flex flex-col gap-1 normal-case">
+      {lines.map(([text, step]) => (
+        <li key={text}>
+          <Link to={`/runde?runde=${round.id}&trin=${step}`} className={textLink}>
+            {text} →
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function RoundSummary({ round, label }) {
   return (
     <div className="flex flex-col gap-3">
@@ -53,6 +81,7 @@ function RoundSummary({ round, label }) {
       </span>
       <RoundPipeline round={round} stepHref={(key) => `/runde?runde=${round.id}&trin=${key}`} />
       {round.next && <p className="max-w-prose leading-relaxed normal-case">Næste skridt: {round.next}</p>}
+      <Progress round={round} />
     </div>
   );
 }
