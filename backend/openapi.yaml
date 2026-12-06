@@ -1283,7 +1283,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/AnswerToken'
     get:
-      summary: 'Mailens shows for svar-linket uden login. 410, når linket er brugt eller udløbet (003 FR-028, offentlig, rate-limited)'
+      summary: 'Alle de shows, freelanceren manglede at svare på, da mailen blev sendt, på tværs af artister. 410, når linket er brugt, udløbet (7 dage) eller erstattet af en nyere mail (003 FR-028, offentlig, rate-limited)'
       security: []
       responses:
         '200':
@@ -1308,7 +1308,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/AnswerToken'
     post:
-      summary: 'Svar på mailens shows uden login. Alt eller intet; derefter er linket brugt. Afvisninger mailes som FR-013 (003 FR-028, offentlig, rate-limited)'
+      summary: 'Svar på linkets shows uden login. Alt eller intet; derefter er linket brugt. Afvisninger mailes som FR-013 (003 FR-028, offentlig, rate-limited)'
       security: []
       requestBody:
         required: true

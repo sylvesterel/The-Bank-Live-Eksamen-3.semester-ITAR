@@ -81,7 +81,7 @@ const answerLink = (token) => `${getConfig().frontendOrigin}/svar/${token}`;
 
 // FR-007, FR-008, FR-020: the requests and removals are stored first; the mails go after commit, one per
 // freelancer, and a failed one is logged, since the freelancer sees the shows at login anyway. Each mail with
-// shows to answer gets its own link, made in the same transaction (FR-028).
+// shows to answer gets a new link, made in the same transaction, that replaces the freelancer's older ones (FR-028).
 export async function send(artistId, message, actorUserId, now = new Date()) {
   const { requested, removed, tokens } = await withTransaction(async (client) => {
     const today = localToday(now);
@@ -91,8 +91,8 @@ export async function send(artistId, message, actorUserId, now = new Date()) {
     }
     await securityEvents.record(client, 'freelancers_requested', { actorUserId });
     result.tokens = new Map();
-    for (const [freelancerId, rows] of Map.groupBy(result.requested, (r) => r.freelancerId)) {
-      result.tokens.set(freelancerId, await createAnswerLink(client, freelancerId, rows.map((r) => r.showId), now));
+    for (const freelancerId of new Set(result.requested.map((r) => r.freelancerId))) {
+      result.tokens.set(freelancerId, await createAnswerLink(client, freelancerId, now));
     }
     return result;
   });

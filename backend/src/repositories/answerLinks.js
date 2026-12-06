@@ -13,12 +13,20 @@ export async function insert(client, { tokenHash, freelancerId, showIds, expires
 export async function find(client, tokenHash, { lock = false } = {}) {
   const { rows } = await client.query(
     `SELECT l.id, l.freelancer_user_id AS "freelancerId", u.name, l.expires_at AS "expiresAt", l.used_at AS "usedAt",
-            u.is_active AS "isActive"
+            l.replaced_at AS "replacedAt", u.is_active AS "isActive"
      FROM answer_link l JOIN app_user u ON u.id = l.freelancer_user_id
      WHERE l.token_hash = $1 ${lock ? 'FOR UPDATE OF l' : ''}`,
     [tokenHash],
   );
   return rows[0] ?? null;
+}
+
+// Only one link per freelancer works at a time: the newest mail's
+export async function replaceFor(client, freelancerId) {
+  await client.query(
+    'UPDATE answer_link SET replaced_at = now() WHERE freelancer_user_id = $1 AND used_at IS NULL AND replaced_at IS NULL',
+    [freelancerId],
+  );
 }
 
 export async function showIds(client, linkId) {

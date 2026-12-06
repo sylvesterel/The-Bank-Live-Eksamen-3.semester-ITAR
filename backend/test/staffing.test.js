@@ -412,3 +412,32 @@ test('mailens link svarer uden login, kun på mailens shows, og er brugt, når s
   assert.equal((await anon(`/api/answer-links/${'x'.repeat(43)}`)).status, 404);
   assert.equal((await anon('/api/answer-links/kort')).status, 400);
 });
+
+test('en ny mail erstatter freelancerens gamle link, og det nye samler alt ubesvaret på tværs af artister (FR-028)', async () => {
+  const anden = await artistId('Anden Artist');
+  await call('/api/show-changes/approve', { method: 'POST', body: { stage: 'agent', artistId: anden } });
+  await release();
+  await release(anden);
+  const [engsalen, strandhallen] = [await showId('Engsalen'), await showId('Strandhallen')];
+  const tokenFor = async (freelancer) => /\/svar\/([A-Za-z0-9_-]{43})/.exec((await mails()).find((m) => to(m)[0] === freelancer.email).Text)[1];
+  const anon = api(app.baseUrl);
+
+  await approve([engsalen]);
+  await clearMail();
+  await send();
+  const first = await tokenFor(freelancers.a);
+
+  await approve([strandhallen], anden);
+  await clearMail();
+  await send(undefined, anden);
+  const second = await tokenFor(freelancers.a);
+
+  const old = await anon(`/api/answer-links/${first}`);
+  assert.deepEqual([old.status, old.body.error.message], [410, 'Du har fået en nyere mail. Brug linket i den; det samler alle dine shows.']);
+  const { body: link } = await anon(`/api/answer-links/${second}`);
+  assert.deepEqual(link.shows.map((s) => [s.artist.name, s.venue]), [['Testartist', 'Engsalen'], ['Anden Artist', 'Strandhallen']]);
+
+  const res = await anon(`/api/answer-links/${second}/answers`, { method: 'POST', body: { accepted: [engsalen, strandhallen] } });
+  assert.equal(res.status, 200);
+  assert.deepEqual((await myShows(freelancers.a)).map((s) => s.state), ['accepted', 'accepted']);
+});

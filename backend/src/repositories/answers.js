@@ -20,6 +20,20 @@ export async function myShows(client, freelancerId, today) {
   return rows;
 }
 
+// FR-028: the shows the freelancer still has to answer, across artists: asked, coming, not cancelled, and no
+// answer since the latest request
+export async function pendingShowIds(client, freelancerId, today) {
+  const { rows } = await client.query(
+    `SELECT m.show_id AS id FROM show_freelancer m
+     JOIN show s ON s.id = m.show_id
+     LEFT JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
+     WHERE m.freelancer_user_id = $1 AND m.requested_at IS NOT NULL AND s.presence <> 'cancelled' AND s.end_date >= $2
+       AND (a.answered_at IS NULL OR a.answered_at < m.requested_at)`,
+    [freelancerId, today],
+  );
+  return rows.map((r) => r.id);
+}
+
 // The given shows the freelancer may answer (FR-010), row-locked so a removal waits for the answer
 export async function answerable(client, freelancerId, showIds) {
   const { rows } = await client.query(

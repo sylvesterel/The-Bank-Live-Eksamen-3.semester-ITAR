@@ -10,7 +10,7 @@ export function staffingRequestMail({ name, artistName, message, shows, removed,
     parts.push(`Du er sat på disse shows med ${artistName}. Svar, om du kan, senest ${due}:\n\n${shows.map(showLine).join('\n')}`);
   }
   if (removed.length) parts.push(`Du er ikke længere med på disse shows med ${artistName}:\n\n${removed.map(showLine).join('\n')}`);
-  if (link) parts.push(`Svar her, uden at logge ind: ${link}`);
+  if (link) parts.push(`Svar her, uden at logge ind. Linket samler alle de shows, du mangler at svare på, også for andre artister, og erstatter links fra tidligere mails: ${link}`);
   parts.push(`Se alle dine shows (log ind med din mail): ${overview}`);
   return { subject: shows.length ? `Nye shows: ${artistName}` : `Ændring: ${artistName}`, text: parts.join('\n\n') };
 }
