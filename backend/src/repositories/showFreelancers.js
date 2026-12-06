@@ -30,15 +30,18 @@ export const SHOW_FREELANCERS = `
   (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = s.freelancers_edited_by)
     AS "freelancersEditedBy"`;
 
-// The lock records the list the agent got, so a new copy is no longer locked; nor is it edited by hand
+// Only the rows that differ are replaced, so a freelancer who stays with the same relation keeps their
+// request and answer (003 research §7). The lock records the list the agent got, so a new copy is no
+// longer locked; nor is it edited by hand.
 export async function copyFromSetup(client, showIds) {
   if (!showIds.length) return;
-  await client.query('DELETE FROM show_freelancer WHERE show_id = ANY($1)', [showIds]);
+  await client.query(`DELETE FROM show_freelancer m USING show s WHERE s.id = ANY($1) AND ${REMOVED}`, [showIds]);
   await client.query(
     `INSERT INTO show_freelancer (show_id, freelancer_user_id, relation)
      SELECT s.id, m.freelancer_user_id, m.relation
      FROM show s JOIN setup_member m ON m.setup_id = s.setup_id
-     WHERE s.id = ANY($1)`,
+     WHERE s.id = ANY($1)
+     ON CONFLICT DO NOTHING`,
     [showIds],
   );
   await client.query(
