@@ -1,4 +1,4 @@
-.PHONY: up down reset logs migrate test lint
+.PHONY: up down reset clear-db logs migrate test lint
 
 up:
 	docker compose up -d --build --wait
@@ -8,6 +8,9 @@ down:
 
 reset:
 	docker compose down -v
+
+clear-db:
+	docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < db/clear.sql
 
 logs:
 	docker compose logs -f
