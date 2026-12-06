@@ -1957,7 +1957,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, startDate, endDate, timeText, venue, city, setupName, state, approvedAt, approvedBy, members, formerDeclines, removals]
+            required: [id, startDate, endDate, timeText, venue, city, setupName, state, approvedAt, approvedBy, members, formerDeclines, removals, freelancersDiff, freelancersEditedAt, freelancersEditedBy]
             properties:
               id: { type: integer, format: int64 }
               startDate: { type: string, format: date }
@@ -1968,6 +1968,9 @@ components:
               setupName: { type: string }
               state: { type: string, enum: [approve, send, replace, sent], description: 'send: godkendt, og en freelancer er ikke spurgt, eller en fjernelse venter. replace: en freelancer på showet har afvist og skal skiftes (FR-015)' }
               productionAt: { type: string, format: date-time }
+              freelancersDiff: { type: object, description: 'Hvem der kommer til og går fra ved en opdatering til setuppet, som ShowDetail (003 FR-030)' }
+              freelancersEditedAt: { type: string, format: date-time, nullable: true, description: 'Manuelt ændret; masseopdateringen springer showet over, men det kan opdateres alene' }
+              freelancersEditedBy: { $ref: '#/components/schemas/UserRef' }
               setLength: { type: string, nullable: true }
               stage: { type: string, nullable: true }
               notes: { type: string, nullable: true }

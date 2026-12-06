@@ -441,3 +441,20 @@ test('en ny mail erstatter freelancerens gamle link, og det nye samler alt ubesv
   assert.equal(res.status, 200);
   assert.deepEqual((await myShows(freelancers.a)).map((s) => s.state), ['accepted', 'accepted']);
 });
+
+test('bemandingen viser, hvordan et show afviger fra setuppet, og om det er ændret manuelt (FR-030)', async () => {
+  await release();
+  await addToSetup('Testartist - Band', freelancers.c, 'Guitarist');
+  const engsalen = await showOf('Engsalen');
+  assert.deepEqual([engsalen.freelancersDiff.added.map((m) => m.name), engsalen.freelancersDiff.removed, engsalen.freelancersEditedAt], [[freelancers.c.name], [], null]);
+
+  // A hand-made change is marked, so the page offers the update only as an overrule
+  await call(`/api/shows/${engsalen.id}/freelancers/${freelancers.b.id}`, { method: 'DELETE' });
+  const edited = await showOf('Engsalen');
+  assert.deepEqual([edited.freelancersEditedBy, edited.freelancersDiff.added.map((m) => m.name).sort()], [
+    { id: employee.id, name: employee.name },
+    [freelancers.b.name, freelancers.c.name].sort(),
+  ]);
+  assert.deepEqual((await call(`/api/shows/${engsalen.id}/freelancers/sync`, { method: 'POST' })).body, { added: 2, removed: 0 });
+  assert.deepEqual([(await showOf('Engsalen')).freelancersEditedAt, (await showOf('Engsalen')).freelancersDiff.added], [null, []]);
+});

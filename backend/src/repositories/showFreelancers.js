@@ -18,17 +18,22 @@ const members = (table, where) => `COALESCE((
   SELECT json_agg(mm ORDER BY mm.name, mm."freelancerId") FROM (${selectMember(table)} WHERE ${where}) mm
 ), '[]')`;
 
-// Columns of ShowDetail for the show s
-export const SHOW_FREELANCERS = `
-  ${members('show_freelancer', 'm.show_id = s.id')} AS members,
+// How the show s differs from its setup, and whether someone changed it by hand: the show page and the staffing
+// page both offer the update from these (FR-048, 003 FR-030)
+export const FREELANCERS_DIFF = `
   json_build_object('added', ${members('setup_member', ADDED)}, 'removed', ${members('show_freelancer', REMOVED)})
     AS "freelancersDiff",
-  s.freelancers_locked_at AS "freelancersLockedAt",
-  (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = s.freelancers_locked_by)
-    AS "freelancersLockedBy",
   s.freelancers_edited_at AS "freelancersEditedAt",
   (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = s.freelancers_edited_by)
     AS "freelancersEditedBy"`;
+
+// Columns of ShowDetail for the show s
+export const SHOW_FREELANCERS = `
+  ${members('show_freelancer', 'm.show_id = s.id')} AS members,
+  ${FREELANCERS_DIFF},
+  s.freelancers_locked_at AS "freelancersLockedAt",
+  (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = s.freelancers_locked_by)
+    AS "freelancersLockedBy"`;
 
 // An asked freelancer who leaves a show is kept until the next "Send mail" tells them (analyse C1). Part of
 // the deleting statement itself, so neither way of leaving a show can forget it. One who declined the latest

@@ -1,3 +1,5 @@
+import { FREELANCERS_DIFF } from './showFreelancers.js';
+
 // Staffing (003). Fragments are built from fixed aliases, never from input: s is the show, m its show_freelancer.
 
 // FR-003: sent to production, not cancelled, and coming. $today is the caller's parameter number.
@@ -73,7 +75,8 @@ const SELECT_STAFFING = `
               SELECT json_agg(json_build_object('freelancerId', u.id, 'name', u.name, 'removedAt', r.removed_at) ORDER BY u.name)
               FROM show_removal r JOIN app_user u ON u.id = r.freelancer_user_id
               WHERE r.show_id = s.id AND r.notified_at IS NULL AND u.is_active
-            ), '[]') AS removals
+            ), '[]') AS removals,
+            ${FREELANCERS_DIFF}
      FROM show s JOIN setup st ON st.id = s.setup_id`;
 
 export async function shows(client, artistId, today) {
