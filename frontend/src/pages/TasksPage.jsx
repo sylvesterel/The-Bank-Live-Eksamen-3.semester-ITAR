@@ -24,6 +24,12 @@ const taskTypes = {
     title: (t) => (t.missingAgent ? `Vælg agent: ${t.artist.name}` : `Tjek-up: ${t.artist.name}`),
     to: (t) => (t.missingAgent ? `/artister/${t.artist.id}/rediger` : `/opgaver/tjek-up/${t.artist.id}`),
   },
+  // Som tjek-up: uden produktionsansvarlig er koordinatorens opgave at vælge en.
+  staffing: {
+    title: (t) => (t.missingProduction ? `Vælg produktionsansvarlig: ${t.artist.name}` : `Bemanding: ${t.artist.name}`),
+    to: (t) => (t.missingProduction ? `/artister/${t.artist.id}/rediger` : `/bemanding/${t.artist.id}`),
+  },
+  declines: { title: (t) => `Afvisninger: ${t.artist.name}`, to: (t) => `/bemanding/${t.artist.id}` },
 };
 
 // Titel og link per opgave; Overblik viser de samme opgaver under "Kræver dig".
@@ -47,6 +53,8 @@ function Details({ task }) {
     task.counts.changes != null && plural(task.counts.changes, 'ændring', 'ændringer'),
     task.counts.corrections != null && plural(task.counts.corrections, 'rettelse', 'rettelser'),
     task.counts.missingShows != null && plural(task.counts.missingShows, 'manglende show', 'manglende shows'),
+    task.counts.shows != null && plural(task.counts.shows, 'show til bemanding', 'shows til bemanding'),
+    task.counts.declines != null && plural(task.counts.declines, 'afvisning', 'afvisninger'),
   ]
     .filter(Boolean)
     .join(' · ');
