@@ -628,6 +628,30 @@ paths:
         in: path
         required: true
         schema: { type: integer, format: int64, minimum: 1 }
+    put:
+      summary: 'Skift freelanceren med en anden aktiv freelancer i ét trin. Den gamle får en fjernelse ved næste "Send mail", og showet markeres som manuelt ændret (003 FR-025, interne)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [freelancerId, relation]
+              properties:
+                freelancerId: { type: integer, format: int64, minimum: 1, description: 'Den nye freelancer' }
+                relation: { $ref: '#/components/schemas/Relation' }
+      responses:
+        '200':
+          description: Skiftet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
     delete:
       summary: Fjern en freelancer fra showet; showet markeres som manuelt ændret (interne)
       responses:
@@ -906,7 +930,7 @@ paths:
                     id: { type: integer, format: int64 }
                     weekStart: { type: string, format: date }
                     openedAt: { type: string, format: date-time }
-                    outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
+                    outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, unresolved, null], description: "unresolved: sendt, men ikke færdig, da næste uges runde åbnede (003 FR-023)" }
                     closedAt: { type: string, format: date-time, nullable: true }
                     activeStep:
                       allOf: [{ $ref: '#/components/schemas/ActiveStep' }]
@@ -949,6 +973,32 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/ErrorWithBlockers' }
 
+  /rounds/{id}/artists/{artistId}/production:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: artistId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    post:
+      summary: 'Send en videresendt artist til produktion uden at vente på de andre. Rundens shows for artisten går til den produktionsansvarlige (003 FR-021, interne)'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirm: { type: boolean, description: 'Påkrævet, når artisten har agentrettelser, der ikke er rettet i SystemOne' }
+      responses:
+        '204': { description: Sendt til produktion }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+
   /rounds/current:
     get:
       summary: 'Ugens runde: active er den åbne runde før trin 4, followUp de åbne runder på trin 5-6, latest den senest lukkede. Mandagens runde åbner ved første opslag efter kl. 07 (interne).'
@@ -980,9 +1030,9 @@ paths:
         in: path
         required: true
         description: 'Trin 1 godkendes af importen og trin 4 af "Send til agenter"'
-        schema: { type: string, enum: [review, corrections, checkups, agentCorrections] }
+        schema: { type: string, enum: [review, corrections, checkups, agentCorrections, production] }
     post:
-      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. checkups sender alle tjekkede artister videre; agentCorrections lukker runden (interne).'
+      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. checkups sender alle tjekkede artister videre; production sender alle videre og til produktion og lukker runden (003 FR-021, interne).'
       requestBody:
         required: false
         content:
@@ -1677,8 +1727,21 @@ components:
       allOf:
         - $ref: '#/components/schemas/ShowListItem'
         - type: object
-          required: [breakeven, currency, visibility, agent, sendExcludedBy, members, freelancersLockedAt, freelancersLockedBy, freelancersEditedAt, freelancersEditedBy, freelancersDiff, corrections]
+          required: [breakeven, currency, visibility, agent, sendExcludedBy, members, freelancersLockedAt, freelancersLockedBy, freelancersEditedAt, freelancersEditedBy, freelancersDiff, corrections, staffing]
           properties:
+            staffing:
+              type: object
+              nullable: true
+              description: 'Bemanding: hvem der er spurgt, har svaret og er fjernet. state er null, før showet er sendt til produktion (003 FR-026)'
+              required: [state, productionAt, approvedAt, approvedBy, members, formerDeclines, removals]
+              properties:
+                state: { type: string, nullable: true, enum: [approve, send, replace, sent, null] }
+                productionAt: { type: string, format: date-time, nullable: true }
+                approvedAt: { type: string, format: date-time, nullable: true }
+                approvedBy: { $ref: '#/components/schemas/UserRef' }
+                members: { type: array, items: { $ref: '#/components/schemas/StaffingMember' } }
+                formerDeclines: { type: array, items: { type: object } }
+                removals: { type: array, items: { type: object } }
             breakeven: { type: string, nullable: true, description: 'Beløb som tekst' }
             currency: { type: string, nullable: true }
             visibility: { type: string, nullable: true }
@@ -1784,6 +1847,19 @@ components:
       type: string
       enum: [unsent, awaiting, accepted, declined, assumed]
       description: 'unsent: ikke spurgt siden showet sidst kom til produktionen. assumed: intet svar efter fristen, regnes som ledig (constitution I)'
+    StaffingMember:
+      type: object
+      required: [freelancerId, name, relation, isActive, state, requestedAt, dueAt, reason, answeredAt]
+      properties:
+        freelancerId: { type: integer, format: int64 }
+        name: { type: string }
+        relation: { type: string }
+        isActive: { type: boolean }
+        state: { $ref: '#/components/schemas/AnswerState' }
+        requestedAt: { type: string, format: date-time, nullable: true }
+        dueAt: { type: string, format: date-time, nullable: true }
+        reason: { type: string, nullable: true }
+        answeredAt: { type: string, format: date-time, nullable: true }
     Staffing:
       type: object
       required: [artist, shows, declines]
@@ -1808,24 +1884,18 @@ components:
               venue: { type: string, nullable: true }
               city: { type: string, nullable: true }
               setupName: { type: string }
-              state: { type: string, enum: [approve, send, sent], description: 'send: godkendt, og en freelancer er ikke spurgt, eller en fjernelse venter' }
+              state: { type: string, enum: [approve, send, replace, sent], description: 'send: godkendt, og en freelancer er ikke spurgt, eller en fjernelse venter. replace: en freelancer på showet har afvist og skal skiftes (FR-015)' }
+              productionAt: { type: string, format: date-time }
+              setLength: { type: string, nullable: true }
+              stage: { type: string, nullable: true }
+              notes: { type: string, nullable: true }
+              setupText: { type: string, nullable: true }
+              systemoneStatus: { type: string, nullable: true }
               approvedAt: { type: string, format: date-time, nullable: true }
               approvedBy: { $ref: '#/components/schemas/UserRef' }
               members:
                 type: array
-                items:
-                  type: object
-                  required: [freelancerId, name, relation, isActive, state, requestedAt, dueAt, reason, answeredAt]
-                  properties:
-                    freelancerId: { type: integer, format: int64 }
-                    name: { type: string }
-                    relation: { type: string }
-                    isActive: { type: boolean }
-                    state: { $ref: '#/components/schemas/AnswerState' }
-                    requestedAt: { type: string, format: date-time, nullable: true }
-                    dueAt: { type: string, format: date-time, nullable: true }
-                    reason: { type: string, nullable: true }
-                    answeredAt: { type: string, format: date-time, nullable: true }
+                items: { $ref: '#/components/schemas/StaffingMember' }
               formerDeclines:
                 type: array
                 description: 'Afvisninger fra freelancere, der ikke længere er på showet (FR-014)'
@@ -1981,7 +2051,7 @@ components:
         name: { type: string }
     RoundStepKey:
       type: string
-      enum: [upload, review, corrections, send, checkups, agentCorrections]
+      enum: [upload, review, corrections, send, checkups, agentCorrections, production]
     ActiveStep:
       type: object
       description: 'Det aktive trin til de korte visninger, så klienten ikke gentager trinenes navne'
@@ -1999,7 +2069,7 @@ components:
         id: { type: integer, format: int64 }
         weekStart: { type: string, format: date, description: 'Mandag i den uge, runden åbnede' }
         openedAt: { type: string, format: date-time }
-        outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
+        outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, unresolved, null], description: "unresolved: sendt, men ikke færdig, da næste uges runde åbnede (003 FR-023)" }
         closedAt: { type: string, format: date-time, nullable: true }
         closedBy: { $ref: '#/components/schemas/UserRef' }
         assignee: { $ref: '#/components/schemas/Assignee' }
@@ -2026,14 +2096,14 @@ components:
           description: 'Før afsendelse: artister med ændringer, der ikke er sendt. Efter: artister med ændringer sendt i runden.'
           items:
             type: object
-            required: [artistId, name, state, counts, agent, releasedAt, releasedBy, checkupDueAt, checkupOverdue]
+            required: [artistId, name, state, counts, agent, production, releasedAt, releasedBy, productionAt, productionBy, checkupDueAt, checkupOverdue]
             properties:
               artistId: { type: integer, format: int64 }
               name: { type: string }
               state:
                 type: string
-                enum: [pending, approved, sent, checked, released]
-                description: 'Åbne rettelser holder ingen artist tilbage. checked = agenten har godkendt; released = koordinatoren har sendt artisten videre.'
+                enum: [pending, approved, sent, checked, corrections, ready, production]
+                description: 'Åbne rettelser holder ingen artist tilbage for altid. checked = agenten har godkendt; corrections = sendt videre med åbne agentrettelser; ready = sendt videre og klar til produktion; production = sendt til produktion (003 FR-021).'
               counts:
                 type: object
                 required: [new, changed, missing, returned, corrections]
@@ -2044,7 +2114,10 @@ components:
                   returned: { type: integer }
                   corrections: { type: integer, description: 'Før afsendelse koordinatorens åbne rettelser, efter agentens' }
               agent: { $ref: '#/components/schemas/UserRef' }
+              production: { $ref: '#/components/schemas/UserRef' }
               releasedAt: { type: string, format: date-time, nullable: true }
               releasedBy: { $ref: '#/components/schemas/UserRef' }
+              productionAt: { type: string, format: date-time, nullable: true }
+              productionBy: { $ref: '#/components/schemas/UserRef' }
               checkupDueAt: { type: string, format: date-time, nullable: true }
               checkupOverdue: { type: boolean }
