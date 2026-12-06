@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { dateText, dueText, place, weekday } from '../format.js';
 import AddShowFreelancer, { SwapRow } from './AddShowFreelancer.jsx';
 import { MemberAnswer } from './AnswerState.jsx';
+import FreelancersDiff from './FreelancersDiff.jsx';
 import Button, { quietLink } from './Button.jsx';
 import Notice from './Notice.jsx';
 import Table from './Table.jsx';
@@ -69,6 +70,7 @@ export default function StaffingShow({ show, run, onApprove, from }) {
         </p>
       )}
       <Notice>{notice}</Notice>
+      <FreelancersDiff show={show} run={run} onSynced={setNotice} />
       {show.members.length === 0 ? (
         <p className="text-muted normal-case">Der er ingen freelancere på showet.</p>
       ) : (

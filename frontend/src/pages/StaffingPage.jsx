@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import Button, { textLink } from '../components/Button.jsx';
@@ -68,26 +68,33 @@ function Send({ artistId, shows, primary, run, onSent }) {
 
 // Setuppets freelancere rettes her midt i godkendelsen (FR-006), med samme komponenter som artistsiden. Sammenfoldet, fordi
 // det sker sjældnere end ændringer på det enkelte show. Bemandingen hentes igen, når et setup eller showene ændres.
-function Setups({ artistId, onChanged }) {
-  const { list: artist, error, run } = useList(`/api/artists/${artistId}`);
+function Setups({ artistId, onChanged, staffing }) {
+  const { list: artist, error, run, load } = useList(`/api/artists/${artistId}`);
+  // En opdatering af ét show ændrer artistens tal, så de hentes igen, hver gang bemandingen er hentet igen
+  useEffect(() => {
+    load();
+  }, [staffing, load]);
   const runAndReload = async (request) => {
     const ok = await run(request);
     if (ok) await onChanged();
     return ok;
   };
+  // Masseopdateringen står synligt over listen: den springer manuelt ændrede shows over, som får en notits per show
   return (
-    <details className="group flex flex-col gap-5">
-      <summary className="inline-flex cursor-pointer items-center gap-4 self-start border border-current px-3 py-1.5 uppercase hover:border-mint hover:bg-mint group-open:mb-5 [&::-webkit-details-marker]:hidden">
-        Ret setuppets freelancere <span aria-hidden="true" className="group-open:rotate-90">→</span>
-      </summary>
-      <div className="flex flex-col gap-5">
-        <ErrorText>{error}</ErrorText>
-        {artist && <OutOfSync artist={artist} run={runAndReload} />}
-        {artist?.setups.map((setup) => (
-          <SetupMembers key={setup.id} setup={setup} run={runAndReload} />
-        ))}
-      </div>
-    </details>
+    <>
+      {artist && <OutOfSync artist={artist} run={runAndReload} />}
+      <details className="group flex flex-col gap-5">
+        <summary className="inline-flex cursor-pointer items-center gap-4 self-start border border-current px-3 py-1.5 uppercase hover:border-mint hover:bg-mint group-open:mb-5 [&::-webkit-details-marker]:hidden">
+          Ret setuppets freelancere <span aria-hidden="true" className="group-open:rotate-90">→</span>
+        </summary>
+        <div className="flex flex-col gap-5">
+          <ErrorText>{error}</ErrorText>
+          {artist?.setups.map((setup) => (
+            <SetupMembers key={setup.id} setup={setup} run={runAndReload} />
+          ))}
+        </div>
+      </details>
+    </>
   );
 }
 
@@ -156,7 +163,7 @@ export default function StaffingPage() {
       {!data && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {data && <Declines declines={data.declines} onSeen={seen} />}
       {data && <Send artistId={artistId} shows={shows} primary={toApprove.length === 0} run={run} onSent={setNotice} />}
-      {data && <Setups artistId={artistId} onChanged={load} />}
+      {data && <Setups artistId={artistId} onChanged={load} staffing={data} />}
       {data && shows.length > 0 && (
         <Tabs
           label="Shows"
