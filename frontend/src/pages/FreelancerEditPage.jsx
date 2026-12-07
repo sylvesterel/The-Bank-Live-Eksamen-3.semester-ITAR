@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button, { actionLink } from '../components/Button.jsx';
-import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import PageHead from '../components/PageHead.jsx';
@@ -12,9 +11,7 @@ export default function FreelancerEditPage() {
   const { id } = useParams();
   const me = useOutletContext();
   const navigate = useNavigate();
-  // ponytail: henter hele listen for at finde én freelancer (ca. 500); GET /freelancers/{id}, hvis listen bliver stor.
-  const { list: freelancers, error: loadError } = useList('/api/freelancers');
-  const freelancer = freelancers?.find((f) => String(f.id) === id);
+  const { list: freelancer, error: loadError } = useList(`/api/freelancers/${id}`);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const back = `/freelancere/${id}`;
@@ -57,8 +54,7 @@ export default function FreelancerEditPage() {
         }
       />
       <ErrorText>{error || loadError}</ErrorText>
-      {!freelancers && !loadError && <p className="text-muted normal-case">Henter freelancer …</p>}
-      {freelancers && !freelancer && <EmptyState>Freelanceren findes ikke.</EmptyState>}
+      {!freelancer && !loadError && <p className="text-muted normal-case">Henter freelancer …</p>}
 
       {freelancer && (
         <form id="freelancer-edit" onSubmit={save} className="flex max-w-xl flex-col gap-5">
