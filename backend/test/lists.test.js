@@ -98,6 +98,8 @@ test('shows: perioder, sider med total og fritekst med %', async () => {
   const search = async (q) => (await call(`/api/shows?period=all&q=${encodeURIComponent(q)}`)).body;
   assert.deepEqual(new Set((await search('100%')).items.map((s) => s.artistName)), new Set(['Ella 100% Live']));
   assert.equal((await search('ella 100')).total, 6);
+  // A browser's URLSearchParams sends a space as +; review K1 found it refused with 400
+  assert.equal((await call('/api/shows?period=all&q=ella+100')).body.total, 6);
   assert.equal((await search('_')).total, 0);
 
   // Review and check-up read only shows with an open change, also a past one, so years of shows never crowd them out

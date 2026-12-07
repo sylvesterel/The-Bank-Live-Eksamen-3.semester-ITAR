@@ -1507,7 +1507,7 @@ components:
       name: id
       in: path
       required: true
-      schema: { type: integer, format: int64, minimum: 1 }
+      schema: { type: integer, format: int64, minimum: 1, maximum: 9223372036854775807 }
     Limit:
       name: limit
       in: query
@@ -1524,6 +1524,8 @@ components:
       in: query
       required: false
       description: 'Fritekst uden forskel på store og små bogstaver; % og _ søges som tegn (004 FR-009)'
+      # Browsers send a space as +, which the validator refuses in a query value unless reserved characters are allowed
+      allowReserved: true
       schema: { type: string, minLength: 1, maxLength: 100 }
     Period:
       name: period
@@ -2181,7 +2183,19 @@ components:
         production: { $ref: '#/components/schemas/UserRef' }
         members:
           type: array
-          items: { $ref: '#/components/schemas/StaffingMember' }
+          description: 'Uden mail og telefon: matrixen er en liste på tværs af alle artister (constitution III)'
+          items:
+            type: object
+            required: [freelancerId, name, relation, isActive, state, dueAt, reason, answeredAt]
+            properties:
+              freelancerId: { type: integer, format: int64 }
+              name: { type: string }
+              relation: { type: string }
+              isActive: { type: boolean }
+              state: { $ref: '#/components/schemas/AnswerState' }
+              dueAt: { type: string, format: date-time, nullable: true }
+              reason: { type: string, nullable: true }
+              answeredAt: { type: string, format: date-time, nullable: true }
     Staffing:
       type: object
       required: [artist, shows, declines]
