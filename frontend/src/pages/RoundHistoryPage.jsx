@@ -43,7 +43,7 @@ export default function RoundHistoryPage() {
       <PageHead crumbs={[['/runde', 'Ugens runde']]} title="Historik" />
       <ErrorText>{error}</ErrorText>
       {rounds === null && !error && <p className="text-muted normal-case">Henter runder …</p>}
-      {rounds?.length === 0 && <EmptyState>{page > 1 ? 'Der er ingen runder på denne side.' : 'Der har ikke været en runde endnu.'}</EmptyState>}
+      {rounds?.length === 0 && <EmptyState>Der har ikke været en runde endnu.</EmptyState>}
       {rounds?.length > 0 && (
         <Table label="Runder" headers={['Uge', 'Åbnet', 'Udfald', 'Lukket']} framed>
           {rounds.map((round) => (

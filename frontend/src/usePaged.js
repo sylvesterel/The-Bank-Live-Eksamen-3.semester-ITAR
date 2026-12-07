@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 import useList from './useList.js';
 
@@ -13,6 +14,20 @@ export default function usePaged(path, filters = [], { size = PAGE_SIZE } = {}) 
   query.set('limit', size);
   query.set('offset', (page - 1) * size);
   const { list, error, run, load } = useList(`${path}?${query}`);
+
+  // En side ud over den sidste (et gammelt link, eller listen er skrumpet) er tom uden antal, så man sendes til side 1
+  const beyond = page > 1 && list?.items.length === 0;
+  useEffect(() => {
+    if (beyond) {
+      setParams(
+        (p) => {
+          p.delete('side');
+          return p;
+        },
+        { replace: true },
+      );
+    }
+  }, [beyond, setParams]);
 
   // Et nyt filter starter altid på side 1, så man aldrig står på en side, der ikke findes længere
   const setFilter = (param, value) =>
@@ -33,7 +48,8 @@ export default function usePaged(path, filters = [], { size = PAGE_SIZE } = {}) 
     });
 
   return {
-    items: list?.items ?? null,
+    // Indtil omstillingen til side 1 står siden som under hentning, ikke som en tom liste
+    items: beyond ? null : (list?.items ?? null),
     total: list?.total ?? 0,
     page,
     size,
