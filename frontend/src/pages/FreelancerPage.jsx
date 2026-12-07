@@ -11,9 +11,9 @@ import Section from '../components/Section.jsx';
 import Table, { Status } from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { dateText, dueText, place } from '../format.js';
+import { periods } from '../showFields.js';
 import useList from '../useList.js';
 import usePaged from '../usePaged.js';
-import { periods } from './ShowsPage.jsx';
 
 // Et show, freelanceren er taget af, kræver ingen afløser længere; det sidste svar står som dæmpet historik (FR-014).
 function FormerAnswer({ answer }) {

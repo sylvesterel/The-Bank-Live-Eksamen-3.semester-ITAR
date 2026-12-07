@@ -60,3 +60,11 @@ export const showChangeText = Object.fromEntries(
     .filter(([, kind]) => kind.text)
     .map(([key, kind]) => [key, kind.text]),
 );
+
+// Showlisternes perioder (Shows og en freelancers shows). Kommende er standard, fordi det er dem, der arbejdes med;
+// tidligere kommer nyeste først fra serveren (004 FR-009).
+export const periods = [
+  { id: 'coming', label: 'Kommende', word: 'kommende ' },
+  { id: 'past', label: 'Tidligere', word: 'tidligere ' },
+  { id: 'all', label: 'Alle', word: '' },
+];

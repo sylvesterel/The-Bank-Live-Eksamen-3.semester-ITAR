@@ -7,15 +7,9 @@ import Pager from '../components/Pager.jsx';
 import SearchField from '../components/SearchField.jsx';
 import ShowTable from '../components/ShowTable.jsx';
 import Tabs from '../components/Tabs.jsx';
+import { periods } from '../showFields.js';
 import useList from '../useList.js';
 import usePaged from '../usePaged.js';
-
-// Kommende er standard, fordi det er dem, der arbejdes med; tidligere kommer nyeste først fra serveren (FR-009).
-export const periods = [
-  { id: 'coming', label: 'Kommende', word: 'kommende ' },
-  { id: 'past', label: 'Tidligere', word: 'tidligere ' },
-  { id: 'all', label: 'Alle', word: '' },
-];
 
 // Den tomme liste siger, hvilket filter der tømte den, så man ved, hvad der skal slås fra.
 function emptyText({ period, artist, edited, q }) {
