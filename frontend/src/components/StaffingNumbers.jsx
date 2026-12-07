@@ -9,13 +9,14 @@ const toList = '/bemanding?vis=mine';
 const toAnswers = (answers) => `/bemanding/svar?mine=true&svar=${answers}`;
 
 // [tal fra GET /staffing, mærke, enhed, link til det filtrerede]. "Afventer" og "Ledig (intet svar)" er begge "mangler
-// svar" i matrixen, fordi fristen kun kendes på serveren (004 research 4).
+// svar" i matrixen, fordi fristen kun kendes på serveren (004 research 4). Svarene tælles per show, så én freelancer på
+// fem shows er fem svar; enheden er derfor "svar", ikke personer.
 const figures = [
   ['shows', 'approve', <StaffingState state="approve" />, 'shows', toList],
   ['shows', 'send', <StaffingState state="send" />, 'shows', toList],
   ['shows', 'replace', <StaffingState state="replace" />, 'shows', toAnswers('declined')],
-  ['answers', 'awaiting', <AnswerState state="awaiting" />, 'freelancere', toAnswers('missing')],
-  ['answers', 'assumed', <AnswerState state="assumed" />, 'freelancere', toAnswers('missing')],
+  ['answers', 'awaiting', <AnswerState state="awaiting" />, 'svar', toAnswers('missing')],
+  ['answers', 'assumed', <AnswerState state="assumed" />, 'svar', toAnswers('missing')],
 ];
 
 // Hvad der venter i bemandingen for mine artister (004 FR-007). Kun "Find afløser" er alert, og kun når den er der;
