@@ -1,0 +1,61 @@
+import { Link } from 'react-router';
+import { dateText, place, plural } from '../../format.js';
+import Section from '../Section.jsx';
+import { AnswerCounts, ShowStaffingState, staffingHref } from '../StaffingMarks.jsx';
+import Table, { LinkRow } from '../Table.jsx';
+import Tag from '../Tag.jsx';
+import { weekText } from '../RoundPipeline.jsx';
+import ArtistState from './ArtistState.jsx';
+
+const headers = ['Dato', 'Tid', 'Sted', 'Bemanding', 'Freelancernes svar'];
+
+// Få artister står åbne; mange foldes sammen, så siden kan overskues og den, man leder efter, åbnes.
+const OPEN_UP_TO = 3;
+
+// Rundens artister med status ved lukningen og deres shows med bemandingssvarene, som de er nu (004 FR-004).
+export default function RoundShows({ round }) {
+  const shows = Map.groupBy(round.history.shows, (s) => s.artistId);
+  const from = [`/runde?runde=${round.id}`, `Runde ${weekText(round)}`];
+
+  if (round.artists.length === 0) return null;
+  return (
+    <Section title="Artister og shows">
+      <div className="flex flex-col">
+        {round.artists.map((a) => {
+          const rows = shows.get(a.artistId) ?? [];
+          return (
+            <details key={a.artistId} open={round.artists.length <= OPEN_UP_TO} className="group border-b border-soft py-2">
+              <summary className="flex cursor-pointer flex-wrap items-center gap-3 normal-case">
+                <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span>
+                <span className="font-medium">{a.name}</span>
+                <ArtistState state={a.state} />
+                <span className="text-muted">{plural(rows.length, 'show', 'shows')}</span>
+              </summary>
+              {rows.length > 0 && (
+                <div className="pt-3">
+                  <Table label={`Shows for ${a.name}`} headers={headers}>
+                    {rows.map((s) => (
+                      <LinkRow key={s.id} to={staffingHref(s)} state={{ from }} className="normal-case">
+                        <td>
+                          <Link to={staffingHref(s)} state={{ from }} className="underline-offset-4 hover:underline">
+                            {dateText(s.startDate, s.endDate)}
+                          </Link>
+                        </td>
+                        <td className="text-muted">{s.timeText || '–'}</td>
+                        <td>{place(s)}</td>
+                        <td>{s.cancelled ? <Tag look="idle">Aflyst</Tag> : <ShowStaffingState state={s.state} />}</td>
+                        <td className="whitespace-normal">
+                          <AnswerCounts answers={s.answers} />
+                        </td>
+                      </LinkRow>
+                    ))}
+                  </Table>
+                </div>
+              )}
+            </details>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
