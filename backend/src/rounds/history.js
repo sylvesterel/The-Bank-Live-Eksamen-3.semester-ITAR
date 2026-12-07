@@ -6,7 +6,8 @@ import { toShow } from '../staffing/staffing.service.js';
 
 const KINDS = ['new', 'changed', 'missing', 'returned'];
 
-function timeline(round, shown) {
+// movedIn: the artists moved in sent on in an earlier round (rounds.artists)
+function timeline(round, shown, movedIn) {
   const entries = [
     { at: shown.openedAt, by: round.openedBy, kind: 'opened' },
     // Step 7 is approved by closing the round as done, which the closing entry tells
@@ -14,8 +15,10 @@ function timeline(round, shown) {
       .map((s) => ({ at: s.approvedAt, by: s.approvedBy, kind: 'step', step: s.key })),
     ...shown.artists.flatMap((a) => {
       const artist = { id: a.artistId, name: a.name };
+      // An artist moved in from an earlier round was sent on there, and that round's history tells it
+      const sentOnHere = a.releasedAt && !movedIn.has(a.artistId);
       return [
-        a.releasedAt && { at: a.releasedAt, by: a.releasedBy, kind: 'released', artist },
+        sentOnHere && { at: a.releasedAt, by: a.releasedBy, kind: 'released', artist },
         a.productionAt && { at: a.productionAt, by: a.productionBy, kind: 'production', artist },
       ].filter(Boolean);
     }),
@@ -58,7 +61,7 @@ async function shows(client, artists, now) {
 // data is the round's contents (rounds.service), shown the view evaluated from it
 export async function history(client, round, data, shown, now) {
   return {
-    timeline: timeline(round, shown),
+    timeline: timeline(round, shown, new Set(data.artists.filter((a) => a.movedIn).map((a) => a.artistId))),
     totals: totals(shown, data.agentCorrections),
     shows: await shows(client, data.artists, now),
   };

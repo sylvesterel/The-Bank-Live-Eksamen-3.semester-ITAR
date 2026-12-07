@@ -41,8 +41,8 @@ export async function carryOver(client, fromId, toId) {
   // production there). That row is at least as far along as an unproduced one, so it stands.
   await client.query(
     `WITH moved AS (DELETE FROM round_artist WHERE round_id = $1 AND production_at IS NULL RETURNING *)
-     INSERT INTO round_artist (round_id, artist_id, released_at, released_by)
-     SELECT $2, artist_id, released_at, released_by FROM moved
+     INSERT INTO round_artist (round_id, artist_id, released_at, released_by, moved_from)
+     SELECT $2, artist_id, released_at, released_by, COALESCE(moved_from, $1) FROM moved
      ON CONFLICT (round_id, artist_id) DO NOTHING`,
     [fromId, toId],
   );

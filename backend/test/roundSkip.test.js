@@ -9,6 +9,7 @@ import { artistId, events, importAt, MONDAY, NEXT_MONDAY, roundApi, roundsAt, ro
 let app;
 let csv;
 let employee;
+let coordinator;
 let call;
 let as;
 let roundId;
@@ -23,7 +24,8 @@ after(() => app.close());
 beforeEach(async () => {
   await resetDb();
   employee = await createEmployee();
-  await setCoordinator((await createEmployee()).id);
+  coordinator = await createEmployee();
+  await setCoordinator(coordinator.id);
   call = api(app.baseUrl, await sessionFor(employee.id));
   as = roundApi(call);
   await importAt(csv, employee.id, MONDAY);
@@ -122,4 +124,42 @@ test('en sendt runde springes over, mens næste runde er åben: resten flytter m
   assert.equal(skipped.note, null);
   assert.deepEqual(states(skipped), [['Anden Artist', 'ready'], ['Testartist', 'production']]);
   assert.deepEqual(new Set(skipped.history.shows.map((s) => s.state)), new Set(['approve', null]));
+});
+
+// Review K1: an import with nothing new must not close a round holding a skipped round's rest as up to date
+test('en import uden nyt lukker ikke en runde, der har resten fra en sprunget runde (FR-002)', async () => {
+  await send();
+  for (const id of [testartist, anden]) {
+    await as.approveAgent(id);
+    assert.equal((await release(id)).status, 204);
+  }
+  assert.equal((await as.skip(roundId, { reason: 'Ferie' })).status, 204);
+  await importAt(csv, employee.id, TUESDAY);
+  const { active, latest } = await roundsAt(TUESDAY);
+  assert.notEqual(latest.outcome, 'up_to_date');
+  assert.deepEqual(new Set(states(active).map(([, state]) => state)), new Set(['ready']));
+
+  // The released artists stand in the new round, not sent on there again, so its timeline does not repeat it
+  const { history } = await byId(active.id);
+  assert.equal(history.timeline.filter((e) => e.kind === 'released').length, 0);
+});
+
+// Review M2: a correction rejected while its skipped round waits gives no agent a check-up in that round
+test('en afvist agentrettelse i en sprunget runde venter til næste runde i stedet for at gå til agenten (FR-002)', async () => {
+  await send();
+  const [{ id: kornhuset }] = await rows("SELECT id FROM show WHERE venue = 'Kornhuset'");
+  const { body: correction } = await as.correct(kornhuset, 'time_text', '22.00', true);
+  await as.approveAgent(testartist);
+  await as.approveAgent(anden);
+  assert.equal((await as.skip(roundId)).status, 204);
+  const asCoordinator = api(app.baseUrl, await sessionFor(coordinator.id));
+  const reject = await asCoordinator(`/api/corrections/${correction.id}/reject`, { method: 'POST', body: { reason: 'Forkert tid' } });
+  assert.equal(reject.status, 204);
+  assert.deepEqual(await checkups(TUESDAY), []);
+  const waiting = await rows(
+    `SELECT count(*)::int AS n FROM show_change WHERE show_id = $1 AND agent_approved_at IS NULL
+       AND coordinator_approved_at IS NOT NULL AND sent_to_agent_at IS NULL AND round_id IS NULL`,
+    [kornhuset],
+  );
+  assert.equal(waiting[0].n, 1);
 });

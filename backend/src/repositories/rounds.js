@@ -183,7 +183,7 @@ export async function artists(client, roundId, sent) {
             COALESCE(co.coordinator, 0) AS "coordinatorCorrections", COALESCE(co.agent, 0) AS "agentCorrections",
             CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent,
             CASE WHEN pm.id IS NULL THEN NULL ELSE json_build_object('id', pm.id, 'name', pm.name) END AS production,
-            ra.released_at AS "releasedAt",
+            ra.released_at AS "releasedAt", ra.moved_from IS NOT NULL AS "movedIn",
             CASE WHEN rb.id IS NULL THEN NULL ELSE json_build_object('id', rb.id, 'name', rb.name) END AS "releasedBy",
             ra.production_at AS "productionAt",
             CASE WHEN pb.id IS NULL THEN NULL ELSE json_build_object('id', pb.id, 'name', pb.name) END AS "productionBy"
@@ -195,7 +195,7 @@ export async function artists(client, roundId, sent) {
      LEFT JOIN round_artist ra ON ra.round_id = $1 AND ra.artist_id = a.id
      LEFT JOIN app_user rb ON rb.id = ra.released_by
      LEFT JOIN app_user pb ON pb.id = ra.production_by
-     GROUP BY a.id, co.coordinator, co.agent, ag.id, pm.id, ra.released_at, rb.id, ra.production_at, pb.id
+     GROUP BY a.id, co.coordinator, co.agent, ag.id, pm.id, ra.released_at, ra.moved_from, rb.id, ra.production_at, pb.id
      ORDER BY a.name, a.id`,
     [roundId, sent],
   );
@@ -211,12 +211,16 @@ export async function openAgentCorrections(client, roundId) {
 }
 
 // Analyse C1: nothing waits for the coordinator (not reviewed, approved but not sent, or an open
-// coordinator correction). Sent changes and agent corrections belong to earlier rounds.
-export async function quiet(client) {
+// coordinator correction), and the round holds nothing moved in from an unresolved or skipped round (004 FR-002):
+// checked changes, artists sent on or open agent corrections, which would otherwise close with it and be lost.
+export async function quiet(client, roundId) {
   const { rows } = await client.query(
     `SELECT NOT EXISTS (SELECT 1 FROM show_change c JOIN show s ON s.id = c.show_id
                         WHERE c.sent_to_agent_at IS NULL AND ${inRound('c', 's')})
-        AND NOT EXISTS (SELECT 1 FROM correction WHERE resolution IS NULL AND round_id IS NULL) AS quiet`,
+        AND NOT EXISTS (SELECT 1 FROM correction WHERE resolution IS NULL AND (round_id IS NULL OR round_id = $1))
+        AND NOT EXISTS (SELECT 1 FROM show_change WHERE round_id = $1)
+        AND NOT EXISTS (SELECT 1 FROM round_artist WHERE round_id = $1) AS quiet`,
+    [roundId],
   );
   return rows[0].quiet;
 }

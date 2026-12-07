@@ -71,7 +71,7 @@ const date = (value) => (value ? new Date(value) : null);
 
 // A closed round shows what it had at closing (FR-003); JSON gives its times back as text, and evaluate counts
 // deadlines from dates. One closed before the summary shows only what was sent in it, so it never takes in later changes.
-export async function contents(client, round) {
+async function contents(client, round) {
   if (round.summary) {
     const { artists, agentCorrections } = round.summary;
     return {
@@ -173,7 +173,7 @@ export async function afterImport(client, { actorUserId, now }) {
   const round = await rounds.active(client, { lock: true });
   await rounds.setStep(client, round.id, 'upload', actorUserId);
   if (round.approvals.review.at) await reviewAgain(client);
-  else if (await rounds.quiet(client)) await closeRound(client, round, 'up_to_date', actorUserId);
+  else if (await rounds.quiet(client, round.id)) await closeRound(client, round, 'up_to_date', actorUserId);
 }
 
 // "Send til agenter" approves step 4 (FR-024), also when no artist is ready (analyse L2). The caller
