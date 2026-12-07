@@ -72,7 +72,12 @@ export default function AnswersTable({ shows }) {
                 {s.artistName}
                 {s.setupName && <span className="text-muted"> · {s.setupName}</span>}
               </td>
-              <td className="whitespace-normal">{place(s)}</td>
+              {/* Stedet afkortes, så svarene får bredden og et band står på få linjer */}
+              <td>
+                <span className="block max-w-56 truncate" title={place(s)}>
+                  {place(s)}
+                </span>
+              </td>
               <td>
                 <ShowStaffingState state={s.state} />
               </td>
