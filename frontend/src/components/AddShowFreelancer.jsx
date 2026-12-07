@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import useList from '../useList.js';
 import Button from './Button.jsx';
@@ -35,18 +35,34 @@ export function SwapRow({ colSpan, ...props }) {
   );
 }
 
-// Søgbar liste (datalist) frem for en dropdown, fordi der er ca. 500 freelancere. Kun aktive, som ikke allerede er på showet.
-// Listen hentes først her, når formularen åbnes, så en side med mange shows ikke henter den én gang per show.
+// Søgbar liste (datalist) frem for en dropdown, fordi der er mange freelancere. Serveren søger, mens man skriver, og
+// giver højst 20 aktive forslag (004 FR-011); dem, der allerede er på showet, sorteres fra her.
 function AddForm({ show, run, onAdded, onClose, replacing = null }) {
-  const { list: freelancers } = useList('/api/freelancers');
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  // Den valgte huskes, fordi forslagene skifter med teksten: valget er et præcist id, ikke det, der står i feltet.
+  const [chosen, setChosen] = useState(null);
   const [error, setError] = useState('');
+  const { list: found } = useList(`/api/freelancers?${new URLSearchParams({ status: 'active', limit: 20, ...(q && { q }) })}`);
   const onShow = new Set(show.members.map((m) => m.freelancerId));
-  const choices = freelancers?.filter((f) => f.isActive && !onShow.has(f.id)) ?? [];
+  const choices = found?.items.filter((f) => !onShow.has(f.id)) ?? [];
+
+  // Først en forespørgsel, når man holder en pause i skrivningen; et valgt forslag er ikke en ny søgning. Retter man i
+  // et valgt forslag, søges på navnet foran " · ", så forslagene ikke forsvinder.
+  useEffect(() => {
+    if (chosen) return undefined;
+    const timer = setTimeout(() => setQ(text.split(' · ')[0].trim().slice(0, 100)), 250);
+    return () => clearTimeout(timer);
+  }, [text, chosen]);
+
+  function type(event) {
+    setText(event.target.value);
+    setChosen(choices.find((f) => option(f) === event.target.value) ?? null);
+  }
 
   async function submit(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const chosen = choices.find((f) => option(f) === form.get('freelancer'));
     if (!chosen) {
       setError('Vælg en freelancer fra listen.');
       return;
@@ -69,6 +85,9 @@ function AddForm({ show, run, onAdded, onClose, replacing = null }) {
       <Field
         label={replacing ? `Skift ${replacing.name} ud med` : 'Freelancer'}
         name="freelancer"
+        value={text}
+        onChange={type}
+        autoComplete="off"
         list={`freelancers-${show.id}`}
         required
         autoFocus
