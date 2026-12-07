@@ -23,16 +23,19 @@ export default function SkipRound({ round, onCancel, onDone }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <Field
-        label="Begrundelse (valgfri)"
-        as="textarea"
-        rows={2}
-        maxLength={500}
-        value={reason}
-        onChange={(event) => setReason(event.target.value)}
-      />
-      <Confirm verb="Spring over" onConfirm={skip} onCancel={onCancel}>
+      {/* Begrundelsen står i bekræftelsen og får fokus, så man skriver den, før man bekræfter */}
+      <Confirm verb="Spring over" onConfirm={skip} onCancel={onCancel} autoFocus={false}>
         Spring runden over? Den lukkes som sprunget over. {consequence(sent)}
+        <Field
+          label="Begrundelse (valgfri)"
+          as="textarea"
+          rows={2}
+          maxLength={500}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          autoFocus
+          className="mt-3"
+        />
       </Confirm>
       <ErrorText>{error}</ErrorText>
     </div>
