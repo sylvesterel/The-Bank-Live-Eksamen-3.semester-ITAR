@@ -2,7 +2,9 @@ import { Link, useOutletContext, useSearchParams } from 'react-router';
 import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
-import PageHead from '../components/PageHead.jsx';
+import StaffingHead from '../components/StaffingHead.jsx';
+import { AnswerCounts } from '../components/StaffingMarks.jsx';
+import { mineOf } from '../components/StaffingNumbers.jsx';
 import { StaffingState } from '../components/StaffingShow.jsx';
 import Table, { LinkRow } from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
@@ -11,12 +13,6 @@ import useList from '../useList.js';
 
 // Afløsere først, fordi en freelancer har sagt nej; sendte shows er færdige, indtil nogen svarer.
 const showOrder = ['replace', 'approve', 'send', 'sent'];
-const answerTexts = [
-  ['declined', 'kan ikke'],
-  ['awaiting', 'afventer'],
-  ['assumed', 'ledig (intet svar)'],
-  ['accepted', 'kan'],
-];
 
 const needsWork = (a) => a.shows.replace + a.shows.approve + a.shows.send > 0;
 
@@ -34,12 +30,6 @@ function Counts({ artist }) {
   );
 }
 
-const answersText = (answers) =>
-  answerTexts
-    .filter(([key]) => answers[key] > 0)
-    .map(([key, text]) => `${answers[key]} ${text}`)
-    .join(' · ') || '–';
-
 const tabs = [
   { id: 'mine', label: 'Mine' },
   { id: 'alle', label: 'Alle' },
@@ -51,17 +41,17 @@ export default function StaffingListPage() {
   const me = useOutletContext();
   const [params, setParams] = useSearchParams();
   const { list: artists, error } = useList('/api/staffing');
-  const mine = (artists ?? []).filter((a) => a.production?.id === me.id);
+  const mine = mineOf(artists ?? [], me);
   // Uden egne artister er "Alle" det eneste, der giver mening at starte på
   const tab = params.get('vis') ?? (artists && mine.length === 0 ? 'alle' : 'mine');
   const shown = (tab === 'alle' ? artists ?? [] : mine).toSorted((a, b) => needsWork(b) - needsWork(a));
 
   return (
     <>
-      <PageHead title="Bemanding" />
+      <StaffingHead mine={artists && mine} />
       <ErrorText>{error}</ErrorText>
       <Tabs
-        label="Bemanding"
+        label="Artister"
         tabs={tabs.map((t) => ({ ...t, label: artists ? `${t.label} (${(t.id === 'alle' ? artists : mine).length})` : t.label }))}
         value={tab}
         onChange={(id) => setParams({ vis: id })}
@@ -84,7 +74,9 @@ export default function StaffingListPage() {
               <td className="whitespace-normal">
                 <Counts artist={a} />
               </td>
-              <td className="whitespace-normal text-muted normal-case">{answersText(a.answers)}</td>
+              <td className="whitespace-normal">
+                <AnswerCounts answers={a.answers} />
+              </td>
               <td className="text-right">
                 <Button as={Link} to={`/bemanding/${a.id}`} variant="ghost" size="sm">
                   {needsWork(a) ? 'Fortsæt' : 'Se'} <span aria-hidden="true">→</span>
