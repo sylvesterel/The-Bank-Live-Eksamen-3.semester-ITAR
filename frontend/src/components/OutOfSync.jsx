@@ -47,7 +47,7 @@ export default function OutOfSync({ artist, run }) {
       {edited > 0 && (
         <p className="flex flex-wrap items-center gap-3 text-muted">
           {plural(edited, 'show er', 'shows er')} ændret manuelt og springes over.
-          <Link to={`/shows?artistId=${artist.id}&freelancere=manuelt`} className={actionLink}>
+          <Link to={`/shows?periode=all&artist=${artist.id}&manuelt=true`} className={actionLink}>
             Se {edited === 1 ? 'showet' : 'showene'} →
           </Link>
         </p>
