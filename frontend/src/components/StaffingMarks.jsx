@@ -11,7 +11,7 @@ export function ShowStaffingState({ state }) {
 export const staffingHref = (show) => (show.state ? `/bemanding/${show.artistId}#${showAnchor(show.id)}` : `/shows/${show.id}`);
 
 // "Kan ikke" først, fordi den kræver en afløser; "Kan" sidst, fordi den er færdig.
-const answerOrder = ['declined', 'awaiting', 'assumed', 'unsent', 'accepted'];
+export const answerOrder = ['declined', 'awaiting', 'assumed', 'unsent', 'accepted'];
 
 // Antal freelancere per svar som tal og mærke, fx "2 □ Ledig (intet svar)". Nuller udelades.
 export function AnswerCounts({ answers }) {

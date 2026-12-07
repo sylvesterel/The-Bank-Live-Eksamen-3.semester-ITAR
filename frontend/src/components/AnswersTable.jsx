@@ -2,22 +2,41 @@ import { Fragment } from 'react';
 import { Link, useLocation } from 'react-router';
 import { monthText, place, shortDate } from '../format.js';
 import AnswerState from './AnswerState.jsx';
-import { ShowStaffingState, staffingHref } from './StaffingMarks.jsx';
+import { answerOrder, ShowStaffingState, staffingHref } from './StaffingMarks.jsx';
 import Table, { LinkRow } from './Table.jsx';
-import Tag from './Tag.jsx';
 
 const headers = ['Dato', 'Artist · setup', 'Sted', 'Bemanding', 'Freelancere og svar'];
 
-// Kort mærke per freelancer: navn, relation og svaret i form og tekst, så det kan læses uden farvesyn. En deaktiveret
-// freelancer tæller ikke med i svarene og står derfor stille.
-function MemberChip({ member: m }) {
+// Svarene som tal per svar i én flydende linje, så et show med et helt band er én eller to linjer. Kun dem, der kræver
+// opfølgning (Kan ikke og manglende svar), står med navn, så man ser hvem; relationen står i title. En deaktiveret
+// freelancer tæller ikke med i svarene og står derfor kun som et stille antal.
+const named = new Set(['declined', 'awaiting', 'assumed']);
+
+function MemberAnswers({ members }) {
+  const active = members.filter((m) => m.isActive);
+  const byState = Map.groupBy(active, (m) => m.state ?? 'unsent');
+  const inactive = members.length - active.length;
   return (
-    <li className="flex items-center gap-1.5">
-      <span>
-        {m.name} <span className="text-muted">({m.relation})</span>
-      </span>
-      {m.isActive ? <AnswerState state={m.state ?? 'unsent'} /> : <Tag look="idle">Deaktiveret</Tag>}
-    </li>
+    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+      {answerOrder
+        .filter((state) => byState.has(state))
+        .map((state) => {
+          const people = byState.get(state);
+          return (
+            <li key={state} className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              {people.length} <AnswerState state={state} />
+              {named.has(state) &&
+                people.map((m, i) => (
+                  <span key={m.freelancerId} title={m.relation}>
+                    {m.name}
+                    {i < people.length - 1 && ','}
+                  </span>
+                ))}
+            </li>
+          );
+        })}
+      {inactive > 0 && <li className="text-muted">{inactive} deaktiveret</li>}
+    </ul>
   );
 }
 
@@ -29,51 +48,45 @@ export default function AnswersTable({ shows }) {
   const months = Map.groupBy(shows, (s) => s.startDate.slice(0, 7));
 
   return (
-    <div className="border border-ink bg-paper px-3">
-      <Table label="Shows og freelancernes svar" headers={headers}>
-        {[...months].map(([month, rows], i) => (
-          <Fragment key={month}>
-            <tr>
-              <th
-                colSpan={headers.length}
-                scope="colgroup"
-                className={`pt-5 pb-1 text-left text-label leading-none font-normal ${i === 0 ? '' : 'border-t border-ink'}`}
-              >
-                <span className="font-medium">{monthText(rows[0].startDate)}</span>
-              </th>
-            </tr>
-            {rows.map((s) => (
-              <LinkRow key={s.id} to={staffingHref(s)} state={{ from }} className="align-top normal-case">
-                <td>
-                  <Link to={staffingHref(s)} state={{ from }} className="font-medium underline-offset-4 hover:underline">
-                    {shortDate(s.startDate, s.endDate)}
-                  </Link>
-                  {s.timeText && <span className="block text-muted">{s.timeText}</span>}
-                </td>
-                <td>
-                  {s.artistName}
-                  {s.setupName && <span className="text-muted"> · {s.setupName}</span>}
-                </td>
-                <td className="whitespace-normal">{place(s)}</td>
-                <td>
-                  <ShowStaffingState state={s.state} />
-                </td>
-                <td className="whitespace-normal">
-                  {s.members.length === 0 ? (
-                    <span className="text-muted">Ingen freelancere</span>
-                  ) : (
-                    <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-                      {s.members.map((m) => (
-                        <MemberChip key={m.freelancerId} member={m} />
-                      ))}
-                    </ul>
-                  )}
-                </td>
-              </LinkRow>
-            ))}
-          </Fragment>
-        ))}
-      </Table>
-    </div>
+    <Table label="Shows og freelancernes svar" headers={headers} framed>
+      {[...months].map(([month, rows], i) => (
+        <Fragment key={month}>
+          <tr>
+            <th
+              colSpan={headers.length}
+              scope="colgroup"
+              className={`pt-5 pb-1 text-left text-label leading-none font-normal ${i === 0 ? '' : 'border-t border-ink'}`}
+            >
+              <span className="font-medium">{monthText(rows[0].startDate)}</span>
+            </th>
+          </tr>
+          {rows.map((s) => (
+            <LinkRow key={s.id} to={staffingHref(s)} state={{ from }} className="align-top normal-case">
+              <td>
+                <Link to={staffingHref(s)} state={{ from }} className="font-medium underline-offset-4 hover:underline">
+                  {shortDate(s.startDate, s.endDate)}
+                </Link>
+                {s.timeText && <span className="block text-muted">{s.timeText}</span>}
+              </td>
+              <td>
+                {s.artistName}
+                {s.setupName && <span className="text-muted"> · {s.setupName}</span>}
+              </td>
+              <td className="whitespace-normal">{place(s)}</td>
+              <td>
+                <ShowStaffingState state={s.state} />
+              </td>
+              <td className="whitespace-normal">
+                {s.members.length === 0 ? (
+                  <span className="text-muted">Ingen freelancere</span>
+                ) : (
+                  <MemberAnswers members={s.members} />
+                )}
+              </td>
+            </LinkRow>
+          ))}
+        </Fragment>
+      ))}
+    </Table>
   );
 }
