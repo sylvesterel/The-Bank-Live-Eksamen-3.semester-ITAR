@@ -43,7 +43,7 @@ function AddForm({ show, run, onAdded, onClose, replacing = null }) {
   // Den valgte huskes, fordi forslagene skifter med teksten: valget er et præcist id, ikke det, der står i feltet.
   const [chosen, setChosen] = useState(null);
   const [error, setError] = useState('');
-  const { list: found } = useList(`/api/freelancers?${new URLSearchParams({ status: 'active', limit: 20, ...(q && { q }) })}`);
+  const { list: found, error: searchError } = useList(`/api/freelancers?${new URLSearchParams({ status: 'active', limit: 20, ...(q && { q }) })}`);
   const onShow = new Set(show.members.map((m) => m.freelancerId));
   const choices = found?.items.filter((f) => !onShow.has(f.id)) ?? [];
 
@@ -116,7 +116,8 @@ function AddForm({ show, run, onAdded, onClose, replacing = null }) {
         </Button>
       </div>
       <div className="w-full">
-        <ErrorText>{error}</ErrorText>
+        {/* Uden forslag kan der ikke vælges, så en fejlet søgning skal siges, ellers ligner den "ingen fundet" */}
+        <ErrorText>{error || searchError}</ErrorText>
       </div>
     </form>
   );
