@@ -1,9 +1,12 @@
 import { useSearchParams } from 'react-router';
 import useList from './useList.js';
 
-// Fælles for koordinatorens gennemgang og agentens tjek-up: shows og åbne rettelser.
-export default function useTourplan(showsPath) {
-  const shows = useList(showsPath);
+// Fælles for koordinatorens gennemgang og agentens tjek-up: artistens shows og åbne rettelser. Alle perioder, fordi en
+// ventende ændring kan ligge på et show, der er afholdt.
+// ponytail: højst 200 shows per artist (API'ets største side); et filter på ventende ændringer i GET /shows, hvis en
+// artist får flere.
+export default function useTourplan(artistId) {
+  const shows = useList(`/api/shows?artistId=${artistId}&period=all&limit=200`);
   const corrections = useList('/api/corrections');
 
   // En rettelse eller godkendelse kan ændre både showet og rettelserne, så begge hentes igen.
@@ -16,7 +19,7 @@ export default function useTourplan(showsPath) {
   }
 
   return {
-    shows: shows.list,
+    shows: shows.list?.items ?? null,
     corrections: corrections.list,
     error: shows.error || corrections.error,
     run,

@@ -46,7 +46,7 @@ function Checkup({ artistId }) {
   const me = useOutletContext();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { shows, corrections, error, run, load } = useTourplan(`/api/shows?artistId=${artistId}`);
+  const { shows, corrections, error, run, load } = useTourplan(artistId);
   const [openId, setOpenId] = useOpenShow();
   const loaded = shows && corrections;
   // Sendte ændringer venter på agenten; godkendte kan hun stadig rette, indtil koordinatoren sender artisten videre.

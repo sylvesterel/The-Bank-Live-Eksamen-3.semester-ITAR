@@ -11,7 +11,7 @@ import TourplanTable, { sortForReview } from './TourplanTable.jsx';
 // Én artists ændringer i gennemgangen. nav er artistlisten; den lukkes, mens et show er åbent, så listen og panelet
 // får pladsen, og man kun har ét sted at kigge ad gangen.
 export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
-  const { shows, corrections, error, run, load } = useTourplan(`/api/shows?artistId=${artist.artistId}`);
+  const { shows, corrections, error, run, load } = useTourplan(artist.artistId);
   const [openId, setOpenId] = useOpenShow();
   const loaded = shows && corrections;
   // Kun ændringer, der venter på koordinatoren; dem, der venter på agenten, er allerede godkendt. Et show taget ud af
