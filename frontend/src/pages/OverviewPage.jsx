@@ -1,9 +1,10 @@
-import { Link } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import RoundPipeline, { outcomeText, weekText } from '../components/RoundPipeline.jsx';
+import StaffingNumbers, { mineOf } from '../components/StaffingNumbers.jsx';
 import { textLink } from '../components/Button.jsx';
 import { plural } from '../format.js';
 import useList from '../useList.js';
@@ -95,13 +96,16 @@ function RoundSummary({ round, label }) {
 export default function OverviewPage() {
   const { list: data, error } = useList('/api/rounds/current');
   const { list: tasks, error: taskError } = useList('/api/tasks');
+  const { list: staffing, error: staffingError } = useList('/api/staffing');
   const rounds = data ? [data.active, ...data.followUp].filter(Boolean) : [];
+  // Kun for den, der er produktionsansvarlig for en artist med kommende shows (004 FR-007)
+  const mine = mineOf(staffing ?? [], useOutletContext());
 
   return (
     <>
       <PageHead title="Overblik" />
       <NavigationNotice />
-      <ErrorText>{error || taskError}</ErrorText>
+      <ErrorText>{error || taskError || staffingError}</ErrorText>
 
       <Block title="Kræver dig">
         {tasks === null && !taskError && <p className="text-muted normal-case">Henter opgaver …</p>}
@@ -127,6 +131,15 @@ export default function OverviewPage() {
           </>
         )}
       </Block>
+
+      {mine.length > 0 && (
+        <Block title="Bemanding">
+          <StaffingNumbers artists={mine} />
+          <Link to="/bemanding/svar" className="self-start text-label text-muted hover:text-ink">
+            Shows og svar <span aria-hidden="true">→</span>
+          </Link>
+        </Block>
+      )}
     </>
   );
 }
