@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
 // Kør en handling og hent igen, så visningen altid er serverens sandhed. Fejlen hører til der, hvor handlingen blev
@@ -21,27 +21,26 @@ export function useRun(reload) {
   return { run, error, setError };
 }
 
-// Fælles for listesiderne: hent listen og kør handlinger på den.
+// Fælles for listesiderne: hent listen og kør handlinger på den. Svaret gemmes med sin sti, så en ny sti (fx et nyt
+// søgeord) aldrig viser den forrige listes rækker, og kun det seneste kald vinder, så et langsomt svar ikke overskriver
+// et nyere. En fejlet hentning rydder listen, så siden aldrig viser gamle data som om de var aktuelle.
 export default function useList(path) {
-  const [list, setList] = useState(null);
-  const [loadError, setLoadError] = useState('');
+  const [result, setResult] = useState({ path: null, list: null, error: '' });
+  const latest = useRef(0);
 
-  const load = useCallback(
-    () =>
-      api(path).then(
-        (data) => {
-          setList(data);
-          setLoadError('');
-        },
-        (err) => setLoadError(err.message),
-      ),
-    [path],
-  );
+  const load = useCallback(() => {
+    const call = ++latest.current;
+    return api(path).then(
+      (list) => call === latest.current && setResult({ path, list, error: '' }),
+      (err) => call === latest.current && setResult({ path, list: null, error: err.message }),
+    );
+  }, [path]);
   const { run, error } = useRun(load);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  return { list, error: error || loadError, run, load };
+  const current = result.path === path ? result : { list: null, error: '' };
+  return { list: current.list, error: error || current.error, run, load };
 }
