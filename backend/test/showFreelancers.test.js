@@ -66,7 +66,7 @@ test('importen låser setuppets freelancere på nye shows; en ny freelancerliste
   assert.deepEqual(names(after.freelancersDiff.added), ['Bo']);
   assert.deepEqual(names(after.freelancersDiff.removed), ['Anna']);
   assert.equal((await asEmployee(`/api/artists/${band.artistId}`)).body.showsOutOfSync, 5);
-  assert.deepEqual((await asEmployee(`/api/freelancers/${band.ids[0]}/shows`)).body.length, 5);
+  assert.deepEqual((await asEmployee(`/api/freelancers/${band.ids[0]}/shows`)).body.items.length, 5);
 
   assert.deepEqual((await post(`/api/shows/${after.id}/freelancers/sync`)).body, { added: 1, removed: 1 });
   assert.deepEqual(names((await show('Engsalen')).members), ['Bo']);
@@ -74,7 +74,7 @@ test('importen låser setuppets freelancere på nye shows; en ny freelancerliste
 
   assert.deepEqual((await post(`/api/artists/${band.artistId}/freelancers/sync`)).body, { shows: 4 });
   assert.equal((await asEmployee(`/api/artists/${band.artistId}`)).body.showsOutOfSync, 0);
-  assert.deepEqual((await asEmployee(`/api/freelancers/${band.ids[0]}/shows`)).body, []);
+  assert.deepEqual((await asEmployee(`/api/freelancers/${band.ids[0]}/shows`)).body.items, []);
   assert.deepEqual(await rows('SELECT * FROM show_freelancer WHERE show_id = $1', [past.id]), []);
   assert.equal((await post('/api/shows/999999/freelancers/sync')).status, 404);
   assert.equal((await post('/api/artists/999999/freelancers/sync')).status, 404);
@@ -122,7 +122,7 @@ test('en manuel ændring af et shows freelancere holder showet ude af artistens 
   await post(`/api/setups/${band.id}/members`, { name: 'Bo', email: 'bo2@test.local', phone: '+45 12345678', relation: 'Trommer' });
   const artist = async () => (await asEmployee(`/api/artists/${band.artistId}`)).body;
   assert.deepEqual([(await artist()).showsOutOfSync, (await artist()).showsFreelancersEdited], [4, 1]);
-  const edited = (await asEmployee('/api/shows?freelancersEdited=true')).body;
+  const edited = (await asEmployee('/api/shows?freelancersEdited=true')).body.items;
   assert.deepEqual(edited.map((s) => s.venue), ['Engsalen']);
   assert.equal(edited[0].freelancersEdited, true);
   assert.deepEqual((await post(`/api/artists/${band.artistId}/freelancers/sync`)).body, { shows: 4 });
@@ -133,7 +133,7 @@ test('en manuel ændring af et shows freelancere holder showet ude af artistens 
   const synced = await show('Engsalen');
   assert.deepEqual(names(synced.members), ['Anna', 'Bo']);
   assert.equal(synced.freelancersEditedAt, null);
-  assert.deepEqual((await asEmployee('/api/shows?freelancersEdited=true')).body, []);
+  assert.deepEqual((await asEmployee('/api/shows?freelancersEdited=true')).body.items, []);
 
   assert.equal((await asEmployee(`${members}/${band.ids[0]}`, { method: 'DELETE' })).status, 204);
   assert.deepEqual(names((await show('Engsalen')).members), ['Bo']);

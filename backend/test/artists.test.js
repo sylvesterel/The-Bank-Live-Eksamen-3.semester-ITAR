@@ -128,7 +128,7 @@ test('GET /api/artists, /api/artists/:id og /api/freelancers viser setups', asyn
   assert.equal((await asEmployee('/api/artists/999999')).status, 404);
 
   const freelancers = await asEmployee('/api/freelancers');
-  assert.deepEqual(freelancers.body[0].setups, [
+  assert.deepEqual(freelancers.body.items[0].setups, [
     { setupId: band.id, artistId: band.artistId, systemoneName: 'Ella August - Band', relation: 'Trommeslager' },
   ]);
 });

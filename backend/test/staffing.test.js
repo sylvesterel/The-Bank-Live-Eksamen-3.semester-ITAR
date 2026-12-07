@@ -240,7 +240,7 @@ test('svar for mange shows; afvisning kræver begrundelse og giver én mail per 
   await call(`/api/shows/${engsalen}/freelancers/${freelancers.b.id}`, { method: 'DELETE' });
   const show = (await staffing()).shows.find((s) => s.id === engsalen);
   assert.deepEqual(show.formerDeclines.map((d) => [d.name, d.reason]), [[freelancers.b.name, reason]]);
-  const history = (await call(`/api/freelancers/${freelancers.b.id}/shows`)).body;
+  const history = (await call(`/api/freelancers/${freelancers.b.id}/shows`)).body.items;
   assert.deepEqual(history.find((s) => s.id === engsalen).answer.reason, reason);
   assert.deepEqual((await myShows(freelancers.b)).map((s) => s.venue), ['Kornhuset']);
 });

@@ -174,21 +174,47 @@ paths:
 
   /freelancers:
     get:
-      summary: Liste over freelancere med deres setups (administrator og medarbejder). Freelancere oprettes under et setup.
+      summary: Freelancere med deres setups i navneorden (administrator og medarbejder). Freelancere oprettes under et setup.
+      parameters:
+        - $ref: '#/components/parameters/Search'
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [active, inactive, all], default: all }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
-          description: OK
+          description: 'q søger i navn, mail og telefon'
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/Freelancer' }
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Freelancer' }
+                  total: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
   /freelancers/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
+    get:
+      summary: Én freelancer (interne)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Freelancer' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
     patch:
       summary: Ret oplysninger eller aktiv-status (administrator og medarbejder)
       requestBody:
@@ -217,7 +243,9 @@ paths:
 
   /artists:
     get:
-      summary: Artister med setups (interne)
+      summary: Artister med setups i navneorden (interne). q filtrerer på navn
+      parameters:
+        - $ref: '#/components/parameters/Search'
       responses:
         '200':
           description: OK
@@ -226,6 +254,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/ArtistSummary' }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
@@ -521,7 +550,7 @@ paths:
 
   /shows:
     get:
-      summary: Alle shows i dato- og tidsorden, med filter på artist og på manuelt ændrede freelancere (interne)
+      summary: 'Shows i perioden, med filter på artist, manuelt ændrede freelancere og fritekst (interne). q søger i artist, setup, spillested og by'
       parameters:
         - name: artistId
           in: query
@@ -532,14 +561,23 @@ paths:
           required: false
           description: 'Kun shows, hvis freelancere er ændret manuelt'
           schema: { type: string, enum: ['true'] }
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/ShowListItem' }
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ShowListItem' }
+                  total: { type: integer }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -680,43 +718,52 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
-      summary: 'Shows, freelanceren er på (showets egne freelancere) eller har svaret på (003 FR-014), i dato- og tidsorden (interne)'
+      summary: 'Shows i perioden, freelanceren er på (showets egne freelancere) eller har svaret på (003 FR-014) (interne)'
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  allOf:
-                    - $ref: '#/components/schemas/ShowListItem'
-                    - type: object
-                      required: [answer, member, productionAt]
-                      properties:
-                        productionAt: { type: string, format: date-time, nullable: true }
-                        answer:
-                          type: object
-                          nullable: true
-                          description: 'Freelancerens seneste svar på showet, også efter freelanceren er fjernet fra det'
-                          required: [answer, reason, answeredAt, answeredBy]
+                type: object
+                required: [items, total]
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/ShowListItem'
+                        - type: object
+                          required: [answer, member, productionAt]
                           properties:
-                            answer: { type: string, enum: [accepted, declined] }
-                            reason: { type: string, nullable: true }
-                            answeredAt: { type: string, format: date-time }
-                            answeredBy: { $ref: '#/components/schemas/UserRef' }
-                        member:
-                          type: object
-                          nullable: true
-                          description: 'Svaret, der gælder, udledt som på bemandingen (003 FR-012); null, når freelanceren ikke længere er på showet'
-                          required: [state, requestedAt, dueAt, reason, answeredAt, answeredBy]
-                          properties:
-                            state: { $ref: '#/components/schemas/AnswerState' }
-                            requestedAt: { type: string, format: date-time, nullable: true }
-                            dueAt: { type: string, format: date-time, nullable: true }
-                            reason: { type: string, nullable: true }
-                            answeredAt: { type: string, format: date-time, nullable: true }
-                            answeredBy: { $ref: '#/components/schemas/UserRef' }
+                            productionAt: { type: string, format: date-time, nullable: true }
+                            answer:
+                              type: object
+                              nullable: true
+                              description: 'Freelancerens seneste svar på showet, også efter freelanceren er fjernet fra det'
+                              required: [answer, reason, answeredAt, answeredBy]
+                              properties:
+                                answer: { type: string, enum: [accepted, declined] }
+                                reason: { type: string, nullable: true }
+                                answeredAt: { type: string, format: date-time }
+                                answeredBy: { $ref: '#/components/schemas/UserRef' }
+                            member:
+                              type: object
+                              nullable: true
+                              description: 'Svaret, der gælder, udledt som på bemandingen (003 FR-012); null, når freelanceren ikke længere er på showet'
+                              required: [state, requestedAt, dueAt, reason, answeredAt, answeredBy]
+                              properties:
+                                state: { $ref: '#/components/schemas/AnswerState' }
+                                requestedAt: { type: string, format: date-time, nullable: true }
+                                dueAt: { type: string, format: date-time, nullable: true }
+                                reason: { type: string, nullable: true }
+                                answeredAt: { type: string, format: date-time, nullable: true }
+                                answeredBy: { $ref: '#/components/schemas/UserRef' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -1408,6 +1455,29 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int64, minimum: 1 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: 'Antal rækker på siden (004 FR-008). Svaret er { items, total }'
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema: { type: integer, minimum: 0, maximum: 2147483647, default: 0 }
+    Search:
+      name: q
+      in: query
+      required: false
+      description: 'Fritekst uden forskel på store og små bogstaver; % og _ søges som tegn (004 FR-009)'
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    Period:
+      name: period
+      in: query
+      required: false
+      description: 'coming: fra i dag (dansk tid) i datoorden. past: før i dag, nyeste først (004 FR-008)'
+      schema: { type: string, enum: [coming, past, all], default: coming }
 
   responses:
     SessionCreated:

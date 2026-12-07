@@ -7,8 +7,16 @@ import { normalizeEmail, rethrowEmailConflict } from './email.js';
 
 const notFound = () => new HttpError(404, 'not_found', 'Freelanceren findes ikke');
 
-export function list() {
-  return freelancers.list(getPool());
+const ACTIVE = { active: true, inactive: false, all: null };
+
+export function list({ q, status = 'all', limit, offset }) {
+  return freelancers.list(getPool(), { q, isActive: ACTIVE[status], limit, offset });
+}
+
+export async function get(id) {
+  const freelancer = await freelancers.findById(getPool(), id);
+  if (!freelancer) throw notFound();
+  return freelancer;
 }
 
 export function update(actorUserId, id, { name, email, phone, isActive }) {

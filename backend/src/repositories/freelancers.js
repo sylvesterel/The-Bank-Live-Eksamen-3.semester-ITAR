@@ -1,5 +1,8 @@
-const SELECT_FREELANCER = `
-  SELECT u.id, u.name, u.email, f.phone, u.is_active AS "isActive", u.created_at AS "createdAt",
+import { likePattern, page, TOTAL } from './paging.js';
+
+// extra is a fixed column list from this file, never input
+const selectFreelancer = (extra = '') => `
+  SELECT ${extra} u.id, u.name, u.email, f.phone, u.is_active AS "isActive", u.created_at AS "createdAt",
          COALESCE((
            SELECT json_agg(x ORDER BY x."systemoneName") FROM (
              SELECT s.id AS "setupId", s.artist_id AS "artistId",
@@ -11,13 +14,20 @@ const SELECT_FREELANCER = `
   FROM freelancer f
   JOIN app_user u ON u.id = f.user_id`;
 
-export async function list(client) {
-  const { rows } = await client.query(`${SELECT_FREELANCER} ORDER BY u.name, u.id`);
-  return rows;
+// FR-010, FR-011: isActive null for all
+export async function list(client, { q = null, isActive = null, limit, offset }) {
+  const { rows } = await client.query(
+    `${selectFreelancer(`${TOTAL},`)}
+     WHERE ($1::text IS NULL OR u.name ILIKE $1 OR u.email ILIKE $1 OR f.phone ILIKE $1)
+       AND ($2::boolean IS NULL OR u.is_active = $2)
+     ORDER BY u.name, u.id LIMIT $3 OFFSET $4`,
+    [likePattern(q), isActive, limit, offset],
+  );
+  return page(rows);
 }
 
 export async function findById(client, id) {
-  const { rows } = await client.query(`${SELECT_FREELANCER} WHERE u.id = $1`, [id]);
+  const { rows } = await client.query(`${selectFreelancer()} WHERE u.id = $1`, [id]);
   return rows[0] ?? null;
 }
 

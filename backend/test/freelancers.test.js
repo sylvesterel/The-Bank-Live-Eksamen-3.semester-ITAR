@@ -22,7 +22,7 @@ test('listen viser freelancere med setups', async () => {
   const res = await asEmployee('/api/freelancers');
   assert.equal(res.status, 200);
   assert.deepEqual(
-    res.body.map((f) => [f.id, f.setups]),
+    res.body.items.map((f) => [f.id, f.setups]),
     [[id, []]],
   );
 });

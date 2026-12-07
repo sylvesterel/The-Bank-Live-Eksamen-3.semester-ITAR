@@ -1,11 +1,16 @@
 import { Router } from 'express';
 import { requireAdmin, requireInternal } from '../http/authorize.js';
+import { pageQuery } from '../http/pageQuery.js';
 import * as freelancers from './freelancers.service.js';
 
 export const freelancersRouter = Router();
 
 freelancersRouter.get('/api/freelancers', requireInternal, async (req, res) => {
-  res.json(await freelancers.list());
+  res.json(await freelancers.list({ q: req.query.q, status: req.query.status, ...pageQuery(req.query) }));
+});
+
+freelancersRouter.get('/api/freelancers/:id', requireInternal, async (req, res) => {
+  res.json(await freelancers.get(Number(req.params.id)));
 });
 
 freelancersRouter.patch('/api/freelancers/:id', requireInternal, async (req, res) => {

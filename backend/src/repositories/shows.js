@@ -1,6 +1,8 @@
 import { FIELDS } from '../shows/fields.js';
 import { SHOW_FREELANCERS } from './showFreelancers.js';
 import { correctableAfterCheck } from './showChanges.js';
+import { likePattern, page, TOTAL } from './paging.js';
+import { coming } from './staffingRules.js';
 
 // Aliased to the field keys of shows/fields.js, so a show and a parsed row compare key by key.
 // Dates and amounts come back as text: no time zone shifts and no floats.
@@ -102,8 +104,9 @@ const PENDING_CHANGES = `
     ) x
   ), '[]')`;
 
-const SELECT_LIST = `
-  SELECT s.id, a.id AS "artistId", a.name AS "artistName", st.name AS "setupName",
+// extra is a fixed column list from this file, never input
+const selectList = (extra = '') => `
+  SELECT ${extra} s.id, a.id AS "artistId", a.name AS "artistName", st.name AS "setupName",
          st.systemone_name AS "systemoneName", s.start_date::text AS "startDate", s.end_date::text AS "endDate",
          s.time_text AS "timeText", s.venue, s.city, s.setup_text AS "setupText", s.set_length AS "setLength",
          s.systemone_status AS "systemoneStatus", s.fee::text AS fee, s.presence, s.notes, s.stage,
@@ -113,35 +116,47 @@ const SELECT_LIST = `
   JOIN setup st ON st.id = s.setup_id
   JOIN artist a ON a.id = st.artist_id`;
 
-const ORDER = 'ORDER BY s.start_date, s.time_text, s.id';
+// FR-009: free text on what names a show. p is the parameter number of likePattern(q), ar the artist's alias.
+export const showSearch = (p, ar = 'a') => `(${p}::text IS NULL OR ${ar}.name ILIKE ${p} OR st.name ILIKE ${p}
+  OR st.systemone_name ILIKE ${p} OR s.venue ILIKE ${p} OR s.city ILIKE ${p})`;
 
-export async function list(client, { artistId = null, freelancersEdited = false } = {}) {
+// FR-008: a period as dates, so "coming" is the same rule as staffing's. from and before are parameter numbers.
+const startsIn = (from, before) => `(${from}::date IS NULL OR ${coming(from)}) AND (${before}::date IS NULL OR NOT ${coming(before)})`;
+
+// Past shows run newest first (FR-008)
+const order = (newestFirst) => (newestFirst ? 'ORDER BY s.start_date DESC, s.time_text DESC, s.id DESC' : 'ORDER BY s.start_date, s.time_text, s.id');
+
+export async function list(client, { artistId = null, freelancersEdited = false, from = null, before = null, q = null, newestFirst = false, limit, offset }) {
   const { rows } = await client.query(
-    `${SELECT_LIST} WHERE ($1::bigint IS NULL OR a.id = $1) AND (NOT $2 OR s.freelancers_edited_at IS NOT NULL) ${ORDER}`,
-    [artistId, freelancersEdited],
+    `${selectList(`${TOTAL},`)}
+     WHERE ($1::bigint IS NULL OR a.id = $1) AND (NOT $2 OR s.freelancers_edited_at IS NOT NULL)
+       AND ${startsIn('$3', '$4')} AND ${showSearch('$5')}
+     ${order(newestFirst)} LIMIT $6 OFFSET $7`,
+    [artistId, freelancersEdited, from, before, likePattern(q), limit, offset],
   );
-  return rows;
+  return page(rows);
 }
 
 // The shows the freelancer is on, and every show they answered, so a decline stays after the production
 // manager replaces them (003 FR-014). The answer is the last one given; the request and hand-over let the
 // service derive whether it still counts.
-export async function listForFreelancer(client, freelancerId) {
+export async function listForFreelancer(client, freelancerId, { from = null, before = null, newestFirst = false, limit, offset }) {
   const { rows } = await client.query(
-    `SELECT l.*, s.production_at AS "productionAt", m.requested_at AS "requestedAt", m.show_id IS NOT NULL AS "onShow", (
+    `SELECT l.*, ${TOTAL}, s.production_at AS "productionAt", m.requested_at AS "requestedAt", m.show_id IS NOT NULL AS "onShow", (
        SELECT json_build_object('answer', a.answer, 'reason', a.reason, 'answeredAt', a.answered_at,
                                 'answeredBy', (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = a.answered_by))
        FROM show_answer a WHERE a.show_id = l.id AND a.freelancer_user_id = $1
      ) AS answer
-     FROM (${SELECT_LIST}
+     FROM (${selectList()}
            WHERE s.id IN (SELECT show_id FROM show_freelancer WHERE freelancer_user_id = $1
                           UNION SELECT show_id FROM show_answer WHERE freelancer_user_id = $1)) l
      JOIN show s ON s.id = l.id
      LEFT JOIN show_freelancer m ON m.show_id = l.id AND m.freelancer_user_id = $1
-     ORDER BY l."startDate", l."timeText", l.id`,
-    [freelancerId],
+     WHERE ${startsIn('$2', '$3')}
+     ${order(newestFirst)} LIMIT $4 OFFSET $5`,
+    [freelancerId, from, before, limit, offset],
   );
-  return rows;
+  return page(rows);
 }
 
 // A deactivated agent counts as no agent (FR-023)
@@ -152,7 +167,7 @@ export async function detail(client, id) {
              FROM app_user u WHERE u.id = a.agent_user_id AND u.is_active) AS agent,
             (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = s.send_excluded_by) AS "sendExcludedBy",
             ${SHOW_FREELANCERS}
-     FROM (${SELECT_LIST} WHERE s.id = $1) l
+     FROM (${selectList()} WHERE s.id = $1) l
      JOIN show s ON s.id = l.id
      JOIN artist a ON a.id = l."artistId"`,
     [id],

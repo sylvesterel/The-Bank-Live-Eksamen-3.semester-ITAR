@@ -1,3 +1,4 @@
+import { localToday } from '../config/tasks.js';
 import { getPool, withTransaction } from '../db/pool.js';
 import { HttpError } from '../http/errors.js';
 import * as corrections from '../repositories/corrections.js';
@@ -25,8 +26,15 @@ function toShow(row) {
   return { ...row, changes, state, badges };
 }
 
-export async function list(filter) {
-  return (await shows.list(getPool(), filter)).map(toShow);
+// FR-008: a period as the dates it covers, from today in Copenhagen; past runs newest first
+function period(name = 'coming', now) {
+  const today = localToday(now);
+  return { coming: { from: today }, past: { before: today, newestFirst: true }, all: {} }[name];
+}
+
+export async function list({ period: name, ...filter }, now = new Date()) {
+  const { items, total } = await shows.list(getPool(), { ...filter, ...period(name, now) });
+  return { items: items.map(toShow), total };
 }
 
 export async function detail(id) {
@@ -35,16 +43,20 @@ export async function detail(id) {
   return { ...toShow(show), corrections: (await corrections.forShow(getPool(), id)).map(toCorrection), staffing: await forShow(id) };
 }
 
-export async function listForFreelancer(freelancerId, now = new Date()) {
+export async function listForFreelancer(freelancerId, { period: name, limit, offset }, now = new Date()) {
   if (!(await freelancers.findById(getPool(), freelancerId))) {
     throw new HttpError(404, 'not_found', 'Freelanceren findes ikke');
   }
   // On a show the freelancer is still on, the answer is derived exactly as on the staffing page (FR-012); on one
   // they were taken off, the last answer stands (FR-014)
-  return (await shows.listForFreelancer(getPool(), freelancerId)).map(({ onShow, requestedAt, ...show }) => ({
-    ...toShow(show),
-    member: onShow ? member({ requestedAt, ...show.answer }, show.productionAt, now) : null,
-  }));
+  const { items, total } = await shows.listForFreelancer(getPool(), freelancerId, { ...period(name, now), limit, offset });
+  return {
+    items: items.map(({ onShow, requestedAt, ...show }) => ({
+      ...toShow(show),
+      member: onShow ? member({ requestedAt, ...show.answer }, show.productionAt, now) : null,
+    })),
+    total,
+  };
 }
 
 // Undoes a show taken out of the round by mistake. Under the import lock, since its changes join the
