@@ -28,7 +28,7 @@ function FormerAnswer({ answer }) {
 // Hvem der kan hvornår (003 FR-014): svaret, der gælder, for hvert kommende show i produktionen, udledt som på
 // bemandingen, og det sidste svar på shows, freelanceren er fjernet fra. Hentes for sig, så svarene står uanset fane og
 // side i listen nedenfor.
-// ponytail: højst 200 kommende shows (API'ets største side); en freelancer har langt færre.
+// ponytail: højst 200 kommende shows (API'ets største side); en freelancer har langt færre. Har en flere, siges det.
 function Answers({ id }) {
   const { list, error } = useList(`/api/freelancers/${id}/shows?period=coming&limit=200`);
   const asked = list?.items.filter((s) => s.productionAt || s.answer) ?? [];
@@ -49,6 +49,11 @@ function Answers({ id }) {
           </tr>
         ))}
       </Table>
+      {list.total > list.items.length && (
+        <p className="text-muted normal-case">
+          Kun svarene på de første {list.items.length} af {list.total} kommende shows står her.
+        </p>
+      )}
     </Section>
   );
 }

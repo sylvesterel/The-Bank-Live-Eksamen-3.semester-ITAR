@@ -5,7 +5,7 @@ import useList from './useList.js';
 // Alle perioder, fordi en ventende ændring kan ligge på et show, der er afholdt; kun shows med ændringer, fordi det er
 // alt, de to flader læser, så en artist med mange års shows ikke rammer sidens grænse.
 // ponytail: højst 200 shows med åbne ændringer per artist (API'ets største side); hent flere sider, hvis én uges
-// udtræk nogensinde ændrer flere.
+// udtræk nogensinde ændrer flere. Indtil da siges det tydeligt, så ingen tror, at listen er hele sandheden.
 export default function useTourplan(artistId) {
   const shows = useList(`/api/shows?artistId=${artistId}&period=all&pending=true&limit=200`);
   const corrections = useList('/api/corrections');
@@ -19,10 +19,14 @@ export default function useTourplan(artistId) {
     return ok;
   }
 
+  const cut = shows.list && shows.list.total > shows.list.items.length;
   return {
     shows: shows.list?.items ?? null,
     corrections: corrections.list,
-    error: shows.error || corrections.error,
+    error:
+      shows.error ||
+      corrections.error ||
+      (cut && `Kun de første ${shows.list.items.length} af ${shows.list.total} shows med ændringer er hentet; resten står ikke her.`),
     run,
     load,
   };
