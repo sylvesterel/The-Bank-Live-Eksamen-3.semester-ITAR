@@ -45,8 +45,12 @@ export default function StaffingPage() {
   const { list: data, error, run, load } = useList(`/api/artists/${artistId}/staffing`);
   const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
-  const view = views.find((v) => v.id === params.get('vis')) ?? views[0];
   const shows = data?.shows ?? [];
+  // Et link til et bestemt show (fx et sendt show fra svar-matrixen eller historikken) åbner uden valgt visning den
+  // første, der har showet, så linket altid lander på showet og ikke på en visning, det ikke er i
+  const linkedShow = hash && shows.find((s) => `#${showAnchor(s.id)}` === hash);
+  const view =
+    views.find((v) => v.id === params.get('vis')) ?? (linkedShow && views.find((v) => v.shows(linkedShow))) ?? views[0];
   const shown = shows.filter(view.shows).sort((a, b) => (view.id === 'handling' ? order[a.state] - order[b.state] : 0));
   const toApprove = shows.filter((s) => s.state === 'approve');
   const [count, setCount] = useState(CHUNK);
@@ -127,7 +131,11 @@ export default function StaffingPage() {
         <Tabs
           label="Shows"
           value={view.id}
-          onChange={(id) => setParams(id === 'handling' ? {} : { vis: id })}
+          onChange={(id) => {
+            // En ny fane starter forfra med den første bid
+            setCount(CHUNK);
+            setParams(id === 'handling' ? {} : { vis: id });
+          }}
           tabs={views.map((v) => ({ id: v.id, label: `${v.label} (${shows.filter(v.shows).length})` }))}
         />
       )}
