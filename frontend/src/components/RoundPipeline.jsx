@@ -12,7 +12,8 @@ export function weekText(round) {
   return `uge ${1 + Math.round((thursday - firstThursday) / (7 * DAY_MS))}`;
 }
 
-export const outcomes = { done: 'afsluttet', up_to_date: 'ajourført', skipped: 'sprunget over' };
+// "Ikke løst": sendt, men ikke færdig, da næste uges runde åbnede; resten fortsatte i den (003 FR-023)
+export const outcomes = { done: 'afsluttet', up_to_date: 'ajourført', skipped: 'sprunget over', unresolved: 'ikke løst' };
 
 // "Runden for uge 48 blev ajourført." Bruges, når ingen runde er åben.
 export const outcomeText = (round) => `Runden for ${weekText(round)} blev ${outcomes[round.outcome] ?? 'lukket'}.`;
@@ -41,7 +42,7 @@ function StepLine({ step }) {
 // stepHref gør trinene til links, så man på /runde kan åbne et trins arbejdsflade; current er det viste trin.
 export default function RoundPipeline({ round, stepHref, current }) {
   return (
-    <ol aria-label="Rundens trin" className="grid grid-cols-2 gap-px border border-ink bg-ink md:grid-cols-3 lg:grid-cols-6">
+    <ol aria-label="Rundens trin" className="grid grid-cols-2 gap-px border border-ink bg-ink md:grid-cols-4 lg:grid-cols-7">
       {round.steps.map((step, i) => {
         const look = looks[step.status];
         const Cell = stepHref ? Link : 'div';
@@ -57,7 +58,7 @@ export default function RoundPipeline({ round, stepHref, current }) {
                 {String(i + 1).padStart(2, '0')}
                 <span className="sr-only"> ({look.text})</span>
               </span>
-              <span className={`font-medium normal-case ${current === step.key ? 'underline underline-offset-4' : ''}`}>
+              <span className={`font-medium normal-case hyphens-auto ${current === step.key ? 'underline underline-offset-4' : ''}`}>
                 {step.label}
               </span>
               <span className="flex flex-col text-label normal-case">

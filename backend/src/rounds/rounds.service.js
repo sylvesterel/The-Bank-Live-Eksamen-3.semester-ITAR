@@ -3,11 +3,12 @@ import { getPool, withTransaction } from '../db/pool.js';
 import { HttpError } from '../http/errors.js';
 import * as imports from '../repositories/imports.js';
 import * as missingShows from '../repositories/missingShows.js';
+import * as roundCarryOver from '../repositories/roundCarryOver.js';
 import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
-import { artistsBlocker, evaluate, STEPS, stepRef } from './conditions.js';
+import { evaluate, STEPS, stepRef } from './conditions.js';
 
 // Which open corrections the rounds show, so each stands in one place (FR-020, analyse C3): the
 // coordinator's while the active round is at steps 2-3, and the agents' in the follow-up rounds
@@ -19,11 +20,33 @@ export function correctionsShown({ active, followUp }) {
 // Nothing may wait without someone answering for it (constitution I, analyse M8)
 export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
 
-const conflict = (message, blockers) => new HttpError(409, 'conflict', message, blockers);
-const notOpen = () => new HttpError(404, 'not_found', 'Runden findes ikke eller er lukket');
+export const conflict = (message, blockers) => new HttpError(409, 'conflict', message, blockers);
+export const notOpen = () => new HttpError(404, 'not_found', 'Runden findes ikke eller er lukket');
 
-// There is no scheduler, so Monday's round opens when it is first needed (research.md §12)
-export const openWeekly = (client, now) => rounds.openWeekly(client, now, TIME_ZONE, ROUND_OPEN_HOUR);
+// 003 FR-023: a sent round from an earlier week, still open, closes as unresolved, and what is left goes on in
+// the active round. The caller holds the import lock, so no send or approval moves the rows meanwhile.
+async function carryOver(client) {
+  const active = await rounds.active(client, { lock: true });
+  if (!active) return;
+  for (const id of await roundCarryOver.unfinishedBefore(client, active.weekStart)) {
+    await roundCarryOver.carryOver(client, id, active.id);
+    await rounds.close(client, id, 'unresolved', null);
+    await securityEvents.record(client, 'round_unresolved');
+  }
+}
+
+// There is no scheduler, so Monday's round opens when it is first needed (research.md §12). Last week's
+// round is gathered up on the same read; a cheap check first, so most reads take no lock.
+export async function openWeekly(client, now) {
+  await rounds.openWeekly(client, now, TIME_ZONE, ROUND_OPEN_HOUR);
+  const active = await rounds.active(client);
+  if (active && (await roundCarryOver.unfinishedBefore(client, active.weekStart)).length) {
+    await withTransaction(async (tx) => {
+      await imports.lock(tx);
+      await carryOver(tx);
+    });
+  }
+}
 
 export async function assigneeOf(client) {
   const { responsibleCoordinator: c } = await settings.get(client);
@@ -112,6 +135,7 @@ export async function reviewAgain(client) {
 // the round leave it quiet too.
 export async function afterImport(client, { actorUserId, now }) {
   await rounds.openNow(client, now, TIME_ZONE, actorUserId);
+  await carryOver(client);
   const round = await rounds.active(client, { lock: true });
   await rounds.setStep(client, round.id, 'upload', actorUserId);
   if (round.approvals.review.at) await reviewAgain(client);
@@ -129,58 +153,4 @@ export async function approveSend(client, actorUserId, now) {
   await rounds.setStep(client, round.id, 'send', actorUserId);
   await securityEvents.record(client, 'round_step_approved', { actorUserId });
   return { roundId: round.id };
-}
-
-// The condition is computed again under the import lock, so no import or approval changes it
-// between the check and the step (research.md §12)
-export function approveStep(roundId, key, { confirm = false }, actorUserId, now = new Date()) {
-  return withTransaction(async (client) => {
-    await imports.lock(client);
-    const round = await rounds.findOpen(client, roundId);
-    if (!round) throw notOpen();
-    const { steps, artists } = await view(client, round, now, await assigneeOf(client));
-    const step = steps.find((s) => s.key === key);
-    if (step.status === 'done') throw conflict('Trinnet er allerede godkendt', []);
-    if (!step.canApprove) throw conflict('Trinnet kan ikke godkendes endnu', step.blockers);
-    if (step.confirm.length && !confirm) {
-      throw conflict('Bekræft, at rettelser, der ikke er rettet i SystemOne, fortsætter i opgaven "Ret i SystemOne"', step.confirm);
-    }
-    // Step 5 sends on every checked artist the coordinator has not already sent on one by one
-    if (key === 'checkups') await rounds.release(client, roundId, artists.filter((a) => a.state === 'checked').map((a) => a.artistId), actorUserId);
-    if (key === 'agentCorrections') await rounds.close(client, roundId, 'done', actorUserId);
-    else await rounds.setStep(client, roundId, key, actorUserId);
-    await securityEvents.record(client, 'round_step_approved', { actorUserId });
-  });
-}
-
-const NOT_RELEASABLE = { sent: 'mangler agentens tjek-up', released: 'er allerede sendt videre' };
-
-// Step 5 per artist: a checked artist goes on without waiting for the other agents. Under the import
-// lock like the steps, so the artist's state cannot change between the check and the release.
-export function releaseArtist(roundId, artistId, actorUserId, now = new Date()) {
-  return withTransaction(async (client) => {
-    await imports.lock(client);
-    const round = await rounds.findOpen(client, roundId);
-    if (!round) throw notOpen();
-    const { artists } = await view(client, round, now, await assigneeOf(client));
-    const artist = artists.find((a) => a.artistId === artistId);
-    if (artist?.state !== 'checked') {
-      const reason = NOT_RELEASABLE[artist?.state];
-      throw conflict('Artisten kan ikke sendes videre', reason ? artistsBlocker([artist], reason) : ['Artisten er ikke sendt til agenten i runden']);
-    }
-    await rounds.release(client, roundId, [artistId], actorUserId);
-    await securityEvents.record(client, 'round_artist_released', { actorUserId });
-  });
-}
-
-// Pending changes are left as they are, so they come up in the next round (FR-033)
-export function skip(roundId, actorUserId) {
-  return withTransaction(async (client) => {
-    await imports.lock(client);
-    const round = await rounds.findOpen(client, roundId);
-    if (!round) throw notOpen();
-    if (round.approvals.send.at) throw conflict('Runden er sendt til agenterne og kan ikke springes over', []);
-    await rounds.close(client, roundId, 'skipped', actorUserId);
-    await securityEvents.record(client, 'round_skipped', { actorUserId });
-  });
 }

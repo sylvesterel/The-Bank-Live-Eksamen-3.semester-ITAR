@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { agentRouter } from './artists/agent.route.js';
 import { artistsRouter } from './artists/artists.route.js';
 import { importRouter } from './artists/import/import.route.js';
+import { productionRouter } from './artists/production.route.js';
 import { setupsRouter } from './artists/setups.route.js';
 import { devLoginRouter } from './auth/employee/devLogin.route.js';
 import { freelancerCodeRouter } from './auth/freelancer/code.route.js';
@@ -19,6 +20,9 @@ import { requireAuth } from './http/session.js';
 import { changesRouter } from './shows/changes.route.js';
 import { checkupsRouter } from './shows/checkups.route.js';
 import { settingsRouter } from './settings/settings.route.js';
+import { answerLinksRouter } from './staffing/answerLinks.route.js';
+import { answersRouter } from './staffing/answers.route.js';
+import { staffingRouter } from './staffing/staffing.route.js';
 import { correctionsRouter } from './shows/corrections.route.js';
 import { missingShowsRouter } from './shows/missingShows.route.js';
 import { showImportRouter } from './shows/import/showImport.route.js';
@@ -54,10 +58,12 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(['/api/auth/dev-login', '/api/auth/freelancer/verify'], limiter({ skipSuccessfulRequests: true }));
   // Code requests always answer 202, so every call counts; this caps mail sending per IP.
   app.use('/api/auth/freelancer/code', limiter());
+  // A guessed token fails like a wrong login code; answering through a link is one success per mail
+  app.use('/api/answer-links', limiter({ skipSuccessfulRequests: true }));
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
   app.use(
-    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks', '/api/employee-options', '/api/agent-checkups', '/api/settings', '/api/rounds', '/api/missing-shows'],
+    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks', '/api/employee-options', '/api/agent-checkups', '/api/settings', '/api/rounds', '/api/missing-shows', '/api/my', '/api/staffing'],
     requireAuth,
   );
   app.use(['/api/artist-imports', '/api/show-imports'], requireAuth, importBody);
@@ -89,6 +95,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(freelancersRouter);
   app.use(artistsRouter);
   app.use(agentRouter);
+  app.use(productionRouter);
   app.use(setupsRouter);
   app.use(importRouter);
   app.use(showImportRouter);
@@ -100,6 +107,9 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(roundsRouter);
   app.use(tasksRouter);
   app.use(settingsRouter);
+  app.use(staffingRouter);
+  app.use(answersRouter);
+  app.use(answerLinksRouter);
 
   app.use('/api', notFoundApi);
   app.use(errorHandler);

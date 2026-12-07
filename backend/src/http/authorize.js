@@ -8,6 +8,12 @@ export function requireInternal(req, res, next) {
   next();
 }
 
+// A freelancer's own shows and answers (003 FR-016); the freelancer is always req.user, never input
+export function requireFreelancer(req, res, next) {
+  if (req.user.kind !== 'freelancer') throw new HttpError(403, 'forbidden', 'Du har ikke adgang');
+  next();
+}
+
 export function requireAdmin(req, res, next) {
   if (req.user.role !== 'admin') throw new HttpError(403, 'forbidden', 'Du har ikke adgang');
   next();

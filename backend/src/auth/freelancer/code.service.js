@@ -11,6 +11,7 @@ import { withTransaction } from '../../db/pool.js';
 import { HttpError } from '../../http/errors.js';
 import { loginCodeMail } from '../../mail/loginCodeMail.js';
 import { sendMail } from '../../mail/sendMail.js';
+import * as freelancers from '../../repositories/freelancers.js';
 import * as loginCodes from '../../repositories/loginCodes.js';
 import * as securityEvents from '../../repositories/securityEvents.js';
 import * as users from '../../repositories/users.js';
@@ -27,7 +28,7 @@ export async function requestCode(email) {
       await securityEvents.record(client, 'login_code_requested');
       return null;
     }
-    await loginCodes.lockFreelancer(client, user.id);
+    await freelancers.lock(client, user.id);
     await securityEvents.record(client, 'login_code_requested', { subjectUserId: user.id });
     if ((await loginCodes.countSince(client, user.id, CODE_REQUEST_WINDOW_MIN)) >= CODE_REQUESTS_PER_WINDOW) {
       return null;

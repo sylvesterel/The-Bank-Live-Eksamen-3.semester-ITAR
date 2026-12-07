@@ -13,8 +13,10 @@ export async function listTasks(user, now, client = getPool()) {
   const corrections = await derived.corrections(client, correctionsShown(rounds));
   const missingShows = await derived.missingShows(client);
   const checkups = await derived.checkups(client);
-  return [...roundTasks, ...corrections, ...missingShows, ...checkups].map(({ dueAt, agent, ...task }) => {
-    const assignee = agent ? { kind: 'user', ...agent } : coordinator;
+  const staffing = [...(await derived.staffing(client, now)), ...(await derived.declines(client))];
+  return [...roundTasks, ...corrections, ...missingShows, ...checkups, ...staffing].map(({ dueAt, agent, production, ...task }) => {
+    const person = agent ?? production;
+    const assignee = person ? { kind: 'user', ...person } : coordinator;
     return { ...task, assignee, dueAt: dueAt.toISOString(), overdue: now > dueAt, mine: isMine(assignee, user) };
   });
 }

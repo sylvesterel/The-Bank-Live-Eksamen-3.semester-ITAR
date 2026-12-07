@@ -10,6 +10,7 @@ import PageHead from '../components/PageHead.jsx';
 import AgentCorrectionsStep from '../components/round/AgentCorrectionsStep.jsx';
 import CheckupsStep from '../components/round/CheckupsStep.jsx';
 import CorrectionsStep from '../components/round/CorrectionsStep.jsx';
+import ProductionStep from '../components/round/ProductionStep.jsx';
 import RoundRecord from '../components/round/RoundRecord.jsx';
 import SendStep from '../components/round/SendStep.jsx';
 import StepApproval from '../components/round/StepApproval.jsx';
@@ -26,6 +27,7 @@ const surfaces = {
   send: SendStep,
   checkups: CheckupsStep,
   agentCorrections: AgentCorrectionsStep,
+  production: ProductionStep,
 };
 
 // Kan kun springes over, før der er sendt til agenterne (FR-033); afventende ændringer venter til næste runde.

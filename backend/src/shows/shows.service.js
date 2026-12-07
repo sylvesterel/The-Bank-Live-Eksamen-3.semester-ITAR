@@ -6,6 +6,7 @@ import * as imports from '../repositories/imports.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as shows from '../repositories/shows.js';
 import { reviewAgain } from '../rounds/rounds.service.js';
+import { forShow, member } from '../staffing/staffing.service.js';
 import { toCorrection } from './corrections.service.js';
 import { FIELDS } from './fields.js';
 
@@ -31,14 +32,19 @@ export async function list(filter) {
 export async function detail(id) {
   const show = await shows.detail(getPool(), id);
   if (!show) throw new HttpError(404, 'not_found', 'Showet findes ikke');
-  return { ...toShow(show), corrections: (await corrections.forShow(getPool(), id)).map(toCorrection) };
+  return { ...toShow(show), corrections: (await corrections.forShow(getPool(), id)).map(toCorrection), staffing: await forShow(id) };
 }
 
-export async function listForFreelancer(freelancerId) {
+export async function listForFreelancer(freelancerId, now = new Date()) {
   if (!(await freelancers.findById(getPool(), freelancerId))) {
     throw new HttpError(404, 'not_found', 'Freelanceren findes ikke');
   }
-  return (await shows.listForFreelancer(getPool(), freelancerId)).map(toShow);
+  // On a show the freelancer is still on, the answer is derived exactly as on the staffing page (FR-012); on one
+  // they were taken off, the last answer stands (FR-014)
+  return (await shows.listForFreelancer(getPool(), freelancerId)).map(({ onShow, requestedAt, ...show }) => ({
+    ...toShow(show),
+    member: onShow ? member({ requestedAt, ...show.answer }, show.productionAt, now) : null,
+  }));
 }
 
 // Undoes a show taken out of the round by mistake. Under the import lock, since its changes join the

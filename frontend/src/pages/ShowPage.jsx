@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { api } from '../api.js';
 import Button, { actionLink, textLink } from '../components/Button.jsx';
 import CorrectionPanel from '../components/CorrectionPanel.jsx';
@@ -9,7 +9,7 @@ import Section from '../components/Section.jsx';
 import ShowFreelancers from '../components/ShowFreelancers.jsx';
 import ShowHistory from '../components/ShowHistory.jsx';
 import { Badges } from '../components/ShowTable.jsx';
-import { dateText, dueText, weekday } from '../format.js';
+import { dateText, dueText, weekday, who } from '../format.js';
 import { fieldGroups } from '../showFields.js';
 import useList from '../useList.js';
 
@@ -68,7 +68,7 @@ function SendExcluded({ show, run }) {
     <p className="flex flex-wrap items-center gap-3 normal-case">
       <span className="border border-dashed border-ink px-1.5 py-0.5 text-label uppercase">Sendes ikke ud</span>
       <span className="text-muted">
-        Taget ud af runden {dueText(show.sendExcludedAt)} af {show.sendExcludedBy?.name ?? 'en slettet bruger'}.
+        Taget ud af runden {dueText(show.sendExcludedAt)} af {who(show.sendExcludedBy)}.
       </span>
       {confirming ? (
         <>
@@ -93,11 +93,13 @@ export default function ShowPage() {
   const { id } = useParams();
   const { list: show, error, load, run } = useList(`/api/shows/${id}`);
   const [correcting, setCorrecting] = useState(false);
+  // Åbnet fra bemandingen fører brødkrummen tilbage dertil (003 FR-024)
+  const from = useLocation().state?.from;
 
   return (
     <>
       <PageHead
-        crumbs={[['/shows', 'Shows']]}
+        crumbs={[from ?? ['/shows', 'Shows']]}
         title={show?.venue || 'Show'}
         action={
           show && (
@@ -130,7 +132,7 @@ export default function ShowPage() {
             <Facts show={show} />
           </Section>
 
-          <ShowFreelancers show={show} run={run} />
+          <ShowFreelancers show={show} reload={load} />
 
           <ShowHistory show={show} />
         </>

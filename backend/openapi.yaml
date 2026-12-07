@@ -3,7 +3,8 @@ info:
   title: The Back Office API
   version: 0.1.0
   description: >
-    Login, sessioner, brugere, artister (001) og shows, rettelser, opgaver og indstillinger (002).
+    Login, sessioner, brugere, artister (001), shows, rettelser, opgaver og indstillinger (002) og
+    bemanding og freelancernes svar (003).
     Denne fil er eneste kilde til request-validering og Swagger UI.
     Rettigheder: se spec.md "Rettigheder". Alle fejl har formen Error.
     Swagger UI er kun dokumentation; "Try it out" virker ikke på tværs af origin (CORS kun for frontend).
@@ -268,6 +269,28 @@ paths:
       - $ref: '#/components/parameters/Id'
     put:
       summary: 'Vælg artistens agent, en aktiv medarbejder, eller null for ingen. Har artisten en åben tjek-up, får en ny agent tjek-up-mailen (interne)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId]
+              properties:
+                userId: { type: integer, format: int64, minimum: 1, nullable: true }
+      responses:
+        '204': { description: Gemt }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /artists/{id}/production:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      summary: 'Vælg artistens produktionsansvarlige, en aktiv medarbejder, eller null for ingen (003 FR-001, interne)'
       requestBody:
         required: true
         content:
@@ -605,6 +628,30 @@ paths:
         in: path
         required: true
         schema: { type: integer, format: int64, minimum: 1 }
+    put:
+      summary: 'Skift freelanceren med en anden aktiv freelancer i ét trin. Den nye står som "Kan" med det samme og spørges ikke; den gamle får en fjernelse ved næste "Send mail", og showet markeres som manuelt ændret (003 FR-025, FR-027, interne)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [freelancerId, relation]
+              properties:
+                freelancerId: { type: integer, format: int64, minimum: 1, description: 'Den nye freelancer' }
+                relation: { $ref: '#/components/schemas/Relation' }
+      responses:
+        '200':
+          description: Skiftet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
     delete:
       summary: Fjern en freelancer fra showet; showet markeres som manuelt ændret (interne)
       responses:
@@ -613,11 +660,27 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /shows/{id}/freelancers/{freelancerId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: freelancerId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    post:
+      summary: 'Registrér "Kan" for en freelancer på showet uden at spørge, fx efter et opkald. Gemmes med hvem der registrerede det (003 FR-027, interne)'
+      responses:
+        '204': { description: Registreret }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /freelancers/{id}/shows:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
-      summary: Shows, freelanceren er på (showets egne freelancere), i dato- og tidsorden (interne)
+      summary: 'Shows, freelanceren er på (showets egne freelancere) eller har svaret på (003 FR-014), i dato- og tidsorden (interne)'
       responses:
         '200':
           description: OK
@@ -625,7 +688,35 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/ShowListItem' }
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/ShowListItem'
+                    - type: object
+                      required: [answer, member, productionAt]
+                      properties:
+                        productionAt: { type: string, format: date-time, nullable: true }
+                        answer:
+                          type: object
+                          nullable: true
+                          description: 'Freelancerens seneste svar på showet, også efter freelanceren er fjernet fra det'
+                          required: [answer, reason, answeredAt, answeredBy]
+                          properties:
+                            answer: { type: string, enum: [accepted, declined] }
+                            reason: { type: string, nullable: true }
+                            answeredAt: { type: string, format: date-time }
+                            answeredBy: { $ref: '#/components/schemas/UserRef' }
+                        member:
+                          type: object
+                          nullable: true
+                          description: 'Svaret, der gælder, udledt som på bemandingen (003 FR-012); null, når freelanceren ikke længere er på showet'
+                          required: [state, requestedAt, dueAt, reason, answeredAt, answeredBy]
+                          properties:
+                            state: { $ref: '#/components/schemas/AnswerState' }
+                            requestedAt: { type: string, format: date-time, nullable: true }
+                            dueAt: { type: string, format: date-time, nullable: true }
+                            reason: { type: string, nullable: true }
+                            answeredAt: { type: string, format: date-time, nullable: true }
+                            answeredBy: { $ref: '#/components/schemas/UserRef' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -869,7 +960,7 @@ paths:
                     id: { type: integer, format: int64 }
                     weekStart: { type: string, format: date }
                     openedAt: { type: string, format: date-time }
-                    outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
+                    outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, unresolved, null], description: "unresolved: sendt, men ikke færdig, da næste uges runde åbnede (003 FR-023)" }
                     closedAt: { type: string, format: date-time, nullable: true }
                     activeStep:
                       allOf: [{ $ref: '#/components/schemas/ActiveStep' }]
@@ -912,6 +1003,32 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/ErrorWithBlockers' }
 
+  /rounds/{id}/artists/{artistId}/production:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: artistId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    post:
+      summary: 'Send en videresendt artist til produktion uden at vente på de andre. Rundens shows for artisten går til den produktionsansvarlige (003 FR-021, interne)'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirm: { type: boolean, description: 'Påkrævet, når artisten har agentrettelser, der ikke er rettet i SystemOne' }
+      responses:
+        '204': { description: Sendt til produktion }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+
   /rounds/current:
     get:
       summary: 'Ugens runde: active er den åbne runde før trin 4, followUp de åbne runder på trin 5-6, latest den senest lukkede. Mandagens runde åbner ved første opslag efter kl. 07 (interne).'
@@ -943,9 +1060,9 @@ paths:
         in: path
         required: true
         description: 'Trin 1 godkendes af importen og trin 4 af "Send til agenter"'
-        schema: { type: string, enum: [review, corrections, checkups, agentCorrections] }
+        schema: { type: string, enum: [review, corrections, checkups, agentCorrections, production] }
     post:
-      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. checkups sender alle tjekkede artister videre; agentCorrections lukker runden (interne).'
+      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. checkups sender alle tjekkede artister videre; production sender alle videre og til produktion og lukker runden (003 FR-021, interne).'
       requestBody:
         required: false
         content:
@@ -1015,6 +1132,249 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /staffing:
+    get:
+      summary: 'Bemanding på tværs af artister: shows per tilstand og de aktive freelanceres svar per artist (interne)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StaffingOverview' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /artists/{id}/staffing:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: 'Artistens shows til bemanding med freelancere og svar, og afvisninger, der ikke er set (003 FR-004, FR-019, interne)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Staffing' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /artists/{id}/staffing/approve:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: 'Godkend freelancerne på shows til bemanding for artisten. Alt eller intet; allerede godkendte tæller ikke (003 FR-005, interne)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [shows]
+              properties:
+                shows:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  description: 'De viste shows med den overdragelse, siden viste, så en side hentet før en ny overdragelse aldrig godkender det ændrede show uset'
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, productionAt]
+                    properties:
+                      id: { type: integer, format: int64, minimum: 1 }
+                      productionAt: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Godkendt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approved]
+                properties:
+                  approved: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /artists/{id}/staffing/send:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: 'Spørg de aktive freelancere på artistens godkendte shows, som ikke er spurgt, og fortæl spurgte freelancere, der er fjernet fra et show. Én mail per freelancer (003 FR-007, FR-020, interne)'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                message: { type: string, maxLength: 2000, description: 'Den produktionsansvarliges personlige tekst øverst i mailen' }
+      responses:
+        '200':
+          description: Sendt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [freelancers, shows, removed]
+                properties:
+                  freelancers: { type: integer }
+                  shows: { type: integer }
+                  removed: { type: integer, description: 'Fjernelser, der blev sendt' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /artists/{id}/staffing/declines/seen:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: 'Markér de viste afvisninger som set; notifikationen i Opgaver forsvinder (003 FR-019, interne)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [declines]
+              properties:
+                declines:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [showId, freelancerId, answeredAt]
+                    properties:
+                      showId: { type: integer, format: int64, minimum: 1 }
+                      freelancerId: { type: integer, format: int64, minimum: 1 }
+                      answeredAt: { type: string, format: date-time, description: 'Afvisningens tidspunkt, som siden viste det (analyse H1)' }
+      responses:
+        '200':
+          description: Set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seen]
+                properties:
+                  seen: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /my/shows:
+    get:
+      summary: 'Freelancerens egne kommende shows, som freelanceren er spurgt til. Aldrig honorar (003 FR-009, kun freelancere)'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MyShow' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /my/answers:
+    post:
+      summary: 'Svar "Kan" eller "Kan ikke" på et eller flere af egne shows. Alt eller intet. Afvisninger mailes per artist til den produktionsansvarlige (003 FR-010, FR-013, kun freelancere)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [showIds, answer]
+              properties:
+                showIds: { $ref: '#/components/schemas/StaffingIds' }
+                answer: { type: string, enum: [accepted, declined] }
+                reason: { type: string, maxLength: 500, description: 'Påkrævet ved declined' }
+      responses:
+        '200':
+          description: Gemt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [answered]
+                properties:
+                  answered: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /answer-links/{token}:
+    parameters:
+      - $ref: '#/components/parameters/AnswerToken'
+    get:
+      summary: 'Alle de shows, freelanceren manglede at svare på, da mailen blev sendt, på tværs af artister. 410, når linket er brugt, udløbet (7 dage) eller erstattet af en nyere mail (003 FR-028, offentlig, rate-limited)'
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, expiresAt, shows]
+                properties:
+                  name: { type: string, description: 'Freelancerens navn' }
+                  expiresAt: { type: string, format: date-time }
+                  shows:
+                    type: array
+                    items: { $ref: '#/components/schemas/MyShow' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /answer-links/{token}/answers:
+    parameters:
+      - $ref: '#/components/parameters/AnswerToken'
+    post:
+      summary: 'Svar på linkets shows uden login. Alt eller intet; derefter er linket brugt. Afvisninger mailes som FR-013 (003 FR-028, offentlig, rate-limited)'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                accepted: { type: array, maxItems: 500, items: { type: integer, format: int64, minimum: 1 } }
+                declined: { type: array, maxItems: 500, items: { type: integer, format: int64, minimum: 1 } }
+                reason: { type: string, maxLength: 500, description: 'Påkrævet, når declined ikke er tom' }
+      responses:
+        '200':
+          description: Registreret
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [answered]
+                properties:
+                  answered: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     session:
@@ -1026,6 +1386,12 @@ components:
         Kun dokumentation: håndhæves af backendens requireAuth, ikke af validatoren (validateSecurity: false).
 
   parameters:
+    AnswerToken:
+      name: token
+      in: path
+      required: true
+      description: '32 tilfældige bytes som base64url fra mailen (003 FR-028)'
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
     Id:
       name: id
       in: path
@@ -1189,7 +1555,7 @@ components:
               memberCount: { type: integer }
     ArtistDetail:
       type: object
-      required: [id, name, setups, agent, showsOutOfSync, showsFreelancersEdited]
+      required: [id, name, setups, agent, production, showsOutOfSync, showsFreelancersEdited]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
@@ -1199,6 +1565,15 @@ components:
           type: object
           nullable: true
           description: 'Artistens agent. active false betyder deaktiveret, og den tæller som ingen agent'
+          required: [id, name, active]
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+            active: { type: boolean }
+        production:
+          type: object
+          nullable: true
+          description: 'Artistens produktionsansvarlige (003). active false betyder deaktiveret og tæller som ingen'
           required: [id, name, active]
           properties:
             id: { type: integer, format: int64 }
@@ -1470,8 +1845,21 @@ components:
       allOf:
         - $ref: '#/components/schemas/ShowListItem'
         - type: object
-          required: [breakeven, currency, visibility, agent, sendExcludedBy, members, freelancersLockedAt, freelancersLockedBy, freelancersEditedAt, freelancersEditedBy, freelancersDiff, corrections]
+          required: [breakeven, currency, visibility, agent, sendExcludedBy, members, freelancersLockedAt, freelancersLockedBy, freelancersEditedAt, freelancersEditedBy, freelancersDiff, corrections, staffing]
           properties:
+            staffing:
+              type: object
+              nullable: true
+              description: 'Bemanding: hvem der er spurgt, har svaret og er fjernet. state er null, før showet er sendt til produktion (003 FR-026)'
+              required: [state, productionAt, approvedAt, approvedBy, members, formerDeclines, removals]
+              properties:
+                state: { type: string, nullable: true, enum: [approve, send, replace, sent, null] }
+                productionAt: { type: string, format: date-time, nullable: true }
+                approvedAt: { type: string, format: date-time, nullable: true }
+                approvedBy: { $ref: '#/components/schemas/UserRef' }
+                members: { type: array, items: { $ref: '#/components/schemas/StaffingMember' } }
+                formerDeclines: { type: array, items: { $ref: '#/components/schemas/FormerDecline' } }
+                removals: { type: array, items: { $ref: '#/components/schemas/StaffingRemoval' } }
             breakeven: { type: string, nullable: true, description: 'Beløb som tekst' }
             currency: { type: string, nullable: true }
             visibility: { type: string, nullable: true }
@@ -1568,6 +1956,167 @@ components:
         note: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
         createdBy: { $ref: '#/components/schemas/UserRef' }
+    StaffingIds:
+      type: array
+      minItems: 1
+      maxItems: 500
+      items: { type: integer, format: int64, minimum: 1 }
+    AnswerState:
+      type: string
+      enum: [unsent, awaiting, accepted, declined, assumed]
+      description: 'unsent: ikke spurgt siden showet sidst kom til produktionen. assumed: intet svar efter fristen, regnes som ledig (constitution I)'
+    StaffingMember:
+      type: object
+      required: [freelancerId, name, email, phone, relation, isActive, state, requestedAt, dueAt, reason, answeredAt, answeredBy]
+      properties:
+        freelancerId: { type: integer, format: int64 }
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { $ref: '#/components/schemas/Phone' }
+        relation: { type: string }
+        isActive: { type: boolean }
+        state: { $ref: '#/components/schemas/AnswerState' }
+        requestedAt: { type: string, format: date-time, nullable: true }
+        dueAt: { type: string, format: date-time, nullable: true }
+        reason: { type: string, nullable: true }
+        answeredAt: { type: string, format: date-time, nullable: true }
+        answeredBy:
+          allOf: [{ $ref: '#/components/schemas/UserRef' }]
+          description: 'Medarbejderen, der registrerede svaret for freelanceren; null, når freelanceren selv svarede (003 FR-027)'
+    FormerDecline:
+      type: object
+      description: 'En afvisning fra en freelancer, der ikke længere er på showet (003 FR-014)'
+      required: [freelancerId, name, email, reason, answeredAt]
+      properties:
+        freelancerId: { type: integer, format: int64 }
+        name: { type: string }
+        email: { type: string, format: email }
+        reason: { type: string }
+        answeredAt: { type: string, format: date-time }
+    StaffingRemoval:
+      type: object
+      description: 'En spurgt freelancer, der er fjernet og får besked ved næste "Send mail" (003 FR-020)'
+      required: [freelancerId, name, email, removedAt]
+      properties:
+        freelancerId: { type: integer, format: int64 }
+        name: { type: string }
+        email: { type: string, format: email }
+        removedAt: { type: string, format: date-time }
+    StaffingOverview:
+      type: object
+      required: [id, name, production, nextDate, shows, answers]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        production: { $ref: '#/components/schemas/UserRef' }
+        nextDate: { type: string, format: date, description: 'Første kommende show til bemanding' }
+        shows:
+          type: object
+          description: 'Antal shows per tilstand, som Staffing.shows[].state'
+          required: [approve, send, replace, sent]
+          properties:
+            approve: { type: integer }
+            send: { type: integer }
+            replace: { type: integer }
+            sent: { type: integer }
+        answers:
+          type: object
+          description: 'Antal aktive freelancere på showene per svar'
+          required: [unsent, awaiting, accepted, declined, assumed]
+          properties:
+            unsent: { type: integer }
+            awaiting: { type: integer }
+            accepted: { type: integer }
+            declined: { type: integer }
+            assumed: { type: integer }
+    Staffing:
+      type: object
+      required: [artist, shows, declines]
+      properties:
+        artist:
+          type: object
+          required: [id, name, production]
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+            production: { $ref: '#/components/schemas/UserRef' }
+        shows:
+          type: array
+          items:
+            type: object
+            required: [id, startDate, endDate, timeText, venue, city, setupName, state, productionAt, approvedAt, approvedBy, members, formerDeclines, removals, freelancersDiff, freelancersEditedAt, freelancersEditedBy]
+            properties:
+              id: { type: integer, format: int64 }
+              startDate: { type: string, format: date }
+              endDate: { type: string, format: date }
+              timeText: { type: string, nullable: true }
+              venue: { type: string, nullable: true }
+              city: { type: string, nullable: true }
+              setupName: { type: string }
+              state: { type: string, enum: [approve, send, replace, sent], description: 'send: godkendt, og en freelancer er ikke spurgt, eller en fjernelse venter. replace: en freelancer på showet har afvist og skal skiftes (FR-015)' }
+              productionAt: { type: string, format: date-time }
+              freelancersDiff: { type: object, description: 'Hvem der kommer til og går fra ved en opdatering til setuppet, som ShowDetail (003 FR-030)' }
+              freelancersEditedAt: { type: string, format: date-time, nullable: true, description: 'Manuelt ændret; masseopdateringen springer showet over, men det kan opdateres alene' }
+              freelancersEditedBy: { $ref: '#/components/schemas/UserRef' }
+              setLength: { type: string, nullable: true }
+              stage: { type: string, nullable: true }
+              notes: { type: string, nullable: true }
+              setupText: { type: string, nullable: true }
+              systemoneStatus: { type: string, nullable: true }
+              approvedAt: { type: string, format: date-time, nullable: true }
+              approvedBy: { $ref: '#/components/schemas/UserRef' }
+              members:
+                type: array
+                items: { $ref: '#/components/schemas/StaffingMember' }
+              formerDeclines:
+                type: array
+                items: { $ref: '#/components/schemas/FormerDecline' }
+              removals:
+                type: array
+                items: { $ref: '#/components/schemas/StaffingRemoval' }
+        declines:
+          type: array
+          description: 'Afvisninger, der ikke er set (FR-019)'
+          items:
+            type: object
+            required: [showId, freelancerId, name, startDate, endDate, venue, city, reason, answeredAt]
+            properties:
+              showId: { type: integer, format: int64 }
+              freelancerId: { type: integer, format: int64 }
+              name: { type: string }
+              startDate: { type: string, format: date }
+              endDate: { type: string, format: date }
+              venue: { type: string, nullable: true }
+              city: { type: string, nullable: true }
+              reason: { type: string }
+              answeredAt: { type: string, format: date-time }
+    MyShow:
+      type: object
+      description: 'Et show set af freelanceren. Har aldrig honorar eller breakeven (constitution I)'
+      required: [id, artist, setupName, startDate, endDate, timeText, venue, city, setLength, stage, notes, relation, cancelled, state, reason, answeredAt, dueAt]
+      properties:
+        id: { type: integer, format: int64 }
+        artist:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+        setupName: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        timeText: { type: string, nullable: true }
+        venue: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        setLength: { type: string, nullable: true }
+        stage: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        relation: { type: string }
+        cancelled: { type: boolean }
+        state: { $ref: '#/components/schemas/AnswerState' }
+        reason: { type: string, nullable: true }
+        answeredAt: { type: string, format: date-time, nullable: true }
+        dueAt: { type: string, format: date-time }
     ShowIds:
       type: array
       maxItems: 10000
@@ -1595,7 +2144,7 @@ components:
       type: object
       required: [type, assignee, dueAt, overdue, mine, counts]
       properties:
-        type: { type: string, enum: [round, corrections, missingShows, checkup] }
+        type: { type: string, enum: [round, corrections, missingShows, checkup, staffing, declines] }
         round:
           type: object
           description: Kun for round. Linker til /runde
@@ -1610,12 +2159,13 @@ components:
         mine: { type: boolean, description: 'Brugeren er ansvarlig, eller er administrator ved rolle-ansvar' }
         artist:
           type: object
-          description: Kun for checkup
+          description: Kun for checkup, staffing og declines
           required: [id, name]
           properties:
             id: { type: integer, format: int64 }
             name: { type: string }
         missingAgent: { type: boolean, description: 'Kun for checkup. Uden agent er opgaven koordinatorens: vælg en agent' }
+        missingProduction: { type: boolean, description: 'Kun for staffing. Uden produktionsansvarlig er opgaven koordinatorens: vælg en (003 FR-015)' }
         overdueCheckups:
           type: array
           description: Kun for round
@@ -1632,6 +2182,8 @@ components:
             changes: { type: integer }
             corrections: { type: integer }
             missingShows: { type: integer }
+            shows: { type: integer, description: 'staffing: shows til godkendelse eller afsendelse' }
+            declines: { type: integer, description: 'declines: afvisninger, der ikke er set' }
     Assignee:
       description: 'Aldrig null (constitution I). Uden ansvarlig koordinator er det rollen Administratorer.'
       oneOf:
@@ -1656,7 +2208,7 @@ components:
         name: { type: string }
     RoundStepKey:
       type: string
-      enum: [upload, review, corrections, send, checkups, agentCorrections]
+      enum: [upload, review, corrections, send, checkups, agentCorrections, production]
     ActiveStep:
       type: object
       description: 'Det aktive trin til de korte visninger, så klienten ikke gentager trinenes navne'
@@ -1674,7 +2226,7 @@ components:
         id: { type: integer, format: int64 }
         weekStart: { type: string, format: date, description: 'Mandag i den uge, runden åbnede' }
         openedAt: { type: string, format: date-time }
-        outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, null] }
+        outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, unresolved, null], description: "unresolved: sendt, men ikke færdig, da næste uges runde åbnede (003 FR-023)" }
         closedAt: { type: string, format: date-time, nullable: true }
         closedBy: { $ref: '#/components/schemas/UserRef' }
         assignee: { $ref: '#/components/schemas/Assignee' }
@@ -1701,14 +2253,14 @@ components:
           description: 'Før afsendelse: artister med ændringer, der ikke er sendt. Efter: artister med ændringer sendt i runden.'
           items:
             type: object
-            required: [artistId, name, state, counts, agent, releasedAt, releasedBy, checkupDueAt, checkupOverdue]
+            required: [artistId, name, state, counts, agent, production, releasedAt, releasedBy, productionAt, productionBy, checkupDueAt, checkupOverdue]
             properties:
               artistId: { type: integer, format: int64 }
               name: { type: string }
               state:
                 type: string
-                enum: [pending, approved, sent, checked, released]
-                description: 'Åbne rettelser holder ingen artist tilbage. checked = agenten har godkendt; released = koordinatoren har sendt artisten videre.'
+                enum: [pending, approved, sent, checked, corrections, ready, production]
+                description: 'Åbne rettelser holder ingen artist tilbage for altid. checked = agenten har godkendt; corrections = sendt videre med åbne agentrettelser; ready = sendt videre og klar til produktion; production = sendt til produktion (003 FR-021).'
               counts:
                 type: object
                 required: [new, changed, missing, returned, corrections]
@@ -1719,7 +2271,10 @@ components:
                   returned: { type: integer }
                   corrections: { type: integer, description: 'Før afsendelse koordinatorens åbne rettelser, efter agentens' }
               agent: { $ref: '#/components/schemas/UserRef' }
+              production: { $ref: '#/components/schemas/UserRef' }
               releasedAt: { type: string, format: date-time, nullable: true }
               releasedBy: { $ref: '#/components/schemas/UserRef' }
+              productionAt: { type: string, format: date-time, nullable: true }
+              productionBy: { $ref: '#/components/schemas/UserRef' }
               checkupDueAt: { type: string, format: date-time, nullable: true }
               checkupOverdue: { type: boolean }

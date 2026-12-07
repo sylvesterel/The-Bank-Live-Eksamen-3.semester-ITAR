@@ -5,11 +5,6 @@ export async function insert(client, freelancerId, codeHash) {
   ]);
 }
 
-// Serializes code requests per freelancer, so parallel requests cannot slip past the request limit
-export async function lockFreelancer(client, freelancerId) {
-  await client.query('SELECT 1 FROM freelancer WHERE user_id = $1 FOR UPDATE', [freelancerId]);
-}
-
 // Locked so parallel guesses are counted one at a time and cannot exceed the attempt limit
 export async function latestForUpdate(client, freelancerId) {
   const { rows } = await client.query(

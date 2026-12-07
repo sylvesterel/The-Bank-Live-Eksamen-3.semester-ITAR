@@ -1,124 +1,80 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
-import { api } from '../api.js';
-import { dueText } from '../format.js';
-import AddShowFreelancer from './AddShowFreelancer.jsx';
-import Button, { actionLink, quietLink } from './Button.jsx';
+import { Link, useLocation } from 'react-router';
+import { dueText, who } from '../format.js';
+import { useRun } from '../useList.js';
+import Button from './Button.jsx';
+import ErrorText from './ErrorText.jsx';
 import Notice from './Notice.jsx';
 import Section from './Section.jsx';
-import Table, { Status } from './Table.jsx';
-
-const person = (m) => `${m.name} · ${m.relation}`;
-const who = (user) => user?.name ?? 'en slettet bruger';
+import ShowMembers from './ShowMembers.jsx';
+import { showAnchor, StaffingState } from './StaffingShow.jsx';
 
 // Kun fakta om listen; intet vises, når den bare er kopieret fra setuppet.
 function Origin({ show }) {
-  const parts = [
-    show.freelancersEditedAt && `Ændret manuelt ${dueText(show.freelancersEditedAt)} af ${who(show.freelancersEditedBy)}`,
-    show.freelancersLockedAt && `Låst ${dueText(show.freelancersLockedAt)} af ${who(show.freelancersLockedBy)}`,
-  ].filter(Boolean);
-  if (parts.length === 0) return null;
-  return <p className="text-muted normal-case">{parts.join(' · ')}</p>;
-}
-
-// Showets egen liste. En ny freelancerliste ændrer kun setuppet, så forskellen vises roligt (den kræver ikke handling nu).
-// Et manuelt ændret show afviger fra setuppet med vilje, så opdateringen kræver en bekræftelse (den sletter ændringerne).
-function Diff({ show, onSync }) {
-  const [confirming, setConfirming] = useState(false);
-  const { added, removed } = show.freelancersDiff;
-  if (added.length + removed.length === 0) return null;
-  const edited = Boolean(show.freelancersEditedAt);
+  const { staffing } = show;
+  const facts = [
+    ['Låst ved afsendelse til agent', show.freelancersLockedAt, show.freelancersLockedBy],
+    ['Ændret manuelt', show.freelancersEditedAt, show.freelancersEditedBy],
+    ['Sendt til produktion', staffing?.productionAt],
+    ['Freelancere godkendt', staffing?.approvedAt, staffing?.approvedBy],
+  ].filter(([, at]) => at);
+  if (facts.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3 normal-case">
-      <h3 className="border-b border-ink pb-2 text-label text-muted uppercase">Afviger fra setuppet</h3>
-      <ul className="flex flex-col gap-1">
-        {added.map((m) => (
-          <li key={`+${m.freelancerId}`}>
-            <span aria-hidden="true">+ </span>
-            <span className="sr-only">Kommer til: </span>
-            {person(m)}
-          </li>
-        ))}
-        {removed.map((m) => (
-          <li key={`-${m.freelancerId}`} className="text-muted">
-            <span aria-hidden="true">− </span>
-            <span className="sr-only">Går fra: </span>
-            {person(m)}
-          </li>
-        ))}
-      </ul>
-      {confirming ? (
-        <p className="flex flex-wrap items-center gap-3">
-          Erstat de manuelle ændringer med setuppets freelancere?
-          <button type="button" className={actionLink} onClick={onSync}>
-            Erstat
-          </button>
-          <button type="button" className={actionLink} onClick={() => setConfirming(false)}>
-            Annullér
-          </button>
-        </p>
-      ) : (
-        <Button variant="ghost" size="sm" className="self-start" onClick={() => (edited ? setConfirming(true) : onSync())}>
-          Opdatér til setuppets freelancere <span aria-hidden="true">→</span>
-        </Button>
-      )}
-    </div>
+    <dl className="grid gap-x-6 gap-y-1 normal-case sm:grid-cols-[auto_1fr]">
+      {facts.map(([label, at, by]) => (
+        <div key={label} className="contents">
+          <dt className="text-label text-muted uppercase">{label}</dt>
+          <dd>
+            {dueText(at)}
+            {by !== undefined && ` af ${who(by)}`}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-export default function ShowFreelancers({ show, run }) {
+// Showets freelancere med svar. Når showet er hos produktionen, står bemandingens status her med vej tilbage til
+// bemandingen, så showsiden og bemandingen er samme sandhed (003 FR-026).
+export default function ShowFreelancers({ show, reload }) {
   const [notice, setNotice] = useState('');
-
-  async function sync() {
-    let counts;
-    const ok = await run(async () => {
-      counts = await api(`/api/shows/${show.id}/freelancers/sync`, { method: 'POST' });
-    });
-    if (ok) setNotice(`Freelancerne er opdateret: ${counts.added} kom til, ${counts.removed} gik fra.`);
-  }
-
-  async function remove(m) {
-    setNotice('');
-    const ok = await run(() => api(`/api/shows/${show.id}/freelancers/${m.freelancerId}`, { method: 'DELETE' }));
-    if (ok) setNotice(`${m.name} er fjernet fra showet.`);
-  }
+  const { run, error } = useRun(reload);
+  const { pathname } = useLocation();
+  const { staffing } = show;
+  const answers = new Map(staffing?.members.map((m) => [m.freelancerId, m]));
+  // Showets egen liste er sandheden for hvem; svaret kommer fra bemandingen
+  const members = show.members.map((m) => ({ ...answers.get(m.freelancerId), ...m }));
 
   return (
     <Section title="Freelancere">
-      <Origin show={show} />
-      <Notice>{notice}</Notice>
-      <Diff show={show} onSync={sync} />
-      {show.members.length === 0 && <p className="text-muted normal-case">Der er ingen freelancere på showet.</p>}
-      {show.members.length > 0 && (
-        <Table label="Freelancere på showet" headers={['Navn', 'Relation', 'Mail', 'Telefon', 'Status', '']}>
-          {show.members.map((m) => (
-            <tr key={m.freelancerId} className="normal-case">
-              <td className="font-medium">
-                <Link to={`/freelancere/${m.freelancerId}`} className="hover:bg-mint">
-                  {m.name}
-                </Link>
-              </td>
-              <td>{m.relation}</td>
-              <td>
-                <a href={`mailto:${m.email}`} className="hover:bg-mint">
-                  {m.email}
-                </a>
-              </td>
-              <td>{m.phone}</td>
-              <td>
-                <Status active={m.isActive} />
-              </td>
-              <td className="text-right">
-                {/* Kan fortrydes ved at tilføje igen, så der er ingen bekræftelse (FR-045) */}
-                <button type="button" className={quietLink} onClick={() => remove(m)}>
-                  Fjern<span className="sr-only"> {m.name} fra showet</span>
-                </button>
-              </td>
-            </tr>
-          ))}
-        </Table>
+      {staffing?.state && (
+        <div className="flex flex-wrap items-center gap-3">
+          <StaffingState state={staffing.state} />
+          <Button
+            as={Link}
+            to={`/bemanding/${show.artistId}#${showAnchor(show.id)}`}
+            state={{ from: [pathname, show.venue || 'Show'] }}
+            variant="ghost"
+            size="sm"
+          >
+            Åbn i bemanding <span aria-hidden="true">→</span>
+          </Button>
+        </div>
       )}
-      <AddShowFreelancer show={show} run={run} onAdded={setNotice} />
+      <Origin show={show} />
+      <ErrorText>{error}</ErrorText>
+      <Notice>{notice}</Notice>
+      <ShowMembers
+        show={show}
+        members={members}
+        formerDeclines={staffing?.formerDeclines}
+        removals={staffing?.removals}
+        run={(request) => {
+          setNotice('');
+          return run(request);
+        }}
+        onDone={setNotice}
+      />
     </Section>
   );
 }

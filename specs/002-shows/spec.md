@@ -319,7 +319,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
   Er der ikke valgt en ansvarlig koordinator, er administratorerne ansvarlige for det, der ellers ville gå til koordinatoren. Overskredne frister MUST markeres med alert-farven.
 - **FR-030**: Administratorer MUST kunne vælge den ansvarlige koordinator under "Indstillinger". Det MUST være en aktiv medarbejder.
 - **FR-031**: Hver mandag kl. 07 (dansk tid) MUST en ny runde åbne for den ansvarlige koordinator, medmindre der allerede er en aktiv runde (en åben runde før trin 4). Så fortsætter den og vises som overskredet. Runder på trin 5–6 forhindrer ikke en ny runde, så en agent, der ikke svarer, ikke blokerer næste uge. En import uden aktiv runde MUST åbne en. Der MUST højst være én aktiv runde.
-- **FR-032**: Runden MUST have de seks trin fra US6 i fast rækkefølge. Et trin MUST kun kunne godkendes, når dets betingelse er opfyldt og det forrige trin er godkendt. Godkendelsen gemmes med hvem og hvornår.
+- **FR-032**: Runden MUST have de seks trin fra US6 i fast rækkefølge (udvidet til syv trin i 003 FR-021: "Send til produktion"; en sendt runde fra en tidligere uge lukkes som "Ikke løst", 003 FR-023). Et trin MUST kun kunne godkendes, når dets betingelse er opfyldt og det forrige trin er godkendt. Godkendelsen gemmes med hvem og hvornår.
   - Trin 1 godkendes af importens "OK".
   - Trin 3 ("Ret i SystemOne") kræver ingen ny godkendelse af artisterne. Det kan godkendes med åbne rettelser. De står allerede på showene og fortsætter i opgaven "Ret i SystemOne", og godkendelsen kræver en bekræftelse.
   - Trin 4 godkendes af "Send til agenter".

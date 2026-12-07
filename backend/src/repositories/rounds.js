@@ -1,19 +1,21 @@
 import { inRound } from './showChanges.js';
 
-// Fixed column per approvable step, never built from input; step 6 is the round closing as 'done'
+// Fixed column per approvable step, never built from input; step 7 is the round closing as 'done'
 const COLUMNS = {
   upload: 'upload_done',
   review: 'review_done',
   corrections: 'corrections_done',
   send: 'sent',
   checkups: 'checkups_done',
-  agentCorrections: 'closed',
+  agentCorrections: 'agent_corrections_done',
+  production: 'closed',
 };
 
 const SELECT = `
   SELECT r.*, r.week_start::text AS week,
          (SELECT json_object_agg(u.id, u.name) FROM app_user u
-          WHERE u.id IN (r.upload_done_by, r.review_done_by, r.corrections_done_by, r.sent_by, r.checkups_done_by, r.closed_by)) AS names
+          WHERE u.id IN (r.upload_done_by, r.review_done_by, r.corrections_done_by, r.sent_by, r.checkups_done_by,
+                         r.agent_corrections_done_by, r.closed_by)) AS names
   FROM review_round r`;
 
 function toRound(row) {
@@ -22,8 +24,8 @@ function toRound(row) {
   const approvals = Object.fromEntries(
     Object.entries(COLUMNS).map(([key, col]) => [key, { at: row[`${col}_at`], by: by(row[`${col}_by`]) }]),
   );
-  // Skipped and up to date also close the round, without step 6 being approved
-  if (row.outcome !== 'done') approvals.agentCorrections = { at: null, by: null };
+  // Skipped, up to date and unresolved also close the round, without step 7 being approved
+  if (row.outcome !== 'done') approvals.production = { at: null, by: null };
   return {
     id: row.id, weekStart: row.week, openedAt: row.opened_at, outcome: row.outcome, closedAt: row.closed_at, closedBy: by(row.closed_by), approvals,
   };
@@ -105,6 +107,22 @@ export async function close(client, id, outcome, actorUserId) {
   );
 }
 
+// FR-021: sent to production per artist; the first who and when stand. Returns the artists handed over now.
+export async function toProduction(client, roundId, artistIds, actorUserId) {
+  const { rows } = await client.query(
+    `UPDATE round_artist SET production_at = now(), production_by = $3
+     WHERE round_id = $1 AND artist_id = ANY($2) AND production_at IS NULL
+     RETURNING artist_id AS "artistId"`,
+    [roundId, artistIds, actorUserId],
+  );
+  return rows.map((r) => r.artistId);
+}
+
+// An artist the round sends to the agent again (after FR-023) is sent on again too
+export async function clearReleased(client, roundId, artistIds) {
+  await client.query('DELETE FROM round_artist WHERE round_id = $1 AND artist_id = ANY($2) AND production_at IS NULL', [roundId, artistIds]);
+}
+
 // A repeated release keeps the first one's who and when
 export async function release(client, roundId, artistIds, actorUserId) {
   await client.query(
@@ -139,20 +157,26 @@ export async function artists(client, roundId, sent) {
                               'approved', ${kinds('ch.approved IS NOT NULL AND ch.sent IS NULL')},
                               'sent', ${kinds('ch.round_id = $1')}) AS kinds,
             count(*) FILTER (WHERE ch.approved IS NULL)::int AS pending,
+            count(*) FILTER (WHERE ch.approved IS NOT NULL AND ch.sent IS NULL)::int AS unsent,
             count(*) FILTER (WHERE ch.round_id = $1)::int AS sent,
             count(*) FILTER (WHERE ch.round_id = $1 AND ch.checked IS NULL)::int AS unchecked,
             min(ch.sent) FILTER (WHERE ch.round_id = $1 AND ch.checked IS NULL) AS "oldestSentAt",
             COALESCE(co.coordinator, 0) AS "coordinatorCorrections", COALESCE(co.agent, 0) AS "agentCorrections",
             CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent,
+            CASE WHEN pm.id IS NULL THEN NULL ELSE json_build_object('id', pm.id, 'name', pm.name) END AS production,
             ra.released_at AS "releasedAt",
-            CASE WHEN rb.id IS NULL THEN NULL ELSE json_build_object('id', rb.id, 'name', rb.name) END AS "releasedBy"
+            CASE WHEN rb.id IS NULL THEN NULL ELSE json_build_object('id', rb.id, 'name', rb.name) END AS "releasedBy",
+            ra.production_at AS "productionAt",
+            CASE WHEN pb.id IS NULL THEN NULL ELSE json_build_object('id', pb.id, 'name', pb.name) END AS "productionBy"
      FROM ch
      JOIN artist a ON a.id = ch.artist_id
      LEFT JOIN co ON co.artist_id = a.id
      LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active
+     LEFT JOIN app_user pm ON pm.id = a.production_user_id AND pm.is_active
      LEFT JOIN round_artist ra ON ra.round_id = $1 AND ra.artist_id = a.id
      LEFT JOIN app_user rb ON rb.id = ra.released_by
-     GROUP BY a.id, co.coordinator, co.agent, ag.id, ra.released_at, rb.id
+     LEFT JOIN app_user pb ON pb.id = ra.production_by
+     GROUP BY a.id, co.coordinator, co.agent, ag.id, pm.id, ra.released_at, rb.id, ra.production_at, pb.id
      ORDER BY a.name, a.id`,
     [roundId, sent],
   );

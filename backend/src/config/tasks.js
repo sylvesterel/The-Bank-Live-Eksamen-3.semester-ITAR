@@ -8,6 +8,10 @@ const DEADLINE_HOUR = 16;
 export const ROUND_WORKDAYS = 1;
 export const CORRECTIONS_WORKDAYS = 1;
 export const CHECKUP_WORKDAYS = 2;
+// A freelancer without an answer by then counts as available (constitution I)
+export const ANSWER_WORKDAYS = 3;
+export const STAFFING_WORKDAYS = 2;
+export const DECLINES_WORKDAYS = 1;
 
 // "Today" for coming shows is the calendar date in Copenhagen, as YYYY-MM-DD
 export const localToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(now);
@@ -33,3 +37,9 @@ export function dueAfter(date, workdays) {
   }
   return atDeadlineHour(day);
 }
+
+// A deadline in a mail, in Danish local time ("fredag 11. december kl. 16.00")
+const dueFormat = new Intl.DateTimeFormat('da-DK', {
+  timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+});
+export const dueText = (date) => dueFormat.format(date);

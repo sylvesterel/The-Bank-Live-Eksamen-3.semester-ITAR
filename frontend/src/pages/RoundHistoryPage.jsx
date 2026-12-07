@@ -7,11 +7,13 @@ import Table, { LinkRow } from '../components/Table.jsx';
 import { dueText } from '../format.js';
 import useList from '../useList.js';
 
-// Form og tekst, ikke kun farve: fyldt mint = runden kom i mål, stiplet = den blev sprunget over.
+// Form og tekst, ikke kun farve: fyldt mint = runden kom i mål, stiplet = den blev sprunget over, kryds = ikke løst.
+// Ikke løst er ikke alert: det, der manglede, fortsatte i næste runde og kræver ikke handling her.
 const looks = {
   done: { glyph: '■', className: 'bg-mint' },
   up_to_date: { glyph: '■', className: 'bg-mint' },
   skipped: { glyph: '○', className: 'border border-dashed border-ink' },
+  unresolved: { glyph: '✕', className: 'border border-ink' },
 };
 
 // En åben runde viser sit trin; en lukket sit udfald.

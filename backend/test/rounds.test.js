@@ -69,6 +69,7 @@ test('runden åbner mandag kl. 07 dansk tid, ikke før, og en aktiv runde forts�
     ['send', 'locked'],
     ['checkups', 'locked'],
     ['agentCorrections', 'locked'],
+    ['production', 'locked'],
   ]);
   for (const key of ['upload', 'review', 'corrections', 'send']) {
     assert.deepEqual([step(active, key).dueAt, step(active, key).overdue], ['2020-01-07T15:00:00.000Z', false]);
@@ -189,7 +190,7 @@ test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som 
   const [task] = await listTasks(user, MONDAY);
   assert.deepEqual(task, {
     type: 'round',
-    round: { id: active.id, activeStep: { key: 'review', label: 'Gennemgå ændringer', number: 2, of: 6 }, followUp: false },
+    round: { id: active.id, activeStep: { key: 'review', label: 'Gennemgå ændringer', number: 2, of: 7 }, followUp: false },
     assignee: assignee(),
     dueAt: '2020-01-07T15:00:00.000Z',
     overdue: false,
@@ -210,7 +211,7 @@ test('opgaver: én per åben runde, og "Ret i SystemOne" kun for rettelser, som 
 
   await as.send();
   assert.deepEqual(await tasksAt(MONDAY), [
-    ['round', { id: active.id, activeStep: { key: 'checkups', label: 'Agenternes tjek-up', number: 5, of: 6 }, followUp: true }],
+    ['round', { id: active.id, activeStep: { key: 'checkups', label: 'Agenternes tjek-up', number: 5, of: 7 }, followUp: true }],
     ['corrections', undefined],
     ['checkup', undefined],
     ['checkup', undefined],

@@ -1,19 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 
-// Fælles for listesiderne: hent listen, kør en handling og hent igen, så tabellen altid viser serverens sandhed.
-export default function useList(path) {
-  const [list, setList] = useState(null);
+// Kør en handling og hent igen, så visningen altid er serverens sandhed. Fejlen hører til der, hvor handlingen blev
+// startet (fx ét showkort), ikke øverst på siden.
+export function useRun(reload) {
   const [error, setError] = useState('');
-
-  const load = useCallback(
-    () => api(path).then(setList, (err) => setError(err.message)),
-    [path],
-  );
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   async function run(request) {
     setError('');
@@ -23,9 +14,34 @@ export default function useList(path) {
       setError(err.message);
       return false;
     }
-    await load();
+    await reload();
     return true;
   }
 
-  return { list, error, run, load };
+  return { run, error, setError };
+}
+
+// Fælles for listesiderne: hent listen og kør handlinger på den.
+export default function useList(path) {
+  const [list, setList] = useState(null);
+  const [loadError, setLoadError] = useState('');
+
+  const load = useCallback(
+    () =>
+      api(path).then(
+        (data) => {
+          setList(data);
+          setLoadError('');
+        },
+        (err) => setLoadError(err.message),
+      ),
+    [path],
+  );
+  const { run, error } = useRun(load);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return { list, error: error || loadError, run, load };
 }

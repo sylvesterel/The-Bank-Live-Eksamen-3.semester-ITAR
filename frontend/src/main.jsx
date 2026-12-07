@@ -12,6 +12,7 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import RequireUser from './auth/RequireUser.jsx';
 import Layout from './components/Layout.jsx';
+import AnswerLinkPage from './pages/AnswerLinkPage.jsx';
 import ArtistEditPage from './pages/ArtistEditPage.jsx';
 import ArtistImportPage from './pages/ArtistImportPage.jsx';
 import ArtistPage from './pages/ArtistPage.jsx';
@@ -31,10 +32,14 @@ import SettingsPage from './pages/SettingsPage.jsx';
 import ShowImportPage from './pages/ShowImportPage.jsx';
 import ShowPage from './pages/ShowPage.jsx';
 import ShowsPage from './pages/ShowsPage.jsx';
+import StaffingListPage from './pages/StaffingListPage.jsx';
+import StaffingPage from './pages/StaffingPage.jsx';
 import TasksPage from './pages/TasksPage.jsx';
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // Mailens svar-link virker uden login; tokenet er adgangen (003 FR-028)
+  { path: '/svar/:token', element: <AnswerLinkPage /> },
   {
     element: <RequireUser kind="employee" />,
     children: [
@@ -59,6 +64,8 @@ const router = createBrowserRouter([
           { path: 'opgaver/godkend', element: <Navigate to="/runde" replace /> },
           { path: 'opgaver/ret', element: <CorrectionsPage /> },
           { path: 'opgaver/tjek-up/:artistId', element: <CheckupPage /> },
+          { path: 'bemanding', element: <StaffingListPage /> },
+          { path: 'bemanding/:artistId', element: <StaffingPage /> },
           {
             element: <RequireUser kind="employee" role="admin" />,
             children: [
