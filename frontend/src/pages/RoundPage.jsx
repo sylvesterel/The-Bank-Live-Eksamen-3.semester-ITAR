@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { api } from '../api.js';
 import ArtistReview from '../components/ArtistReview.jsx';
 import Button, { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -13,6 +12,7 @@ import CorrectionsStep from '../components/round/CorrectionsStep.jsx';
 import ProductionStep from '../components/round/ProductionStep.jsx';
 import RoundRecord from '../components/round/RoundRecord.jsx';
 import SendStep from '../components/round/SendStep.jsx';
+import SkipRound from '../components/round/SkipRound.jsx';
 import StepApproval from '../components/round/StepApproval.jsx';
 import UploadStep from '../components/round/UploadStep.jsx';
 import RoundPipeline, { outcomeText, weekText } from '../components/RoundPipeline.jsx';
@@ -30,46 +30,11 @@ const surfaces = {
   production: ProductionStep,
 };
 
-// Kan kun springes over, før der er sendt til agenterne (FR-033); afventende ændringer venter til næste runde.
-function SkipRound({ round, onDone }) {
-  const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState('');
-
-  async function skip() {
-    setError('');
-    try {
-      await api(`/api/rounds/${round.id}/skip`, { method: 'POST' });
-    } catch (err) {
-      setError(err.message);
-      return;
-    }
-    onDone();
-  }
-
-  if (!confirming) {
-    return (
-      <Button variant="ghost" onClick={() => setConfirming(true)}>
-        Spring over
-      </Button>
-    );
-  }
-  return (
-    <span className="flex flex-wrap items-center gap-3">
-      <span className="normal-case">Spring runden over? Ændringerne venter til næste runde.</span>
-      <Button variant="ghost" onClick={skip}>
-        Spring over
-      </Button>
-      <Button variant="ghost" onClick={() => setConfirming(false)}>
-        Annullér
-      </Button>
-      <ErrorText>{error}</ErrorText>
-    </span>
-  );
-}
-
 export default function RoundPage() {
   const { list: data, error, load } = useList('/api/rounds/current');
   const [params, setParams] = useSearchParams();
+  // Gemmer rundens id, så bekræftelsen ikke følger med til en anden runde i fanerne
+  const [skipping, setSkipping] = useState(null);
   const rounds = data ? [data.active, ...data.followUp].filter(Boolean) : [];
   const wanted = params.get('runde');
   // En runde, der ikke er åben, vises skrivebeskyttet: fra historikken, eller lige efter at den er lukket.
@@ -78,7 +43,6 @@ export default function RoundPage() {
   const activeKey = round?.steps.find((s) => s.status === 'active')?.key;
   const stepKey = round?.steps.some((s) => s.key === params.get('trin')) ? params.get('trin') : activeKey;
   const Surface = surfaces[stepKey];
-  const canSkip = round && round === data.active && round.steps.find((s) => s.key === 'send')?.status !== 'done';
 
   // Runden holdes fast i URL'en, så den ikke skifter, når den efter afsendelse bliver en opfølgende runde.
   const reload = () => {
@@ -116,11 +80,18 @@ export default function RoundPage() {
         }
         action={
           <>
-            {canSkip && <SkipRound key={round.id} round={round} onDone={() => approved('Runden er sprunget over.')} />}
+            {round && skipping !== round.id && (
+              <Button variant="ghost" onClick={() => setSkipping(round.id)}>
+                Spring over
+              </Button>
+            )}
             {round && <StepApproval key={`${round.id}-${activeKey}`} round={round} onDone={approved} />}
           </>
         }
       />
+      {round && skipping === round.id && (
+        <SkipRound round={round} onCancel={() => setSkipping(null)} onDone={() => approved('Runden er sprunget over.')} />
+      )}
       <NavigationNotice />
       <ErrorText>{error}</ErrorText>
       {data === null && !error && <p className="text-muted normal-case">Henter runden …</p>}
