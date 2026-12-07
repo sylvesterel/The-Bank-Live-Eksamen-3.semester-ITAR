@@ -2,10 +2,11 @@ import { Link } from 'react-router';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
+import Pager from '../components/Pager.jsx';
 import { MiniPipeline, outcomes, weekText } from '../components/RoundPipeline.jsx';
 import Table, { LinkRow } from '../components/Table.jsx';
 import { dueText } from '../format.js';
-import useList from '../useList.js';
+import usePaged from '../usePaged.js';
 
 // Form og tekst, ikke kun farve: fyldt mint = runden kom i mål, stiplet = den blev sprunget over, kryds = ikke løst.
 // Ikke løst er ikke alert: det, der manglede, fortsatte i næste runde og kræver ikke handling her.
@@ -16,21 +17,25 @@ const looks = {
   unresolved: { glyph: '✕', className: 'border border-ink' },
 };
 
-// En åben runde viser sit trin; en lukket sit udfald.
+// En åben runde viser sit trin; en lukket sit udfald og en eventuel begrundelse for at springe over (004 FR-005).
 function Outcome({ round }) {
   if (!round.outcome) return <MiniPipeline activeStep={round.activeStep} />;
   const look = looks[round.outcome];
   return (
-    <span className={`px-1.5 py-0.5 text-label whitespace-nowrap ${look.className}`}>
-      <span aria-hidden="true">{look.glyph} </span>
-      {outcomes[round.outcome]}
+    <span className="flex flex-col items-start gap-1">
+      <span className={`px-1.5 py-0.5 text-label whitespace-nowrap ${look.className}`}>
+        <span aria-hidden="true">{look.glyph} </span>
+        {outcomes[round.outcome]}
+      </span>
+      {round.note && <span className="max-w-prose whitespace-normal text-muted normal-case">"{round.note}"</span>}
     </span>
   );
 }
 
-// Alle runder, nyeste først, så man altid kan se bagud. Hele rækken åbner runden; linket er til tastatur og skærmlæser.
+// Alle runder, nyeste først og en side ad gangen, så man altid kan se bagud. Hele rækken åbner runden; linket er til
+// tastatur og skærmlæser.
 export default function RoundHistoryPage() {
-  const { list: rounds, error } = useList('/api/rounds');
+  const { items: rounds, total, page, size, setPage, error } = usePaged('/api/rounds');
   const href = (round) => `/runde?runde=${round.id}`;
 
   return (
@@ -38,7 +43,7 @@ export default function RoundHistoryPage() {
       <PageHead crumbs={[['/runde', 'Ugens runde']]} title="Historik" />
       <ErrorText>{error}</ErrorText>
       {rounds === null && !error && <p className="text-muted normal-case">Henter runder …</p>}
-      {rounds?.length === 0 && <EmptyState>Der har ikke været en runde endnu.</EmptyState>}
+      {rounds?.length === 0 && <EmptyState>{page > 1 ? 'Der er ingen runder på denne side.' : 'Der har ikke været en runde endnu.'}</EmptyState>}
       {rounds?.length > 0 && (
         <Table label="Runder" headers={['Uge', 'Åbnet', 'Udfald', 'Lukket']} framed>
           {rounds.map((round) => (
@@ -57,6 +62,7 @@ export default function RoundHistoryPage() {
           ))}
         </Table>
       )}
+      <Pager label="Runder" page={page} size={size} total={total} onPage={setPage} />
     </>
   );
 }
