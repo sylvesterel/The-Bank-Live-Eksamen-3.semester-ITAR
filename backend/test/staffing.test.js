@@ -213,12 +213,14 @@ test('svar for mange shows; afvisning kræver begrundelse og giver én mail per 
   assert.equal((await answer(freelancers.a, { showIds: [kornhuset, await showId('Strandhallen')], answer: 'accepted' })).status, 404);
   assert.deepEqual((await mails()).length, 0);
 
-  const reason = 'Jeg er på ferie';
+  // Markup in a reason is the freelancer's text, not HTML in the production manager's inbox
+  const reason = '<b>Jeg er på ferie</b>\nTil august';
   assert.equal((await answer(freelancers.b, { showIds: [engsalen, kornhuset], answer: 'declined', reason })).status, 200);
   const [mail] = await mails();
   assert.equal((await mails()).length, 1);
   assert.deepEqual([to(mail), mail.Cc.map((c) => c.Address), mail.ReplyTo.map((r) => r.Address)], [[production.email], [freelancers.b.email], [freelancers.b.email]]);
   assert.match(mail.Text, /Engsalen[\s\S]*Kornhuset[\s\S]*Jeg er på ferie/);
+  assert.ok(mail.HTML.includes('&lt;b&gt;Jeg er på ferie&lt;/b&gt;<br>Til august') && !mail.HTML.includes('<b>Jeg'), mail.HTML);
 
   const mine = await myShows(freelancers.a);
   assert.deepEqual(mine.map((s) => s.state), ['accepted', 'awaiting', 'accepted']);
