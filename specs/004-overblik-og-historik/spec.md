@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-07
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "1. Som produktionsansvarlig mangler jeg et godt overblik over mine artister, deres shows og hvem der har sagt ja/nej uden for en uge-runde. 2. Som produktionsansvarlig skal jeg kunne springe en uge-runde over, og så går showsne videre til næste runde, hvor jeg kan vælge og sende dem. Det skal gemmes i en historik, og runden generelt skal have en historik, hvor jeg kan se, hvordan ugen gik. 3. Produktionsansvarlig mangler generelt et bedre, overskueligt overblik. 4. UI'en tager ikke højde for, at systemet skal have meget data. Det er lavet til lidt data og skal gennemgås grundigt."
 
@@ -30,6 +30,7 @@ Uafhængige reviews af backend og frontend. Rettet ved rodårsagen:
 - **M2**: En afvist agentrettelse i en sprunget runde gav agenten et tjek-up for en runde, der var slut. → A: Ændringen venter godkendt og ikke sendt til næste runde.
 - **L3**: En flyttet artist stod som "sendt videre" to gange i historikken. → A: Flyttede artister markeres (`moved_from`).
 - **Gennemgang og tjek-up** kunne miste en ventende ændring for en artist med mange års shows. → A: De henter kun shows med åbne ændringer (`pending`).
+- **Mails** (brugerens ønske undervejs): alle mails sendes som tekst og HTML i ét layout i The Bank Lives design, med al dynamisk tekst escapet (T055).
 - **Frontend**: forældede svar i lister, links til sendte shows i bemandingen, sider forbi slutningen, enheden i tallene, en kompakt svar-matrix, fokus i "Spring over", stille farver i historikken og én artistliste i en lukket runde.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -42,7 +43,7 @@ Uafhængige reviews af backend og frontend. Rettet ved rodårsagen:
 
 **Acceptance Scenarios**:
 
-1. **Given** kommende shows med freelancere, **When** jeg åbner svar-matrixen, **Then** vises én række per show i datoorden med dato, artist, setup, venue, by, bemandingsstatus og hver freelancer med navn, relation og svar (Kan, Kan ikke, Afventer, Ledig (intet svar), Ikke spurgt).
+1. **Given** kommende shows med freelancere, **When** jeg åbner svar-matrixen, **Then** vises én kompakt række per show i datoorden med dato, artist, setup, venue, by, bemandingsstatus og antal per svar (Kan, Kan ikke, Afventer, Ledig (intet svar), Ikke spurgt), med navnene på dem, der har sagt nej eller mangler at svare (relationen ved navnet).
 2. **Given** filtrene "Mine", artist, svar og periode, **When** jeg vælger dem, **Then** vises kun de shows, der passer, og filtrene står i URL'en.
 3. **Given** mange shows, **When** listen vises, **Then** hentes én side ad gangen med antal i alt.
 4. **Given** et show i matrixen, **When** jeg vælger det, **Then** åbnes showet i bemandingen, hvis det er sendt til produktion, ellers showsiden.

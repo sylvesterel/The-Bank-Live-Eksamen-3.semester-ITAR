@@ -60,6 +60,6 @@ Som 003: læs constitution og den kode, der ændres; små commits med de to co-a
 - [X] T050 Gennemgang med agenter (backend og frontend) mod spec og constitution; fund rettes ved rodårsagen.
 - [X] T052 [US1] Gennemgang og tjek-up henter kun shows med åbne ændringer (`GET /shows?pending=true`), så mange års shows aldrig skubber en ventende ændring ud af siden.
 - [X] T053 Analysens backend-fund (K1 stille runde, M2 afvist agentrettelse, L3 flyttet artist i tidslinjen, `q` med `+`, id over bigint, ingen kontaktdata i matrixen) med regressionstests i `roundSkip.test.js` og `lists.test.js`.
-- [ ] T054 Analysens frontend-fund (forældede svar i `useList`, link til et sendt show, side forbi slutningen, enheden i tallene, kompakt matrix, fokus i "Spring over", stille historik, én artistliste i en lukket runde og de små fund).
-- [ ] T055 Mails i HTML med The Bank Lives design: ét layout, tekst og HTML i samme mail, al dynamisk tekst escapes.
-- [ ] T051 `make test`, `make lint` og frontend-build grønne. Quickstart gennemgået.
+- [X] T054 Analysens frontend-fund (forældede svar i `useList`, link til et sendt show, side forbi slutningen, enheden i tallene, kompakt matrix, fokus i "Spring over", stille historik, én artistliste i en lukket runde og de små fund).
+- [X] T055 Mails i HTML med The Bank Lives design: ét layout, tekst og HTML i samme mail, al dynamisk tekst escapes.
+- [X] T051 `make test`, `make lint` og frontend-build grønne. Quickstart gennemgået.
