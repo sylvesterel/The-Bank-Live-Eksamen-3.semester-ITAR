@@ -1204,6 +1204,54 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /staffing/shows:
+    get:
+      summary: 'Svar-matrix (004 FR-006): ikke-aflyste shows i datoorden, også før produktion, med freelancernes svar (interne). q søger i artist, setup, spillested og by'
+      parameters:
+        - name: mine
+          in: query
+          required: false
+          description: 'Kun artister, hvor brugeren er produktionsansvarlig'
+          schema: { type: boolean }
+        - name: artistId
+          in: query
+          required: false
+          schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+        - name: answers
+          in: query
+          required: false
+          description: 'Shows med mindst én aktiv freelancer i tilstanden. missing: spurgt uden gyldigt svar (afventer eller ledig)'
+          schema: { type: string, enum: [declined, missing, unsent, accepted] }
+        - name: from
+          in: query
+          required: false
+          description: 'Første startdato; standard i dag (dansk tid)'
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          description: 'Sidste startdato, inklusiv'
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/StaffingOverviewShow' }
+                  total: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
   /artists/{id}/staffing:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -2110,6 +2158,25 @@ components:
             accepted: { type: integer }
             declined: { type: integer }
             assumed: { type: integer }
+    StaffingOverviewShow:
+      type: object
+      required: [id, artistId, artistName, setupName, startDate, endDate, timeText, venue, city, productionAt, state, production, members]
+      properties:
+        id: { type: integer, format: int64 }
+        artistId: { type: integer, format: int64 }
+        artistName: { type: string }
+        setupName: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        timeText: { type: string, nullable: true }
+        venue: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        productionAt: { type: string, format: date-time, nullable: true, description: 'null: ikke sendt til produktion' }
+        state: { type: string, nullable: true, enum: [approve, send, replace, sent, null], description: 'Som Staffing.shows[].state; null før produktion' }
+        production: { $ref: '#/components/schemas/UserRef' }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/StaffingMember' }
     Staffing:
       type: object
       required: [artist, shows, declines]

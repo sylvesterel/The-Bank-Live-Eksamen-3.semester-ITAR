@@ -4,7 +4,7 @@ import { ANSWERED, ASKED, coming, UNSENT } from './staffingRules.js';
 // Staffing (003). Fragments are built from fixed aliases, never from input: s is the show, m its show_freelancer.
 
 // FR-003: sent to production, not cancelled, and coming. $today is the caller's parameter number.
-const toStaff = (today) => `s.production_at IS NOT NULL AND s.presence <> 'cancelled' AND ${coming(today)}`;
+export const toStaff = (today) => `s.production_at IS NOT NULL AND s.presence <> 'cancelled' AND ${coming(today)}`;
 const NEEDS_SEND = `EXISTS (SELECT 1 FROM show_freelancer m JOIN app_user u ON u.id = m.freelancer_user_id
   WHERE m.show_id = s.id AND u.is_active AND ${UNSENT})`;
 
@@ -18,12 +18,16 @@ const DECLINED_AT = `(SELECT min(a.answered_at) FROM show_freelancer m
   JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
   WHERE m.show_id = s.id AND a.answer = 'declined' AND ${ANSWERED} AND ${ASKED})`;
 
+// The show's staffing state (FR-004); before production it is not used (forShow, the overview)
+export const STATE = `CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} OR ${PENDING_REMOVAL} THEN 'send'
+  WHEN ${DECLINED_AT} IS NOT NULL THEN 'replace' ELSE 'sent' END`;
+
 // A time the page showed against the column: JSON has milliseconds and the column microseconds, hence the margin
 const sameInstant = (column, shown) => `abs(extract(epoch FROM ${column} - ${shown})) < 0.001`;
 
 const userRef = (id) => `(SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u WHERE u.id = ${id})`;
 // A deactivated production manager counts as none (FR-001)
-const PRODUCTION = `CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END`;
+export const PRODUCTION = `CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END`;
 
 // FR-002: the round's shows for the released artists. A new hand-over clears the approval, since the
 // show has changed since it was approved. production_at, requested_at and answered_at are compared across
@@ -51,12 +55,11 @@ export async function artist(client, artistId) {
 
 // Timestamps inside json_agg come back as text; the service turns them into dates for memberState.
 // extra is a fixed column list from this file, never input.
-const selectStaffing = (extra = '') => `
+export const selectStaffing = (extra = '') => `
   SELECT ${extra} s.id, s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText",
             s.venue, s.city, st.name AS "setupName", s.set_length AS "setLength", s.stage, s.notes,
             s.setup_text AS "setupText", s.systemone_status AS "systemoneStatus", s.production_at AS "productionAt",
-            CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} OR ${PENDING_REMOVAL} THEN 'send'
-                 WHEN ${DECLINED_AT} IS NOT NULL THEN 'replace' ELSE 'sent' END AS state,
+            ${STATE} AS state,
             s.staffing_approved_at AS "approvedAt", ${userRef('s.staffing_approved_by')} AS "approvedBy",
             COALESCE((
               SELECT json_agg(x ORDER BY x.name, x."freelancerId") FROM (
@@ -89,19 +92,6 @@ export async function shows(client, artistId, today) {
   const { rows } = await client.query(
     `${selectStaffing()} WHERE st.artist_id = $1 AND ${toStaff('$2')} ORDER BY s.start_date, s.time_text, s.id`,
     [artistId, today],
-  );
-  return rows;
-}
-
-// The staffing overview across artists: the same shows, with their artist and production manager.
-// ponytail: every show's members in one query; page it per artist if the number of shows to staff grows large.
-export async function allShows(client, today) {
-  const { rows } = await client.query(
-    `${selectStaffing(`ar.id AS "artistId", ar.name AS "artistName", ${PRODUCTION} AS production,`)}
-     JOIN artist ar ON ar.id = st.artist_id
-     LEFT JOIN app_user p ON p.id = ar.production_user_id AND p.is_active
-     WHERE ${toStaff('$1')} ORDER BY ar.name, ar.id, s.start_date, s.id`,
-    [today],
   );
   return rows;
 }

@@ -49,29 +49,6 @@ export async function get(artistId, now = new Date(), client = getPool()) {
   return { artist, shows, declines: await staffing.unseenDeclines(client, artistId) };
 }
 
-// The menu's "Bemanding": per artist, how many shows wait in each state and how the active freelancers answered.
-// Counted from the same toShow as the artist's page, so the two never disagree.
-export async function overview(now = new Date(), client = getPool()) {
-  const artists = new Map();
-  for (const { artistId, artistName, production, ...row } of await staffing.allShows(client, localToday(now))) {
-    const show = toShow(row, now);
-    if (!artists.has(artistId)) {
-      artists.set(artistId, {
-        id: artistId,
-        name: artistName,
-        production,
-        nextDate: show.startDate,
-        shows: { approve: 0, send: 0, replace: 0, sent: 0 },
-        answers: { unsent: 0, awaiting: 0, accepted: 0, declined: 0, assumed: 0 },
-      });
-    }
-    const artist = artists.get(artistId);
-    artist.shows[show.state] += 1;
-    for (const m of show.members) if (m.isActive) artist.answers[m.state] += 1;
-  }
-  return [...artists.values()];
-}
-
 // FR-026: who said yes and no and what was sent, on the show page. Before production there is no staffing state.
 export async function forShow(showId, now = new Date(), client = getPool()) {
   const row = await staffing.show(client, showId);
