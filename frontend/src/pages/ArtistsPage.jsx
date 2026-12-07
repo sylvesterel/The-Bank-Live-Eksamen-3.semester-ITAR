@@ -1,16 +1,22 @@
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import PageHead from '../components/PageHead.jsx';
+import SearchField from '../components/SearchField.jsx';
 import Section from '../components/Section.jsx';
 import Table, { LinkRow } from '../components/Table.jsx';
 import useList from '../useList.js';
 
 export default function ArtistsPage() {
-  const { list, error, run } = useList('/api/artists');
+  const { list: artists, error, run } = useList('/api/artists');
+  // Søgningen sker i browseren: listen er afgrænset (højst et par hundrede) og allerede hentet, så hvert tastetryk
+  // ikke behøver en forespørgsel. Den står i URL'en som de andre listers, så den overlever et klik ind og tilbage.
+  const [params, setParams] = useSearchParams();
+  const q = params.get('soeg') ?? '';
+  const list = artists?.filter((a) => a.name.toLocaleLowerCase('da').includes(q.toLocaleLowerCase('da')));
 
   async function create(event) {
     event.preventDefault();
@@ -31,10 +37,20 @@ export default function ArtistsPage() {
       />
       <ErrorText>{error}</ErrorText>
 
-      {list === null && !error && <p className="text-muted normal-case">Henter artister …</p>}
-      {list?.length === 0 && (
+      {artists?.length > 0 && (
+        <SearchField
+          label="Søg"
+          placeholder="Artistens navn"
+          value={q}
+          onChange={(value) => setParams(value ? { soeg: value } : {}, { replace: true })}
+          className="max-w-md"
+        />
+      )}
+      {!artists && !error && <p className="text-muted normal-case">Henter artister …</p>}
+      {artists?.length === 0 && (
         <EmptyState>Der er ingen artister endnu. Importér et artistudtræk, eller opret et setup herunder.</EmptyState>
       )}
+      {artists?.length > 0 && list.length === 0 && <EmptyState>Ingen artister matcher "{q}".</EmptyState>}
       {list?.length > 0 && (
         <Table label="Artister" headers={['Artist', 'Setups']} framed>
           {list.map((artist) => (
