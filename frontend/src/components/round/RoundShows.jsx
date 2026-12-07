@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { dateText, place, plural } from '../../format.js';
+import { textLink } from '../Button.jsx';
 import Section from '../Section.jsx';
 import { AnswerCounts, ShowStaffingState, staffingHref } from '../StaffingMarks.jsx';
 import Table, { LinkRow } from '../Table.jsx';
@@ -12,12 +13,26 @@ const headers = ['Dato', 'Tid', 'Sted', 'Bemanding', 'Freelancernes svar'];
 // Få artister står åbne; mange foldes sammen, så siden kan overskues og den, man leder efter, åbnes.
 const OPEN_UP_TO = 3;
 
-// Rundens artister med status ved lukningen og deres shows med bemandingssvarene, som de er nu (004 FR-004).
+// Agent og produktionsansvarlig som stille tekst: runden er lukket, så en manglende person er historik, ikke en opgave.
+function Person({ label, person }) {
+  return (
+    <span>
+      <span className="text-label text-muted uppercase">{label} </span>
+      {person?.name ?? <span className="text-muted">ingen</span>}
+    </span>
+  );
+}
+
+// Rundens artister med status, agent og produktionsansvarlig ved lukningen og deres shows med bemandingssvarene, som de
+// er nu (004 FR-004). Det eneste sted i en lukket runde, artisterne står, og uden handlinger, da arbejdet nu hører til en
+// ny runde. En artist i produktion fører til bemandingen, så tråden fra runde til bemanding ikke forsvinder.
 export default function RoundShows({ round }) {
   const shows = Map.groupBy(round.history.shows, (s) => s.artistId);
   const from = [`/runde?runde=${round.id}`, `Runde ${weekText(round)}`];
 
-  if (round.artists.length === 0) return null;
+  if (round.artists.length === 0) {
+    return <p className="max-w-prose leading-relaxed text-muted normal-case">Ingen artister blev sendt til agenterne i runden.</p>;
+  }
   return (
     <Section title="Artister og shows">
       <div className="flex flex-col">
@@ -29,7 +44,14 @@ export default function RoundShows({ round }) {
                 <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span>
                 <span className="font-medium">{a.name}</span>
                 <ArtistState state={a.state} />
+                <Person label="Agent" person={a.agent} />
+                <Person label="Produktion" person={a.production} />
                 <span className="text-muted">{plural(rows.length, 'show', 'shows')}</span>
+                {a.productionAt && (
+                  <Link to={`/bemanding/${a.artistId}`} state={{ from }} className={textLink}>
+                    Bemanding →
+                  </Link>
+                )}
               </summary>
               {rows.length > 0 && (
                 <div className="pt-3">

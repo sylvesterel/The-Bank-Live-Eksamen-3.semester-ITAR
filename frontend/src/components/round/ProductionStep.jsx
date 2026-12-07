@@ -11,8 +11,7 @@ import ArtistState, { MissingPerson, useRoundFrom } from './ArtistState.jsx';
 const headers = ['Artist', 'Produktionsansvarlig', 'Status', 'Sendt', ''];
 
 // Trin 7 (003 FR-021): hvor hver artist er på vej til produktionen, og hvem der modtager den. En artist sendes, så
-// snart den er klar; godkendelsen af trinnet sender resten. Artistnavnet fører til bemandingen, så tråden fra runde til
-// bemanding også står i en lukket runde.
+// snart den er klar; godkendelsen af trinnet sender resten. Artistnavnet fører til bemandingen.
 export default function ProductionStep({ round, onChanged }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');

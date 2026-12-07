@@ -4,8 +4,6 @@ import ErrorText from '../ErrorText.jsx';
 import { NavigationNotice } from '../Notice.jsx';
 import PageHead from '../PageHead.jsx';
 import RoundPipeline, { outcomeText, weekText } from '../RoundPipeline.jsx';
-import CheckupsStep from './CheckupsStep.jsx';
-import ProductionStep from './ProductionStep.jsx';
 import RoundShows from './RoundShows.jsx';
 import RoundTimeline from './RoundTimeline.jsx';
 import RoundTotals from './RoundTotals.jsx';
@@ -17,7 +15,7 @@ const closedText = (round) =>
   (round.outcome === 'skipped' ? ' Det, der ikke var sendt til produktion, går videre til næste runde.' : '');
 
 // En lukket runde fra historikken: hvordan ugen gik, og ingen handlinger, da arbejdet nu hører til en ny runde (004 US3).
-// Artisterne til produktion står med, så vejen fra runden til bemandingen ikke forsvinder, når runden lukker.
+// Artisterne står kun én gang, under "Artister og shows", og ikke også som trinenes arbejdsflader.
 export default function RoundRecord({ id }) {
   const { list: round, error } = useList(`/api/rounds/${id}`);
 
@@ -39,8 +37,6 @@ export default function RoundRecord({ id }) {
           <RoundPipeline round={round} />
           <RoundTotals totals={round.history.totals} />
           <RoundTimeline round={round} />
-          <CheckupsStep round={round} />
-          {round.artists.some((a) => a.productionAt) && <ProductionStep round={round} />}
           <RoundShows round={round} />
         </>
       )}
