@@ -143,6 +143,10 @@ const views = [
   { id: 'alle', label: 'Alle', shows: () => true },
 ];
 
+// Showene vises i bidder, fordi mange kort gør siden tung; alle er hentet, så "Godkend alle" og modtagerne stadig regner
+// på dem alle (004 FR-012, research §5).
+const CHUNK = 20;
+
 function Summary({ shows }) {
   return Object.keys(order)
     .map((state) => [state, shows.filter((s) => s.state === state).length])
@@ -165,6 +169,10 @@ export default function StaffingPage() {
   const shows = data?.shows ?? [];
   const shown = shows.filter(view.shows).sort((a, b) => (view.id === 'handling' ? order[a.state] - order[b.state] : 0));
   const toApprove = shows.filter((s) => s.state === 'approve');
+  const [count, setCount] = useState(CHUNK);
+  // Et link til et show længere nede viser showene til og med det, så der er noget at rulle til
+  const linked = hash ? shown.findIndex((s) => `#${showAnchor(s.id)}` === hash) + 1 : 0;
+  const visible = shown.slice(0, Math.max(count, linked));
   const name = data?.artist.name ?? 'Artist';
 
   // Et link til et bestemt show (fra showsiden eller en afvisning) ruller dertil, når showene er hentet
@@ -252,9 +260,14 @@ export default function StaffingPage() {
       {data && shows.length > 0 && shown.length === 0 && (
         <EmptyState>{view.id === 'handling' ? `Alt for ${name} er sendt til freelancerne. Svarene står under "Sendt".` : 'Ingen shows her.'}</EmptyState>
       )}
-      {shown.map((show) => (
+      {visible.map((show) => (
         <StaffingShow key={show.id} artistId={artistId} show={show} reload={load} from={name} />
       ))}
+      {visible.length < shown.length && (
+        <Button variant="ghost" className="self-start" onClick={() => setCount(visible.length + CHUNK)}>
+          Vis flere ({visible.length} af {shown.length}) <span aria-hidden="true">↓</span>
+        </Button>
+      )}
       {data && <Send
           artistId={artistId}
           shows={shows}
