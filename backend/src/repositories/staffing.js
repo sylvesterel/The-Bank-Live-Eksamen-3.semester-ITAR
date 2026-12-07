@@ -238,3 +238,13 @@ export async function openDeclines(client) {
   );
   return rows;
 }
+
+// A round's shows in its history (004 FR-004): their staffing as it is now, also before production and once past
+export async function byIds(client, showIds) {
+  const { rows } = await client.query(
+    `${selectStaffing(`st.artist_id AS "artistId", s.presence = 'cancelled' AS cancelled,`)}
+     WHERE s.id = ANY($1) ORDER BY s.start_date, s.time_text, s.id`,
+    [showIds],
+  );
+  return rows;
+}

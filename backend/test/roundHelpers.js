@@ -29,7 +29,7 @@ export const events = async (key, actorUserId) =>
 export function roundApi(call) {
   return {
     approveStep: (id, key, body = {}) => call(`/api/rounds/${id}/steps/${key}/approve`, { method: 'POST', body }),
-    skip: (id) => call(`/api/rounds/${id}/skip`, { method: 'POST' }),
+    skip: (id, body) => call(`/api/rounds/${id}/skip`, { method: 'POST', body }),
     send: () => call('/api/agent-checkups/send', { method: 'POST' }),
     correct: (id, field, value, checkup = false) =>
       call(`/api/shows/${id}/corrections`, { method: 'POST', body: { field, value, checkup } }),

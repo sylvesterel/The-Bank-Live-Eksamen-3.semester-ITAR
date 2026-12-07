@@ -154,7 +154,8 @@ test('runden lukker ikke, før agenterne har godkendt og trin 6 og 7 er godkendt
   // The history keeps the closed round with what was sent in it, also after a later import
   await importAt(csv.replace(';21.30;', ';22.00;'), employee.id, TUESDAY);
   const { body: history } = await call('/api/rounds');
-  assert.deepEqual(history.map((r) => [r.outcome, r.activeStep?.key ?? null, r.sentAt !== null]), [[null, 'review', false], ['done', null, true]]);
+  assert.equal(history.total, 2);
+  assert.deepEqual(history.items.map((r) => [r.outcome, r.activeStep?.key ?? null, r.sentAt !== null]), [[null, 'review', false], ['done', null, true]]);
   const { body: closed } = await call(`/api/rounds/${roundId}`);
   assert.deepEqual([closed.outcome, closed.artists.map((a) => [a.name, a.state])], ['done', [['Anden Artist', 'production'], ['Testartist', 'production']]]);
   assert.equal((await call('/api/rounds/999999')).status, 404);

@@ -35,7 +35,7 @@ export function member(m, productionAt, now) {
   };
 }
 
-const toShow = ({ productionAt, members, ...show }, now) => ({
+export const toShow = ({ productionAt, members, ...show }, now) => ({
   ...show,
   productionAt: iso(productionAt),
   members: members.map((m) => member(m, productionAt, now)),

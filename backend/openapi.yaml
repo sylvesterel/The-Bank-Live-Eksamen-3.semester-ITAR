@@ -945,28 +945,24 @@ paths:
 
   /rounds:
     get:
-      summary: 'Alle runder, nyeste først, til historikken (interne)'
+      summary: 'Runderne, nyeste først, en side ad gangen, til historikken (004 FR-005, interne)'
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  required: [id, weekStart, openedAt, outcome, closedAt, activeStep, sentAt]
-                  properties:
-                    id: { type: integer, format: int64 }
-                    weekStart: { type: string, format: date }
-                    openedAt: { type: string, format: date-time }
-                    outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, unresolved, null], description: "unresolved: sendt, men ikke færdig, da næste uges runde åbnede (003 FR-023)" }
-                    closedAt: { type: string, format: date-time, nullable: true }
-                    activeStep:
-                      allOf: [{ $ref: '#/components/schemas/ActiveStep' }]
-                      nullable: true
-                      description: Kun for åbne runder
-                    sentAt: { type: string, format: date-time, nullable: true }
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/RoundListItem' }
+                  total: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
@@ -974,13 +970,20 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
-      summary: 'Én runde, også en lukket. For en lukket runde er artists dem, der fik ændringer sendt i den (interne).'
+      summary: 'Én runde, også en lukket, med dens historik. En lukket runde viser artisterne, som de var ved lukningen (004 FR-003, FR-004, interne).'
       responses:
         '200':
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Round' }
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Round' }
+                  - type: object
+                    required: [note, history]
+                    properties:
+                      note: { type: string, nullable: true, description: 'Begrundelsen, når runden er sprunget over' }
+                      history: { $ref: '#/components/schemas/RoundHistory' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -1084,14 +1087,22 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: 'Spring en runde over før trin 4. Afventende ændringer kommer med i næste runde (interne).'
+      summary: 'Spring en åben runde over på ethvert trin. Ændringer, agenten ikke har tjekket, står straks som godkendt og ikke sendt; resten flytter ind i den aktive runde, nu eller når den åbner. Artister sendt til produktion bliver i bemandingen (004 FR-001, FR-002, interne).'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500, description: 'Valgfri begrundelse til historikken' }
       responses:
         '204': { description: Sprunget over }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
 
   /settings:
     get:
@@ -2218,6 +2229,93 @@ components:
         label: { type: string }
         number: { type: integer, description: '1-6' }
         of: { type: integer, description: 'Antal trin' }
+    RoundOutcome:
+      type: string
+      nullable: true
+      enum: [done, up_to_date, skipped, unresolved, null]
+      description: 'unresolved: sendt, men ikke færdig, da næste uges runde åbnede (003 FR-023)'
+    RoundListItem:
+      type: object
+      required: [id, weekStart, openedAt, outcome, closedAt, note, activeStep, sentAt]
+      properties:
+        id: { type: integer, format: int64 }
+        weekStart: { type: string, format: date }
+        openedAt: { type: string, format: date-time }
+        outcome: { $ref: '#/components/schemas/RoundOutcome' }
+        closedAt: { type: string, format: date-time, nullable: true }
+        note: { type: string, nullable: true, description: 'Begrundelsen, når runden er sprunget over' }
+        activeStep:
+          type: object
+          allOf: [{ $ref: '#/components/schemas/ActiveStep' }]
+          nullable: true
+          description: Kun for åbne runder
+        sentAt: { type: string, format: date-time, nullable: true }
+    RoundHistory:
+      type: object
+      description: 'Hvordan ugen gik (004 FR-004)'
+      required: [timeline, totals, shows]
+      properties:
+        timeline:
+          type: array
+          description: 'Ældste først. Trin 7 står som lukningen med udfaldet done.'
+          items:
+            type: object
+            required: [at, by, kind]
+            properties:
+              at: { type: string, format: date-time }
+              by: { $ref: '#/components/schemas/UserRef' }
+              kind: { type: string, enum: [opened, step, released, production, closed], description: 'opened uden by: åbnet af mandagens timer' }
+              step: { $ref: '#/components/schemas/RoundStepKey' }
+              artist:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: integer, format: int64 }
+                  name: { type: string }
+              outcome: { $ref: '#/components/schemas/RoundOutcome' }
+              note: { type: string, nullable: true }
+        totals:
+          type: object
+          required: [artists, changes, agentCorrections, checkupsOverdue]
+          properties:
+            artists: { type: integer }
+            changes:
+              type: object
+              required: [new, changed, missing, returned]
+              properties:
+                new: { type: integer }
+                changed: { type: integer }
+                missing: { type: integer }
+                returned: { type: integer }
+            agentCorrections: { type: integer, description: 'Åbne agentrettelser (ved lukningen for en lukket runde)' }
+            checkupsOverdue: { type: integer, description: 'Artister, hvis tjek-up var over fristen (ved lukningen for en lukket runde)' }
+        shows:
+          type: array
+          description: 'Rundens shows i datoorden med bemandingssvarene, som de er nu'
+          items: { $ref: '#/components/schemas/RoundShow' }
+    RoundShow:
+      type: object
+      required: [id, artistId, startDate, endDate, timeText, venue, city, cancelled, state, answers]
+      properties:
+        id: { type: integer, format: int64 }
+        artistId: { type: integer, format: int64 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        timeText: { type: string, nullable: true }
+        venue: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        cancelled: { type: boolean }
+        state: { type: string, nullable: true, enum: [approve, send, replace, sent, null], description: 'Bemandingsstatus; null, før showet er sendt til produktion' }
+        answers:
+          type: object
+          description: 'Aktive freelanceres aktuelle svar'
+          required: [unsent, awaiting, accepted, declined, assumed]
+          properties:
+            unsent: { type: integer }
+            awaiting: { type: integer }
+            accepted: { type: integer }
+            declined: { type: integer }
+            assumed: { type: integer }
     Round:
       description: 'Ugens runde (data-model.md "Udvidelse: Ugens runde"). Trinenes betingelser beregnes, kun godkendelser gemmes.'
       type: object
@@ -2226,7 +2324,7 @@ components:
         id: { type: integer, format: int64 }
         weekStart: { type: string, format: date, description: 'Mandag i den uge, runden åbnede' }
         openedAt: { type: string, format: date-time }
-        outcome: { type: string, nullable: true, enum: [done, up_to_date, skipped, unresolved, null], description: "unresolved: sendt, men ikke færdig, da næste uges runde åbnede (003 FR-023)" }
+        outcome: { $ref: '#/components/schemas/RoundOutcome' }
         closedAt: { type: string, format: date-time, nullable: true }
         closedBy: { $ref: '#/components/schemas/UserRef' }
         assignee: { $ref: '#/components/schemas/Assignee' }

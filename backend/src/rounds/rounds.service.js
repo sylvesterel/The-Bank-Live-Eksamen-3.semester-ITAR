@@ -9,6 +9,7 @@ import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
 import { evaluate, STEPS, stepRef } from './conditions.js';
+import { history } from './history.js';
 
 // Which open corrections the rounds show, so each stands in one place (FR-020, analyse C3): the
 // coordinator's while the active round is at steps 2-3, and the agents' in the follow-up rounds
@@ -23,15 +24,28 @@ export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
 export const conflict = (message, blockers) => new HttpError(409, 'conflict', message, blockers);
 export const notOpen = () => new HttpError(404, 'not_found', 'Runden findes ikke eller er lukket');
 
-// 003 FR-023: a sent round from an earlier week, still open, closes as unresolved, and what is left goes on in
-// the active round. The caller holds the import lock, so no send or approval moves the rows meanwhile.
-async function carryOver(client) {
+// FR-003: every closing keeps the round's artists and agent corrections as they were, so its history stays the same
+// when what is left moves on. Read as the open round showed them, before anything moves.
+export async function closeRound(client, round, outcome, actorUserId, note = null) {
+  const summary = {
+    artists: await rounds.artists(client, round.id, round.approvals.send.at !== null),
+    agentCorrections: await rounds.openAgentCorrections(client, round.id),
+  };
+  await rounds.close(client, round.id, outcome, actorUserId, note, summary);
+}
+
+// 003 FR-023, 004 FR-002: a sent round from an earlier week, still open, closes as unresolved; what it and a skipped
+// round left goes on in the active round. The caller holds the import lock, so no send or approval moves the rows meanwhile.
+export async function carryOver(client) {
   const active = await rounds.active(client, { lock: true });
   if (!active) return;
-  for (const id of await roundCarryOver.unfinishedBefore(client, active.weekStart)) {
+  for (const id of await roundCarryOver.unfinished(client, active)) {
+    const round = await rounds.findById(client, id);
+    if (!round.outcome) {
+      await closeRound(client, round, 'unresolved', null);
+      await securityEvents.record(client, 'round_unresolved');
+    }
     await roundCarryOver.carryOver(client, id, active.id);
-    await rounds.close(client, id, 'unresolved', null);
-    await securityEvents.record(client, 'round_unresolved');
   }
 }
 
@@ -40,7 +54,7 @@ async function carryOver(client) {
 export async function openWeekly(client, now) {
   await rounds.openWeekly(client, now, TIME_ZONE, ROUND_OPEN_HOUR);
   const active = await rounds.active(client);
-  if (active && (await roundCarryOver.unfinishedBefore(client, active.weekStart)).length) {
+  if (active && (await roundCarryOver.unfinished(client, active)).length) {
     await withTransaction(async (tx) => {
       await imports.lock(tx);
       await carryOver(tx);
@@ -53,17 +67,30 @@ export async function assigneeOf(client) {
   return c ? { kind: 'user', id: c.id, name: c.name } : ADMINS;
 }
 
-// A closed round shows only what was sent in it, so its history never takes in later changes
-export async function view(client, round, now, assignee) {
-  if (!round) return null;
-  return evaluate({
-    round,
+const date = (value) => (value ? new Date(value) : null);
+
+// A closed round shows what it had at closing (FR-003); JSON gives its times back as text, and evaluate counts
+// deadlines from dates. One closed before the summary shows only what was sent in it, so it never takes in later changes.
+export async function contents(client, round) {
+  if (round.summary) {
+    const { artists, agentCorrections } = round.summary;
+    return {
+      artists: artists.map((a) => ({ ...a, oldestSentAt: date(a.oldestSentAt), releasedAt: date(a.releasedAt), productionAt: date(a.productionAt) })),
+      agentCorrections: { ...agentCorrections, oldestCreatedAt: date(agentCorrections.oldestCreatedAt) },
+    };
+  }
+  return {
     artists: await rounds.artists(client, round.id, round.outcome !== null || round.approvals.send.at !== null),
     agentCorrections: await rounds.openAgentCorrections(client, round.id),
-    assignee,
-    hasCoordinator: assignee.kind === 'user',
-    now,
-  });
+  };
+}
+
+// A closed round is judged at its closing, so what was overdue then stays overdue and nothing more becomes it
+const evaluateAt = (round, { artists, agentCorrections }, now, assignee) =>
+  evaluate({ round, artists, agentCorrections, assignee, hasCoordinator: assignee.kind === 'user', now: round.closedAt ?? now });
+
+export async function view(client, round, now, assignee) {
+  return round && evaluateAt(round, await contents(client, round), now, assignee);
 }
 
 // client is a parameter, so the tasks can read the rounds in the same connection
@@ -76,23 +103,30 @@ export async function current(now, client = getPool()) {
   return { active: await show(await rounds.active(client)), followUp, latest: await show(await rounds.latest(client)) };
 }
 
-// The history's row per round; the full view is one round at a time (byId)
-export async function list(client = getPool()) {
-  return (await rounds.list(client)).map((r) => ({
-    id: r.id,
-    weekStart: r.weekStart,
-    openedAt: r.openedAt,
-    outcome: r.outcome,
-    closedAt: r.closedAt,
-    activeStep: r.outcome === null ? stepRef(STEPS.find((s) => !r.approvals[s.key].at).key) : null,
-    sentAt: r.approvals.send.at,
-  }));
+// The history's row per round, a page at a time (FR-005); the full view is one round at a time (byId)
+export async function list(paging, client = getPool()) {
+  const { items, total } = await rounds.list(client, paging);
+  return {
+    items: items.map((r) => ({
+      id: r.id,
+      weekStart: r.weekStart,
+      openedAt: r.openedAt,
+      outcome: r.outcome,
+      closedAt: r.closedAt,
+      note: r.note,
+      activeStep: r.outcome === null ? stepRef(STEPS.find((s) => !r.approvals[s.key].at).key) : null,
+      sentAt: r.approvals.send.at,
+    })),
+    total,
+  };
 }
 
 export async function byId(id, now, client = getPool()) {
   const round = await rounds.findById(client, id);
   if (!round) throw new HttpError(404, 'not_found', 'Runden findes ikke');
-  return view(client, round, now, await assigneeOf(client));
+  const data = await contents(client, round);
+  const shown = evaluateAt(round, data, now, await assigneeOf(client));
+  return { ...shown, note: round.note, history: await history(client, round, data, shown, now) };
 }
 
 // Once the active round has its extract, a new one would move changes under the coordinator's review
@@ -139,7 +173,7 @@ export async function afterImport(client, { actorUserId, now }) {
   const round = await rounds.active(client, { lock: true });
   await rounds.setStep(client, round.id, 'upload', actorUserId);
   if (round.approvals.review.at) await reviewAgain(client);
-  else if (await rounds.quiet(client)) await rounds.close(client, round.id, 'up_to_date', actorUserId);
+  else if (await rounds.quiet(client)) await closeRound(client, round, 'up_to_date', actorUserId);
 }
 
 // "Send til agenter" approves step 4 (FR-024), also when no artist is ready (analyse L2). The caller

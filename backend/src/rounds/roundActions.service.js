@@ -1,10 +1,11 @@
 import { withTransaction } from '../db/pool.js';
 import * as imports from '../repositories/imports.js';
+import * as roundCarryOver from '../repositories/roundCarryOver.js';
 import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as staffing from '../repositories/staffing.js';
 import { artistsBlocker } from './conditions.js';
-import { assigneeOf, conflict, notOpen, view } from './rounds.service.js';
+import { assigneeOf, carryOver, closeRound, conflict, notOpen, view } from './rounds.service.js';
 
 // What people do to an open round: approve a step, send one artist on or to production, or skip it. Each runs
 // under the import lock and computes the round again, so nothing changes between the check and the write
@@ -29,7 +30,7 @@ export function approveStep(roundId, key, { confirm = false }, actorUserId, now 
     if (key === 'production') {
       const sentOn = artists.filter((a) => ['corrections', 'ready'].includes(a.state)).map((a) => a.artistId);
       await toProduction(client, roundId, [...checked, ...sentOn], actorUserId);
-      await rounds.close(client, roundId, 'done', actorUserId);
+      await closeRound(client, round, 'done', actorUserId);
     } else await rounds.setStep(client, roundId, key, actorUserId);
     await securityEvents.record(client, 'round_step_approved', { actorUserId });
   });
@@ -87,14 +88,17 @@ export function sendToProduction(roundId, artistId, { confirm = false }, actorUs
   });
 }
 
-// Pending changes are left as they are, so they come up in the next round (FR-033)
-export function skip(roundId, actorUserId) {
+// 004 FR-001, FR-002: at any step. Pending changes are left as they are, so they come up in the next round; what the
+// agent has not checked is approved and unsent at once, so no agent works on a skipped round. The rest moves into the
+// active round now, or when the next one opens.
+export function skip(roundId, { reason }, actorUserId) {
   return withTransaction(async (client) => {
     await imports.lock(client);
     const round = await rounds.findOpen(client, roundId);
     if (!round) throw notOpen();
-    if (round.approvals.send.at) throw conflict('Runden er sendt til agenterne og kan ikke springes over', []);
-    await rounds.close(client, roundId, 'skipped', actorUserId);
+    await closeRound(client, round, 'skipped', actorUserId, reason?.trim() || null);
+    await roundCarryOver.resetUnchecked(client, roundId);
+    await carryOver(client);
     await securityEvents.record(client, 'round_skipped', { actorUserId });
   });
 }

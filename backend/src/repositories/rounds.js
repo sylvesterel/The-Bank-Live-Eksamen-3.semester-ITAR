@@ -1,3 +1,4 @@
+import { page, TOTAL } from './paging.js';
 import { inRound } from './showChanges.js';
 
 // Fixed column per approvable step, never built from input; step 7 is the round closing as 'done'
@@ -11,12 +12,15 @@ const COLUMNS = {
   production: 'closed',
 };
 
-const SELECT = `
-  SELECT r.*, r.week_start::text AS week,
-         (SELECT json_object_agg(u.id, u.name) FROM app_user u
-          WHERE u.id IN (r.upload_done_by, r.review_done_by, r.corrections_done_by, r.sent_by, r.checkups_done_by,
-                         r.agent_corrections_done_by, r.closed_by)) AS names
+// Named columns, so the summary (FR-003) comes only where one round is shown, never with a page of the history
+const STEP_COLUMNS = Object.values(COLUMNS).flatMap((col) => [`r.${col}_at`, `r.${col}_by`]).join(', ');
+const BY = ['r.opened_by', ...Object.values(COLUMNS).map((col) => `r.${col}_by`)].join(', ');
+const select = (extra = '') => `
+  SELECT r.id, r.week_start::text AS week, r.opened_at, r.opened_by, r.outcome, r.closed_note, ${STEP_COLUMNS} ${extra},
+         (SELECT json_object_agg(u.id, u.name) FROM app_user u WHERE u.id IN (${BY})) AS names
   FROM review_round r`;
+const SELECT = select();
+const WITH_SUMMARY = select(', r.summary');
 
 function toRound(row) {
   if (!row) return null;
@@ -27,7 +31,16 @@ function toRound(row) {
   // Skipped, up to date and unresolved also close the round, without step 7 being approved
   if (row.outcome !== 'done') approvals.production = { at: null, by: null };
   return {
-    id: row.id, weekStart: row.week, openedAt: row.opened_at, outcome: row.outcome, closedAt: row.closed_at, closedBy: by(row.closed_by), approvals,
+    id: row.id,
+    weekStart: row.week,
+    openedAt: row.opened_at,
+    openedBy: by(row.opened_by),
+    outcome: row.outcome,
+    closedAt: row.closed_at,
+    closedBy: by(row.closed_by),
+    note: row.closed_note,
+    summary: row.summary ?? null,
+    approvals,
   };
 }
 
@@ -69,18 +82,22 @@ export async function followUp(client) {
 }
 
 export async function latest(client) {
-  const { rows } = await client.query(`${SELECT} WHERE r.outcome IS NOT NULL ORDER BY r.closed_at DESC, r.id DESC LIMIT 1`);
+  const { rows } = await client.query(`${WITH_SUMMARY} WHERE r.outcome IS NOT NULL ORDER BY r.closed_at DESC, r.id DESC LIMIT 1`);
   return toRound(rows[0]);
 }
 
-// Newest first, open or closed, for the round history
-export async function list(client) {
-  const { rows } = await client.query(`${SELECT} ORDER BY r.opened_at DESC, r.id DESC`);
-  return rows.map(toRound);
+// Newest first, open or closed, for the round history (FR-005)
+export async function list(client, { limit, offset }) {
+  const { rows } = await client.query(
+    `${select(`, ${TOTAL}`)} ORDER BY r.opened_at DESC, r.id DESC LIMIT $1 OFFSET $2`,
+    [limit, offset],
+  );
+  const { items, total } = page(rows);
+  return { items: items.map(toRound), total };
 }
 
 export async function findById(client, id) {
-  const { rows } = await client.query(`${SELECT} WHERE r.id = $1`, [id]);
+  const { rows } = await client.query(`${WITH_SUMMARY} WHERE r.id = $1`, [id]);
   return toRound(rows[0]);
 }
 
@@ -100,10 +117,11 @@ export async function clearSteps(client, id, keys) {
   await client.query(`UPDATE review_round SET ${set} WHERE id = $1`, [id]);
 }
 
-export async function close(client, id, outcome, actorUserId) {
+export async function close(client, id, outcome, actorUserId, note, summary) {
   await client.query(
-    'UPDATE review_round SET outcome = $2, closed_at = now(), closed_by = $3 WHERE id = $1 AND outcome IS NULL',
-    [id, outcome, actorUserId],
+    `UPDATE review_round SET outcome = $2, closed_at = now(), closed_by = $3, closed_note = $4, summary = $5
+     WHERE id = $1 AND outcome IS NULL`,
+    [id, outcome, actorUserId, note, summary],
   );
 }
 
@@ -143,7 +161,7 @@ export async function artists(client, roundId, sent) {
   const { rows } = await client.query(
     `WITH ch AS (
        SELECT st.artist_id, c.kind, c.coordinator_approved_at AS approved, c.sent_to_agent_at AS sent,
-              c.agent_approved_at AS checked, c.round_id
+              c.agent_approved_at AS checked, c.round_id, c.show_id
        FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
        WHERE (c.round_id = $1 OR (NOT $2 AND c.sent_to_agent_at IS NULL)) AND ${inRound('c', 's')}
      ), co AS (
@@ -156,6 +174,7 @@ export async function artists(client, roundId, sent) {
             json_build_object('pending', ${kinds('ch.approved IS NULL')},
                               'approved', ${kinds('ch.approved IS NOT NULL AND ch.sent IS NULL')},
                               'sent', ${kinds('ch.round_id = $1')}) AS kinds,
+            json_agg(DISTINCT ch.show_id) AS "showIds",
             count(*) FILTER (WHERE ch.approved IS NULL)::int AS pending,
             count(*) FILTER (WHERE ch.approved IS NOT NULL AND ch.sent IS NULL)::int AS unsent,
             count(*) FILTER (WHERE ch.round_id = $1)::int AS sent,

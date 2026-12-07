@@ -145,7 +145,8 @@ test('0 ændringer lukker ikke med godkendte, ikke sendte ændringer, en åben k
   assert.deepEqual([after.id, step(after, 'review').status], [active.id, 'done']);
 });
 
-test('"Spring over" er kun mulig før trin 4, og afventende ændringer bliver til næste runde', async () => {
+// Skipping after sending is in roundSkip.test.js
+test('"Spring over" lukker runden, og afventende ændringer bliver til næste runde', async () => {
   await importAt(csv, employee.id, MONDAY);
   const { active } = await roundsAt(MONDAY);
   assert.equal((await as.skip(active.id)).status, 204);
@@ -155,12 +156,6 @@ test('"Spring over" er kun mulig før trin 4, og afventende ændringer bliver ti
   assert.equal((await rows('SELECT count(*)::int AS n FROM show_change WHERE coordinator_approved_at IS NULL'))[0].n, 11);
   // The week's round was skipped, so Monday's timer does not open another
   assert.equal((await roundsAt(new Date('2020-01-06T09:00:00Z'))).active, null);
-
-  await importAt(csv, employee.id, TUESDAY);
-  const sent = await sendRound();
-  const res = await as.skip(sent);
-  assert.equal(res.status, 409);
-  assert.equal((await roundsAt(TUESDAY)).followUp[0].id, sent);
 });
 
 test('uden koordinator åbner runden med administratorerne som ansvarlige, og trin 4 har en blocker (M8)', async () => {
