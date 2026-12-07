@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
+import { answerLabel } from '../components/AnswerState.jsx';
 import AnswersTable from '../components/AnswersTable.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
@@ -15,10 +16,10 @@ import usePaged from '../usePaged.js';
 // Svar-filteret: mindst én aktiv freelancer har svaret (004 FR-006). "Mangler svar" er både afventer og ledig uden svar.
 const answerFilters = [
   ['', 'Alle svar'],
-  ['declined', 'Kan ikke'],
+  ['declined', answerLabel('declined')],
   ['missing', 'Mangler svar'],
-  ['unsent', 'Ikke spurgt'],
-  ['accepted', 'Kan'],
+  ['unsent', answerLabel('unsent')],
+  ['accepted', answerLabel('accepted')],
 ];
 
 const tabs = [
@@ -37,6 +38,9 @@ function Matrix() {
   ]);
   const { list: artists } = useList('/api/artists');
   const select = (param) => ({ value: filter(param), onChange: (event) => setFilter(param, event.target.value) });
+  // Datoerne er ISO, så de kan sammenlignes som tekst. Uden beskeden ville listen bare stå tom uden forklaring.
+  const backwards = filter('fra') && filter('til') && filter('til') < filter('fra');
+  const pager = <Pager label="Shows og svar" page={page} size={size} total={total} onPage={setPage} />;
 
   return (
     <>
@@ -61,11 +65,16 @@ function Matrix() {
         <Field label="Til" type="date" {...select('til')} />
         <SearchField label="Søg" value={filter('q')} onChange={(text) => setFilter('q', text)} placeholder="Artist, setup, venue, by" />
       </div>
-      <ErrorText>{error}</ErrorText>
+      <ErrorText>{backwards ? '"Til" er før "Fra", så ingen shows kan passe. Ret en af datoerne.' : error}</ErrorText>
       {shows === null && !error && <p className="text-muted normal-case">Henter shows …</p>}
-      {shows?.length === 0 && <EmptyState>Ingen kommende shows passer til filtrene.</EmptyState>}
-      {shows?.length > 0 && <AnswersTable shows={shows} />}
-      <Pager label="Shows og svar" page={page} size={size} total={total} onPage={setPage} />
+      {shows?.length === 0 && !backwards && <EmptyState>Ingen kommende shows passer til filtrene.</EmptyState>}
+      {shows?.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {pager}
+          <AnswersTable shows={shows} />
+          {total > size && pager}
+        </div>
+      )}
     </>
   );
 }
