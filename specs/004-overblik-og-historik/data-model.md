@@ -48,6 +48,15 @@ CREATE INDEX ON review_round (opened_at DESC, id DESC);
 
 Agenten bag T020 tjekker de eksisterende indekser og udelader dem, der allerede findes (fx en primærnøgle med samme første kolonne).
 
+## Migration `019_round_artist_moved.sql`
+
+`round_artist.moved_from` (runden, en videresendt artist er flyttet fra). Den nye rundes tidslinje gentager ikke "sendt videre" for en flyttet artist; den gamle rundes historik fortæller det (analyse L3).
+
+## Regler fundet i analysen
+
+- **Stille runde**: En import lukker kun en runde som `up_to_date`, når den heller ikke selv rummer flyttede rester (ændringer, `round_artist` eller agentrettelser med dens `round_id`), så resterne aldrig lukkes med den (analyse K1).
+- **Afvist agentrettelse i en lukket runde**: Ændringen bliver godkendt og ikke sendt, så næste runde sender den (analyse M2).
+
 ## Afledte værdier
 
 - **Svar-filter** (FR-006) i SQL med `staffingRules.js`: `declined` og `accepted` = gyldigt svar (`ANSWERED AND ASKED`) med den værdi; `missing` = spurgt (`ASKED`) uden gyldigt svar (afventer eller ledig, fordi fristen kun kan beregnes i `memberState`); `unsent` = `UNSENT`. Kun aktive freelancere tæller.

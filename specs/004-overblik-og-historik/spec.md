@@ -21,6 +21,17 @@
 - Q: Hvad er overblikket for den produktionsansvarlige? → A: En svar-matrix: kommende shows for mine (eller alle) artister med hver freelancers svar som korte mærker, filtrerbar på artist, svar og periode, uafhængigt af runden. Bemanding og Overblik viser desuden tal for mine artister.
 - Q: Hvad betyder "meget data"? → A: Lister, der vokser uden grænse (shows, freelancere, en freelancers shows, runder, svar-matrixen), hentes side for side fra serveren med søgning og filtre. Lange, men afgrænsede lister (artister, opgaver) får søgning. Lange arbejdsflader (bemandingen for én artist) vises i bidder. Vælgere med ca. 500 freelancere søger på serveren.
 
+### Session 2026-12-07 (2): Analyse
+
+Uafhængige reviews af backend og frontend. Rettet ved rodårsagen:
+
+- **K1 (backend)**: En import uden nyt lukkede en runde med flyttede rester som "ajourført", og resterne gik tabt (SC-004). → A: En runde er kun stille, når den heller ikke selv rummer rester.
+- **K1 (frontend)**: Søgning med mellemrum gav 400, fordi browseren sender mellemrum som `+`. → A: `q` tillader reserverede tegn i kontrakten.
+- **M2**: En afvist agentrettelse i en sprunget runde gav agenten et tjek-up for en runde, der var slut. → A: Ændringen venter godkendt og ikke sendt til næste runde.
+- **L3**: En flyttet artist stod som "sendt videre" to gange i historikken. → A: Flyttede artister markeres (`moved_from`).
+- **Gennemgang og tjek-up** kunne miste en ventende ændring for en artist med mange års shows. → A: De henter kun shows med åbne ændringer (`pending`).
+- **Frontend**: forældede svar i lister, links til sendte shows i bemandingen, sider forbi slutningen, enheden i tallene, en kompakt svar-matrix, fokus i "Spring over", stille farver i historikken og én artistliste i en lukket runde.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Svar-matrix: mine artister, deres shows og hvem der har sagt ja og nej (Priority: P1)
