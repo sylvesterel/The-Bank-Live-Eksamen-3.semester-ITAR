@@ -136,6 +136,12 @@ const operations = [
     expect: { anonym: 401, freelancer: 403, medarbejder: 200, administrator: 200 },
   },
   {
+    method: 'GET',
+    path: '/api/freelancers/:id',
+    target: createFreelancer,
+    expect: { anonym: 401, freelancer: 403, medarbejder: 200, administrator: 200 },
+  },
+  {
     method: 'PATCH',
     path: '/api/freelancers/:id',
     target: createFreelancer,
@@ -250,6 +256,7 @@ operations.push(
   { method: 'GET', path: '/api/settings', expect: internal(200) },
   { method: 'PUT', path: '/api/artists/:artistId/production', target: createSetup, body: () => ({ userId: null }), expect: internal(204) },
   { method: 'GET', path: '/api/artists/:artistId/staffing', target: createSetup, expect: internal(200) },
+  { method: 'GET', path: '/api/staffing/shows', expect: internal(200) },
   {
     method: 'POST',
     path: '/api/artists/:artistId/staffing/approve',
