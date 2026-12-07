@@ -1,4 +1,3 @@
-import { likePattern } from './paging.js';
 import { SELECT_MEMBER } from './setups.js';
 
 // DO UPDATE instead of DO NOTHING, so RETURNING also yields the id of an existing artist
@@ -26,8 +25,7 @@ export async function findByNamesInsensitive(client, names) {
   return rows;
 }
 
-// FR-013: few enough to come whole; q narrows by name
-export async function list(client, q = null) {
+export async function list(client) {
   const { rows } = await client.query(
     `SELECT a.id, a.name, COALESCE((
        SELECT json_agg(x ORDER BY x.name, x.id) FROM (
@@ -37,9 +35,7 @@ export async function list(client, q = null) {
        ) x
      ), '[]') AS setups
      FROM artist a
-     WHERE $1::text IS NULL OR a.name ILIKE $1
      ORDER BY a.name, a.id`,
-    [likePattern(q)],
   );
   return rows;
 }

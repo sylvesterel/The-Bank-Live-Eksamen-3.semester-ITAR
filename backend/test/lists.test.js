@@ -132,11 +132,6 @@ test('freelancere: søgning, status, sider og én ad gangen', async () => {
   assert.deepEqual([page.total, page.items.length, page.items[0].member.state], [5, 1, 'unsent']);
 });
 
-test('artister: q filtrerer på navn og svaret er stadig en liste', async () => {
-  const { body } = await call(`/api/artists?q=${encodeURIComponent('100%')}`);
-  assert.deepEqual(body.map((a) => a.name), ['Ella 100% Live']);
-});
-
 test('svar-matrix: svar-filteret, mine, datoer og shows før produktion', async () => {
   const matrix = async (params, as = call) => (await as(`/api/staffing/shows?${params}`)).body;
   const all = await matrix(`artistId=${ids.matrix}`);

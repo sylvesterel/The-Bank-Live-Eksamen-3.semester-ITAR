@@ -243,9 +243,7 @@ paths:
 
   /artists:
     get:
-      summary: Artister med setups i navneorden (interne). q filtrerer på navn
-      parameters:
-        - $ref: '#/components/parameters/Search'
+      summary: Artister med setups i navneorden (interne). Få nok til at komme samlet; siden søger i browseren (004 FR-013)
       responses:
         '200':
           description: OK

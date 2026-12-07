@@ -8,8 +8,8 @@ import * as showFreelancers from '../repositories/showFreelancers.js';
 
 const notFound = () => new HttpError(404, 'not_found', 'Artisten findes ikke');
 
-export function list(q) {
-  return artists.list(getPool(), q);
+export function list() {
+  return artists.list(getPool());
 }
 
 export async function detail(id) {
