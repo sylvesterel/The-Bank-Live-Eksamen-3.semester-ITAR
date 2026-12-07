@@ -88,7 +88,9 @@ export async function insertImport(client, importedBy) {
 }
 
 // Steps are derived from the timestamps (data-model.md), never stored. Changes the agent has
-// approved are history, except while the agent may still correct them (checked).
+// approved are history, except while the agent may still correct them (checked). c is the change, a the artist.
+const OPEN_CHANGE = `(c.agent_approved_at IS NULL OR ${correctableAfterCheck('c', 'a.id')})`;
+
 const PENDING_CHANGES = `
   COALESCE((
     SELECT json_agg(x ORDER BY x.id) FROM (
@@ -100,7 +102,7 @@ const PENDING_CHANGES = `
              c.agent_approved_at AS "agentApprovedAt",
              CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.name) END AS "agentApprovedBy"
       FROM show_change c LEFT JOIN app_user u ON u.id = c.agent_approved_by
-      WHERE c.show_id = s.id AND (c.agent_approved_at IS NULL OR ${correctableAfterCheck('c', 'a.id')})
+      WHERE c.show_id = s.id AND ${OPEN_CHANGE}
     ) x
   ), '[]')`;
 
@@ -126,13 +128,15 @@ const startsIn = (from, before) => `(${from}::date IS NULL OR ${coming(from)}) A
 // Past shows run newest first (FR-008)
 const order = (newestFirst) => (newestFirst ? 'ORDER BY s.start_date DESC, s.time_text DESC, s.id DESC' : 'ORDER BY s.start_date, s.time_text, s.id');
 
-export async function list(client, { artistId = null, freelancersEdited = false, from = null, before = null, q = null, newestFirst = false, limit, offset }) {
+// pending: only shows with an open change, which is all the coordinator's review and the agent's check-up read
+export async function list(client, { artistId = null, freelancersEdited = false, pending = false, from = null, before = null, q = null, newestFirst = false, limit, offset }) {
   const { rows } = await client.query(
     `${selectList(`${TOTAL},`)}
      WHERE ($1::bigint IS NULL OR a.id = $1) AND (NOT $2 OR s.freelancers_edited_at IS NOT NULL)
        AND ${startsIn('$3', '$4')} AND ${showSearch('$5')}
+       AND (NOT $8 OR EXISTS (SELECT 1 FROM show_change c WHERE c.show_id = s.id AND ${OPEN_CHANGE}))
      ${order(newestFirst)} LIMIT $6 OFFSET $7`,
-    [artistId, freelancersEdited, from, before, likePattern(q), limit, offset],
+    [artistId, freelancersEdited, from, before, likePattern(q), limit, offset, pending],
   );
   return page(rows);
 }

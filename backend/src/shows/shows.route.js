@@ -8,9 +8,9 @@ export const showsRouter = Router();
 
 // Express 5 leaves query values as strings; the validator has already checked the pattern
 showsRouter.get('/api/shows', requireInternal, async (req, res) => {
-  const { artistId, freelancersEdited, period, q } = req.query;
+  const { artistId, freelancersEdited, pending, period, q } = req.query;
   res.json(await shows.list({
-    artistId: artistId ? Number(artistId) : null, freelancersEdited: freelancersEdited === 'true', period, q, ...pageQuery(req.query),
+    artistId: artistId ? Number(artistId) : null, freelancersEdited: freelancersEdited === 'true', pending: pending === 'true', period, q, ...pageQuery(req.query),
   }));
 });
 

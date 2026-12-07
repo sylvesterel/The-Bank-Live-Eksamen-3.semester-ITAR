@@ -561,6 +561,11 @@ paths:
           required: false
           description: 'Kun shows, hvis freelancere er ændret manuelt'
           schema: { type: string, enum: ['true'] }
+        - name: pending
+          in: query
+          required: false
+          description: 'Kun shows med en ændring, der venter, eller som agenten stadig kan rette (gennemgang og tjek-up)'
+          schema: { type: string, enum: ['true'] }
         - $ref: '#/components/parameters/Period'
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/Limit'

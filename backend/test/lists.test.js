@@ -100,7 +100,13 @@ test('shows: perioder, sider med total og fritekst med %', async () => {
   assert.equal((await search('ella 100')).total, 6);
   assert.equal((await search('_')).total, 0);
 
-  for (const bad of ['limit=0', 'limit=201', 'offset=-1', 'q=', 'period=future']) {
+  // Review and check-up read only shows with an open change, also a past one, so years of shows never crowd them out
+  const [{ id: pendingId }] = (await query('SELECT id FROM show WHERE setup_id = (SELECT setup_id FROM show WHERE id = $1) AND start_date = $2', [coming.items[0].id, '2020-01-01'])).rows;
+  const { rows: [{ id: importId }] } = await query('INSERT INTO show_import (imported_by) VALUES ($1) RETURNING id', [production.id]);
+  await query("INSERT INTO show_change (show_id, import_id, kind) VALUES ($1, $2, 'new')", [pendingId, importId]);
+  assert.deepEqual(dates((await shows('period=all&pending=true')).body), ['2020-01-01']);
+
+  for (const bad of ['limit=0', 'limit=201', 'offset=-1', 'q=', 'period=future', 'pending=yes']) {
     assert.equal((await call(`/api/shows?${bad}`)).status, 400, bad);
   }
 });
@@ -152,7 +158,7 @@ test('svar-matrix: svar-filteret, mine, datoer og shows før produktion', async 
   assert.equal((await matrix(`artistId=${ids.matrix}&from=2019-01-01`)).total, 5);
   assert.equal((await matrix(`q=${encodeURIComponent('hal 2030-01-02')}`)).total, 1);
 
-  for (const bad of ['answers=maybe', 'from=2030-1-01', 'mine=ja']) {
+  for (const bad of ['answers=maybe', 'from=2030-1-01', 'from=2030-02-30', 'mine=ja']) {
     assert.equal((await call(`/api/staffing/shows?${bad}`)).status, 400, bad);
   }
 });
