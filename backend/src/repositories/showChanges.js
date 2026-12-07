@@ -160,15 +160,21 @@ export async function checkupRound(client, showId) {
   return rows[0];
 }
 
+// Whether the correction's round is still open; a closed one (done, skipped, unresolved) has no agent waiting
+const ROUND_OPEN = (p) => `EXISTS (SELECT 1 FROM review_round r WHERE r.id = ${p} AND r.outcome IS NULL)`;
+
 // Analyse H3: a rejected agent correction goes back to the agent as a sent change. One the agent has
 // not approved carries the field already (its own "changed", or a "new" or "returned" that absorbs
 // it); otherwise a change from the corrected value back to SystemOne's, on the show's latest import.
+// 004 FR-002: when the correction's round is closed, the change is approved and not sent instead, so the next
+// round sends it, and no agent gets a check-up in a round that is over.
 export async function resend(client, { showId, field, oldValue, newValue, roundId, actorUserId }) {
   const { rowCount } = await client.query(
     `UPDATE show_change SET
        coordinator_approved_by = CASE WHEN coordinator_approved_at IS NULL THEN $3 ELSE coordinator_approved_by END,
        coordinator_approved_at = COALESCE(coordinator_approved_at, now()),
-       sent_to_agent_at = COALESCE(sent_to_agent_at, now()), round_id = $4
+       sent_to_agent_at = CASE WHEN ${ROUND_OPEN('$4')} THEN COALESCE(sent_to_agent_at, now()) ELSE sent_to_agent_at END,
+       round_id = CASE WHEN ${ROUND_OPEN('$4')} THEN $4 ELSE round_id END
      WHERE show_id = $1 AND agent_approved_at IS NULL AND (kind IN ('new', 'returned') OR field_key = $2)`,
     [showId, field, actorUserId, roundId],
   );
@@ -176,7 +182,9 @@ export async function resend(client, { showId, field, oldValue, newValue, roundI
   await client.query(
     `INSERT INTO show_change (show_id, import_id, kind, field_key, old_value, new_value,
                               coordinator_approved_at, coordinator_approved_by, sent_to_agent_at, round_id)
-     SELECT $1, max(import_id), 'changed', $2, $3, $4, now(), $5, now(), $6 FROM show_change WHERE show_id = $1`,
+     SELECT $1, max(import_id), 'changed', $2, $3, $4, now(), $5,
+            CASE WHEN ${ROUND_OPEN('$6')} THEN now() END, CASE WHEN ${ROUND_OPEN('$6')} THEN $6::bigint END
+     FROM show_change WHERE show_id = $1`,
     [showId, field, oldValue, newValue, actorUserId, roundId],
   );
 }
