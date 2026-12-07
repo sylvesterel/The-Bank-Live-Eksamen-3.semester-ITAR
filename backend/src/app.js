@@ -73,6 +73,8 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
       apiSpec,
       validateRequests: true,
       validateResponses: false,
+      // full: a date must exist (2030-02-30 is refused with 400), not only match the pattern, so it never reaches the database
+      ajvFormats: { mode: 'full' },
       // Cookie auth is enforced by requireAuth alone; the validator would need cookie-parser
       validateSecurity: false,
     }),
