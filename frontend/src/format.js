@@ -27,15 +27,14 @@ export function feeText(fee) {
 }
 
 // Frister er tidspunkter, ikke datoer, så de vises i browserens tidszone (brugerne sidder i Danmark).
-const dueFormat = new Intl.DateTimeFormat('da-DK', {
-  weekday: 'short',
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-});
+const dueOptions = { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' };
+const dueFormat = new Intl.DateTimeFormat('da-DK', dueOptions);
 
 export const dueText = (at) => dueFormat.format(new Date(at));
+
+// I historikken kan et tidspunkt ligge år tilbage, så året står med
+const yearFormat = new Intl.DateTimeFormat('da-DK', { ...dueOptions, year: 'numeric' });
+export const atText = (at) => yearFormat.format(new Date(at));
 
 // Listeform "Lør 22.08"; året står i månedsgruppen over rækken.
 const shortWeekdayFormat = new Intl.DateTimeFormat('da-DK', { weekday: 'short', timeZone: 'UTC' });

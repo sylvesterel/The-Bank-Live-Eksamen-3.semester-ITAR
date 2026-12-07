@@ -1,4 +1,4 @@
-import { dueText } from '../../format.js';
+import { atText } from '../../format.js';
 import { outcomes } from '../RoundPipeline.jsx';
 import Section from '../Section.jsx';
 
@@ -22,12 +22,13 @@ function entryText(entry, steps) {
 
 // Hvem gjorde hvad hvornår i runden (004 FR-004), ældste først. Uden by skete det af sig selv (fx mandagens åbning).
 export default function RoundTimeline({ round }) {
+  if (round.history.timeline.length === 0) return null;
   return (
     <Section title="Tidslinje">
       <ol className="flex flex-col normal-case">
         {round.history.timeline.map((entry, i) => (
-          <li key={i} className="grid gap-x-5 gap-y-1 border-b border-soft py-2 sm:grid-cols-[160px_1fr]">
-            <span className="text-muted">{dueText(entry.at)}</span>
+          <li key={i} className="grid gap-x-5 gap-y-1 border-b border-soft py-2 sm:grid-cols-[200px_1fr]">
+            <span className="text-muted">{atText(entry.at)}</span>
             <span className="flex flex-col gap-1">
               <span>
                 <span className="font-medium">{entryText(entry, round.steps)}</span>
