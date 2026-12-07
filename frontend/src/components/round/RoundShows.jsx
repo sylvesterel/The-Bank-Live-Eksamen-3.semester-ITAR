@@ -45,7 +45,7 @@ export default function RoundShows({ round }) {
                         <td>{place(s)}</td>
                         <td>{s.cancelled ? <Tag look="idle">Aflyst</Tag> : <ShowStaffingState state={s.state} />}</td>
                         <td className="whitespace-normal">
-                          <AnswerCounts answers={s.answers} />
+                          <AnswerCounts answers={s.answers} quiet />
                         </td>
                       </LinkRow>
                     ))}
