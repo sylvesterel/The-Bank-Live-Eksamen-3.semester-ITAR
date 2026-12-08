@@ -21,20 +21,19 @@ export default function AnswerState({ state, quiet = false }) {
 
 // En freelancers svar på et show, som medarbejderne ser det: frist, begrundelse og hvem der registrerede et svar for
 // freelanceren (003 FR-027). Uden member er freelanceren ikke spurgt.
+// Et almindeligt "Kan" er det normale og får ingen tidslinje; den står kun, hvor den siger noget: et afslag, man skal
+// handle på, eller et svar, en medarbejder registrerede. Tidspunktet ligger ellers i title, så listen ikke gentager det.
 export function MemberAnswer({ member: m }) {
   const state = m?.state ?? 'unsent';
+  const answered = m?.answeredAt && `${m.answeredBy ? `Registreret af ${m.answeredBy.name}` : 'Svaret'} ${dueText(m.answeredAt)}`;
   return (
-    <span className="flex flex-col items-start gap-1">
+    <span className="flex flex-col items-start gap-1" title={answered || undefined}>
       <span className="flex flex-wrap items-center gap-2">
         <AnswerState state={state} />
         {state === 'awaiting' && <span className="text-muted">Frist {dueText(m.dueAt)}</span>}
       </span>
       {m?.reason && <span className="whitespace-normal">"{m.reason}"</span>}
-      {m?.answeredAt && (
-        <span className="text-muted">
-          {m.answeredBy ? `Registreret af ${m.answeredBy.name}` : 'Svaret'} {dueText(m.answeredAt)}
-        </span>
-      )}
+      {answered && (m.answeredBy || state === 'declined') && <span className="text-muted">{answered}</span>}
     </span>
   );
 }
