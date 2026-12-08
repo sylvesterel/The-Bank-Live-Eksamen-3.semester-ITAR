@@ -77,16 +77,17 @@ export default function Layout() {
 
   return (
     // bg-ink på rammen, så sidebarens sorte flade fortsætter under den sticky sidebar på lange sider.
-    // Under lg er menuen én vandret række, så indholdet starter øverst på skærmen.
+    // Under lg er menuen vandrette rækker, så indholdet starter øverst på skærmen. Den ombrydes frem for at rulle, så
+    // ingen menupunkter gemmer sig uden for kanten.
     <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] bg-ink lg:grid-cols-[248px_1fr] lg:grid-rows-none">
       <aside className="flex flex-wrap items-center gap-x-4 gap-y-3 bg-ink px-5 py-4 text-paper lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-11 lg:px-6 lg:py-7">
         <Logo className="-ml-5 w-40 lg:-ml-6 lg:w-60" />
 
-        <nav aria-label="Hovedmenu" className="order-last flex w-full overflow-x-auto lg:order-none lg:flex-col lg:gap-7 lg:overflow-visible">
+        <nav aria-label="Hovedmenu" className="order-last flex w-full flex-wrap lg:order-none lg:flex-col lg:flex-nowrap lg:gap-7">
           {groups
             .filter((group) => !group.role || group.role === me.role)
             .map((group) => (
-              <section key={group.label} aria-labelledby={`menu-${group.label}`} className="flex lg:flex-col">
+              <section key={group.label} aria-labelledby={`menu-${group.label}`} className="flex flex-wrap lg:flex-col">
                 <h2 id={`menu-${group.label}`} className="sr-only pb-2 text-label text-paper/60 lg:not-sr-only">
                   {group.label}
                 </h2>
