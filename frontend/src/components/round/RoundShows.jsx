@@ -68,7 +68,7 @@ export default function RoundShows({ round }) {
                 )}
               </summary>
               {rows.length > 0 && (
-                <div className="pt-3">
+                <div className="pt-3 lg:pl-7">
                   <Table label={`Shows for ${a.name}`} headers={headers}>
                     {rows.map((s) => (
                       <LinkRow key={s.id} to={staffingHref(s)} state={{ from }} className="normal-case">
