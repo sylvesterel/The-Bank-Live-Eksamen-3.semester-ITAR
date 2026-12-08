@@ -1,4 +1,4 @@
-.PHONY: up down reset clear-db logs migrate test lint
+.PHONY: up down reset clear-db baseline logs migrate test lint
 
 up:
 	docker compose up -d --build --wait
@@ -11,6 +11,10 @@ reset:
 
 clear-db:
 	docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < db/clear.sql
+
+# Showcase: last week's round run through with the test data in backend/baseline, so this week starts fresh
+baseline: clear-db
+	docker compose run --rm --no-deps -v "$(CURDIR)/backend/baseline:/app/baseline:ro" backend node baseline/seed.js
 
 logs:
 	docker compose logs -f
