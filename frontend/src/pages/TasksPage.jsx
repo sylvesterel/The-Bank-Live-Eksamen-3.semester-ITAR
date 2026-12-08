@@ -1,5 +1,6 @@
+import { Fragment } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router';
-import Button, { textLink } from '../components/Button.jsx';
+import { quietLink, textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
@@ -11,34 +12,42 @@ import Tabs from '../components/Tabs.jsx';
 import { plural } from '../format.js';
 import useList from '../useList.js';
 
+// group er opgavens slags; opgaver om en artist samles under den, så listen viser hver slags én gang.
 const taskTypes = {
   round: {
-    title: (t) => (t.round.followUp ? 'Opfølgning på ugens runde' : 'Ugens runde'),
+    group: (t) => (t.round.followUp ? 'Opfølgning på ugens runde' : 'Ugens runde'),
     to: (t) => `/runde?runde=${t.round.id}`,
   },
-  corrections: { title: () => 'Ret i SystemOne', to: () => '/opgaver/ret' },
-  missingShows: { title: () => 'Opret manglende shows i SystemOne', to: () => '/opgaver/ret' },
+  corrections: { group: () => 'Ret i SystemOne', to: () => '/opgaver/ret' },
+  missingShows: { group: () => 'Opret manglende shows i SystemOne', to: () => '/opgaver/ret' },
   // Uden agent er koordinatorens opgave at vælge en; tjek-up'en sendes først til agenten derefter.
   checkup: {
-    title: (t) => (t.missingAgent ? `Vælg agent: ${t.artist.name}` : `Tjek-up: ${t.artist.name}`),
+    group: (t) => (t.missingAgent ? 'Vælg agent' : 'Tjek-up'),
     to: (t) => (t.missingAgent ? `/artister/${t.artist.id}/rediger` : `/opgaver/tjek-up/${t.artist.id}`),
   },
   // Som tjek-up: uden produktionsansvarlig er koordinatorens opgave at vælge en.
   staffing: {
-    title: (t) => (t.missingProduction ? `Vælg produktionsansvarlig: ${t.artist.name}` : `Bemanding: ${t.artist.name}`),
+    group: (t) => (t.missingProduction ? 'Vælg produktionsansvarlig' : 'Bemanding'),
     to: (t) => (t.missingProduction ? `/artister/${t.artist.id}/rediger` : `/bemanding/${t.artist.id}`),
   },
-  declines: { title: (t) => `Se afvisninger: ${t.artist.name}`, to: (t) => `/bemanding/${t.artist.id}` },
+  declines: { group: () => 'Se afvisninger', to: (t) => `/bemanding/${t.artist.id}` },
 };
 
 // Titel og link per opgave; Overblik viser de samme opgaver under "Kræver dig". from er siden, opgaven blev åbnet fra,
 // så fx redigeringen af en artist sender tilbage dertil efter gem.
-export const taskLink = (task, from) => ({
-  title: taskTypes[task.type].title(task),
-  to: taskTypes[task.type].to(task),
-  state: { from },
-});
+export function taskLink(task, from) {
+  const group = taskTypes[task.type].group(task);
+  return {
+    group,
+    title: task.artist ? `${group}: ${task.artist.name}` : group,
+    to: taskTypes[task.type].to(task),
+    state: { from },
+  };
+}
 export const taskKey = (task) => `${task.type}-${task.round?.id ?? task.artist?.id ?? ''}`;
+
+// Opgaverne samlet efter slags, i serverens rækkefølge: runden og rettelserne først, så artisternes opgaver.
+export const groupTasks = (tasks) => [...Map.groupBy(tasks, (task) => taskTypes[task.type].group(task))];
 
 function Details({ task }) {
   if (task.type === 'round') {
@@ -46,9 +55,12 @@ function Details({ task }) {
     return (
       <span className="flex flex-wrap items-center gap-3">
         <MiniPipeline activeStep={task.round.activeStep} />
-        {/* En overskredet tjek-up kræver handling og får derfor alert-farven. */}
+        {/* En overskredet tjek-up kræver handling og får derfor alert-mærket, som en overskredet frist. */}
         {overdue > 0 && (
-          <span className="bg-alert px-1.5 py-0.5 text-label text-ink">{plural(overdue, 'overskreden tjek-up', 'overskredne tjek-ups')}</span>
+          <span className="inline-flex items-baseline gap-1.5">
+            <span aria-hidden="true" className="size-2 shrink-0 bg-alert" />
+            {plural(overdue, 'overskreden tjek-up', 'overskredne tjek-ups')}
+          </span>
         )}
       </span>
     );
@@ -67,31 +79,50 @@ function Details({ task }) {
 
 export const Due = ({ task }) => <Overdue at={task.dueAt} overdue={task.overdue} />;
 
-function TaskTable({ label, tasks }) {
+// En artists opgaver står under en linje med slagen, så rækken kun bærer navnet. Titlen er linket; resten af rækken
+// fører samme sted hen. Ansvarlig vises kun under "Alle", da den under "Mine" altid er en selv.
+function TaskTable({ label, tasks, showAssignee }) {
   const { search } = useLocation();
+  const headers = showAssignee ? ['Opgave', 'Ansvarlig', 'Frist'] : ['Opgave', 'Frist'];
   return (
-    <Table label={label} headers={['Opgave', 'Ansvarlig', 'Frist', '']} framed>
-      {tasks.map((task) => {
-        const { title, to, state } = taskLink(task, [`/opgaver${search}`, 'Opgaver']);
-        return (
-          <LinkRow key={taskKey(task)} to={to} state={state}>
-            <td className="normal-case">
-              <span className="block font-medium">{title}</span>
-              <Details task={task} />
-            </td>
-            <td className="normal-case">{task.assignee.name}</td>
-            <td>
-              <Due task={task} />
-            </td>
-            <td className="text-right">
-              {/* Den eneste knap i en tabelrække, fordi rækken er en opgave. */}
-              <Button as={Link} to={to} state={state} variant="ghost" size="sm">
-                Fortsæt <span aria-hidden="true">→</span>
-              </Button>
-            </td>
-          </LinkRow>
-        );
-      })}
+    <Table label={label} headers={headers} framed>
+      {groupTasks(tasks).map(([group, rows]) => (
+        <Fragment key={group}>
+          {rows[0].artist && (
+            <tr>
+              <th colSpan={headers.length} scope="colgroup" className="border-b border-ink pt-5 pb-1 text-left text-label font-normal">
+                {group} — {rows.length}
+              </th>
+            </tr>
+          )}
+          {rows.map((task) => {
+            const { to, state } = taskLink(task, [`/opgaver${search}`, 'Opgaver']);
+            return (
+              <LinkRow key={taskKey(task)} to={to} state={state}>
+                <td className="normal-case">
+                  <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <Link to={to} state={state} className="font-medium underline-offset-4 hover:underline">
+                      {task.artist ? (
+                        <>
+                          <span className="sr-only">{group}: </span>
+                          {task.artist.name}
+                        </>
+                      ) : (
+                        group
+                      )}
+                    </Link>
+                    <Details task={task} />
+                  </span>
+                </td>
+                {showAssignee && <td className="normal-case">{task.assignee.name}</td>}
+                <td>
+                  <Due task={task} />
+                </td>
+              </LinkRow>
+            );
+          })}
+        </Fragment>
+      ))}
     </Table>
   );
 }
@@ -114,9 +145,9 @@ function ApprovedByMe({ me }) {
           </td>
           <td className="normal-case">{weekText(round)}</td>
           <td className="text-right">
-            <Button as={Link} to={`/opgaver/tjek-up/${a.artistId}`} variant="ghost" size="sm">
-              Ret <span aria-hidden="true">→</span>
-            </Button>
+            <Link to={`/opgaver/tjek-up/${a.artistId}`} className={quietLink}>
+              Ret<span className="sr-only"> {a.name}</span> <span aria-hidden="true">→</span>
+            </Link>
           </td>
         </LinkRow>
       ))}
@@ -157,7 +188,7 @@ export default function TasksPage() {
         <EmptyState>{tab === 'alle' ? 'Der er ingen åbne opgaver.' : 'Du har ingen åbne opgaver.'}</EmptyState>
       )}
       {shown?.length > 0 && (
-        <TaskTable label={tab === 'alle' ? 'Alle åbne opgaver' : 'Mine opgaver'} tasks={shown} />
+        <TaskTable label={tab === 'alle' ? 'Alle åbne opgaver' : 'Mine opgaver'} tasks={shown} showAssignee={tab === 'alle'} />
       )}
       <ApprovedByMe me={me} />
     </>
