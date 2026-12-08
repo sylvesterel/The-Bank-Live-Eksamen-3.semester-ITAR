@@ -71,7 +71,9 @@ function ArtistChanges({ name, items, excluded, onToggle }) {
       <summary className="cursor-pointer normal-case">
         <span className="font-medium">{name}</span> <span className="text-muted">{counts}</span>
       </summary>
-      <Table label={`Ændringer for ${name}`} headers={['Med i runden', 'Status', 'Række', 'Dato', 'Tid', 'Venue', 'By', 'Setup', 'Ændring']}>
+      {/* Hvornår og hvor står samlet med tid og by dæmpet, så øjet går fra showet til ændringen; rækkenummeret er kun
+          til at finde rækken i filen og står dæmpet. */}
+      <Table label={`Ændringer for ${name}`} headers={['Med i runden', 'Status', 'Række', 'Dato', 'Venue', 'Setup', 'Ændring']}>
         {items.map((i) => (
           <tr key={`${i.key}-${i.row ?? i.show.id}`} className={`normal-case ${excluded.has(exclusionKey(i)) ? 'text-muted' : ''}`}>
             <td>
@@ -80,11 +82,15 @@ function ArtistChanges({ name, items, excluded, onToggle }) {
             <td>
               <Badges show={{ badges: [i.key] }} />
             </td>
-            <td>{i.row ?? '–'}</td>
-            <td className="whitespace-nowrap">{dateText(i.show.startDate, i.show.endDate)}</td>
-            <td className="whitespace-nowrap">{i.show.timeText || '–'}</td>
-            <td className="font-medium">{i.show.venue}</td>
-            <td>{i.show.city}</td>
+            <td className="text-muted">{i.row ?? '–'}</td>
+            <td className="whitespace-nowrap">
+              {dateText(i.show.startDate, i.show.endDate)}
+              {i.show.timeText && <span className="text-muted"> · {i.show.timeText}</span>}
+            </td>
+            <td>
+              <span className="font-medium">{i.show.venue}</span>
+              {i.show.city && <span className="text-muted">, {i.show.city}</span>}
+            </td>
             <td>{i.show.setupName}</td>
             <td>{i.fields && <FieldChanges fields={i.fields} />}</td>
           </tr>
