@@ -23,8 +23,12 @@ export function StaffingState({ state }) {
   return <Tag look={look}>{label}</Tag>;
 }
 
-// Det, den produktionsansvarlige skal vide om showet for at vælge folk (FR-024); honoraret hører ikke til her.
-const details = (show) => [show.setLength, show.stage, show.setupText, show.systemoneStatus, show.notes].filter(Boolean).join(' · ');
+// Det, den produktionsansvarlige skal vide om showet for at vælge folk (FR-024); honoraret hører ikke til her. Det, der
+// allerede står på linjen over (setup-tekst lig setuppet, noter lig venue), gentages ikke.
+const details = (show) => {
+  const said = new Set([show.setupName, show.venue, show.city]);
+  return [show.setLength, show.stage, show.setupText, show.systemoneStatus, show.notes].filter((v) => v && !said.has(v)).join(' · ');
+};
 
 export const showAnchor = (id) => `show-${id}`;
 
@@ -34,6 +38,7 @@ export default function StaffingShow({ artistId, show, reload, from }) {
   const { run, error } = useRun(reload);
   const { pathname } = useLocation();
   const done = (text) => setNotice(text);
+  const approved = show.approvedAt ? `Godkendt ${dueText(show.approvedAt)} af ${who(show.approvedBy)}` : undefined;
 
   async function approve() {
     setNotice('');
@@ -57,17 +62,16 @@ export default function StaffingShow({ artistId, show, reload, from }) {
           {details(show) && <span className="max-w-prose text-muted">{details(show)}</span>}
         </div>
         <div className="flex flex-col items-end gap-2">
-          <StaffingState state={show.state} />
+          {/* Hvem der godkendte, er historik, ikke noget at handle på, så det ligger på mærket frem for på hvert kort */}
+          <span title={approved}>
+            <StaffingState state={show.state} />
+            {approved && <span className="sr-only">, {approved}</span>}
+          </span>
           {show.state === 'approve' && (
             // Sekundær, så "Godkend alle" øverst er sidens eneste primære handling
             <Button variant="ghost" size="sm" onClick={approve}>
               Godkend freelancere <span aria-hidden="true">→</span>
             </Button>
-          )}
-          {show.approvedAt && (
-            <span className="text-muted normal-case">
-              Godkendt {dueText(show.approvedAt)} af {who(show.approvedBy)}
-            </span>
           )}
         </div>
       </header>
