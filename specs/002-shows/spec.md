@@ -43,7 +43,7 @@
 - Q: Hvordan skal ændringer laves? → A: Efter hvor ofte de sker.
   - Hyppige ændringer i et flow (rette et felt, mens mange shows godkendes) laves hurtigt i et sidepanel, så konteksten bevares, og med tastaturgenveje.
   - Sjældne og tunge ændringer (artist, freelancer) får sin egen redigeringsside med URL i stedet for en klassisk popup-modal.
-  - Shows rettes altid i sidepanelet, også fra showsiden, fordi det bevarer overblikket ved masse-godkendelse efter upload.
+  - Shows rettes altid i sidepanelet og kun i ugerunden (gennemgang og tjek-up), fordi det bevarer overblikket ved masse-godkendelse efter upload, og fordi en rettelse uden for runden ville ændre et show, ingen gennemgår. Showsiden er kun til at læse.
   - Generelt skal brugerfladen følge faste enterprise-konventioner.
 
 ### Session 2026-12-05 (3): UI-rettelser og enterprise-funktioner
@@ -339,7 +339,7 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - **FR-043**: Hver arbejdsside MUST have én tydelig primær handling og en kompakt sidetitel. Handlinger, der ikke kan bruges endnu, vises med en kort forklaring på, hvad der mangler.
 
 - **FR-044**: Ændringer MUST følge to mønstre efter hyppighed.
-  - **Rettelser af shows** laves altid i et sidepanel uden at forlade listen eller siden, både under gennemgang, i tjek-up og fra showsiden. Man skal kunne gå til forrige og næste show med tastaturet, og efter en godkendelse føres man til næste artist ("Godkend og næste").
+  - **Rettelser af shows** laves altid i et sidepanel uden at forlade listen, og kun i ugerunden: under gennemgang og i tjek-up. Backend MUST afvise en rettelse af et show, der hverken venter på koordinatoren eller er i et åbent tjek-up (409). Man skal kunne gå til forrige og næste show med tastaturet, og efter en godkendelse føres man til næste artist ("Godkend og næste").
   - **Sjældne og tunge ændringer** (artistens agent, freelancerens oplysninger) laves på en egen redigeringsside med URL, brødkrumme, "Gem" og "Annullér". Setups og personer bliver på artistsiden.
   - Modale popups MUST ikke bruges til redigering.
 - **FR-045**: Alle interne sider MUST følge samme konventioner:

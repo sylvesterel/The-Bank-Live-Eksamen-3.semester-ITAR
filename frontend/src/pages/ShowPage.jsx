@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { api } from '../api.js';
-import Button, { actionLink, textLink } from '../components/Button.jsx';
-import CorrectionPanel from '../components/CorrectionPanel.jsx';
+import { actionLink, textLink } from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
@@ -91,10 +90,11 @@ function SendExcluded({ show, run }) {
   );
 }
 
+// Kun til at læse: et show rettes i ugerunden (gennemgangen eller tjek-up), aldrig herfra, så ingen ændring går
+// uden om runden.
 export default function ShowPage() {
   const { id } = useParams();
   const { list: show, error, load, run } = useList(`/api/shows/${id}`);
-  const [correcting, setCorrecting] = useState(false);
   // Åbnet fra bemandingen fører brødkrummen tilbage dertil (003 FR-024)
   const from = useLocation().state?.from;
 
@@ -103,13 +103,6 @@ export default function ShowPage() {
       <PageHead
         crumbs={[from ?? ['/shows', 'Shows']]}
         title={show?.venue || 'Show'}
-        action={
-          show && (
-            <Button variant="ghost" onClick={() => setCorrecting(true)}>
-              Ret show <span aria-hidden="true">→</span>
-            </Button>
-          )
-        }
         meta={
           show && (
             <>
@@ -139,8 +132,6 @@ export default function ShowPage() {
           <ShowHistory show={show} />
         </>
       )}
-
-      <CorrectionPanel show={correcting ? show : null} corrections={show?.corrections} onClose={() => setCorrecting(false)} onSaved={load} />
     </>
   );
 }

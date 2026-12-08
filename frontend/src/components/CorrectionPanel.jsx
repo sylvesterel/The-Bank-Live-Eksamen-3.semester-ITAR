@@ -65,7 +65,7 @@ function Content({ show, corrections, checkup, onClose, onMove, onSaved }) {
   );
 }
 
-// Sidepanelet i en arbejdsflade (docked): en kolonne ved siden af listen, ikke et lag over den, så listen altid kan
+// Sidepanelet i en arbejdsflade: en kolonne ved siden af listen, ikke et lag over den, så listen altid kan
 // ses og rulles. Det står sticky og ruller selv, hvis felterne er højere end skærmen. Højden er skærmen minus main's
 // pb-20: ellers skubber sektionens bund panelets top ud af syne, når siden er rullet helt ned. Under lg står det over listen.
 function Docked({ show, ...props }) {
@@ -91,38 +91,9 @@ function Docked({ show, ...props }) {
   );
 }
 
-// Over en side uden liste (showsiden): ikke-modalt <dialog> (show(), ikke showModal()) fast i højre side.
-function Floating({ show, onClose, ...props }) {
-  const ref = useRef(null);
-  const returnFocus = useRef(null);
-  const open = Boolean(show);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (open && !dialog.contains(document.activeElement)) returnFocus.current = document.activeElement;
-    if (open && !dialog.open) dialog.show();
-    if (!open && dialog.open) dialog.close();
-  }, [open, show?.id]);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-label={show ? `Ret ${title(show)}` : 'Ret show'}
-      onClose={() => {
-        returnFocus.current?.focus?.();
-        onClose();
-      }}
-      className="fixed inset-y-0 right-0 left-auto z-10 m-0 h-full max-h-none w-full max-w-md overflow-y-auto border-0 border-l border-ink bg-paper p-7 text-ink"
-    >
-      {show && <Content show={show} onClose={onClose} {...props} />}
-    </dialog>
-  );
-}
-
-// onMove(-1|1) skifter show; uden onMove vises pilene ikke. onSaved henter listen igen.
-// docked lægger panelet som kolonne i kalderens grid (brug splitColumns); ellers svæver det over siden.
-export default function CorrectionPanel({ docked = false, corrections = [], checkup = false, ...props }) {
+// onMove(-1|1) skifter show; uden onMove vises pilene ikke. onSaved henter listen igen. Panelet er en kolonne i
+// kalderens grid (brug splitColumns).
+export default function CorrectionPanel({ corrections = [], checkup = false, ...props }) {
   usePanelKeys(Boolean(props.show), props.onClose, props.onMove);
-  const Panel = docked ? Docked : Floating;
-  return <Panel corrections={corrections} checkup={checkup} {...props} />;
+  return <Docked corrections={corrections} checkup={checkup} {...props} />;
 }

@@ -106,8 +106,8 @@ første celle til tastatur og skærmlæser. Filter i URL'en. Obs: `Table` har `o
 **Detaljeside** (Show, Artist, Freelancer): titel = navnet. Under titlen én topline (`PageHead meta`) i mono 15 px
 (`text-lead normal-case`) med nøgledata og mærker. Derefter én `Section` med felter i grupper
 (`dl` i 2–4 kolonner, gruppetitler i label-stil). Sektioner, der kun har indhold nogle gange
-(ændringer, rettelser), vises kun når de har indhold. Handling i sidehovedet er `ghost` ("Ret show →",
-"Rediger →").
+(ændringer, rettelser), vises kun når de har indhold. Handling i sidehovedet er `ghost` ("Rediger →").
+Showsiden har ingen: et show rettes kun i ugerunden.
 
 **Arbejdsside** (Ugens runde, Tjek-up, Ret i SystemOne, Import): samme titel som andre sider. Liste til venstre, én detalje til højre.
 ```
@@ -126,8 +126,8 @@ Godkend-knappen for artisten er den sorte primære. "Godkend trin" er `ghost` og
 forklaring, indtil betingelsen er opfyldt, og bliver først da sort. Valgt artist i `?artist=`.
 
 **Sidepanel** (`CorrectionPanel`): I gennemgang og tjek-up ligger panelet som kolonne i et split view
-(liste | panel), sticky og uden at dække listen; artistlisten foldes væk, mens et show er åbent. På
-showsiden er det et ikke-modalt `<dialog>` i højre side. `bg-paper border-l border-ink`, ingen skygge.
+(liste | panel), sticky og uden at dække listen; artistlisten foldes væk, mens et show er åbent.
+`bg-paper border-l border-ink`, ingen skygge.
 ```
 Lør 22.08.2026 · Heden Live          [↑] [↓]  [Luk]
 Ændret i SystemOne: Tid · 1 åben rettelse: Venue
@@ -177,7 +177,7 @@ Uden åben runde: seneste rundes udfald som én linje + "Historik →". Ingen pi
 - Topline "Lørdag 22.08.2026 · 12.30 · Heden Live, Herning" + mærker under titlen.
 - Én `Section` "Showdata" med fire grupper (Hvornår og hvor, Optræden, Økonomi, SystemOne) i fire kolonner.
 - Freelancere som kompakt tabel uden display-skrift: navn, relation, mail, telefon.
-- Ændringer og Rettelser kun når der er nogen. "Ret show →" i sidehovedet åbner panelet.
+- Ændringer og Rettelser kun når der er nogen. Ingen "Ret show": showet rettes kun i ugerunden.
 
 **Importér shows** (`/shows/import`)
 - Upload som én linje: filfelt + "Forhåndsvis →".

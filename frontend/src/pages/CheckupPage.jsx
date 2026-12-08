@@ -115,7 +115,6 @@ function Checkup({ artistId }) {
             )}
           </div>
           <CorrectionPanel
-            docked
             show={open}
             corrections={corrections ?? []}
             checkup

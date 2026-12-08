@@ -70,7 +70,6 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
         )}
       </div>
       <CorrectionPanel
-        docked
         show={open}
         corrections={corrections ?? []}
         onClose={() => setOpenId(null)}
