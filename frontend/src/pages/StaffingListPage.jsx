@@ -48,14 +48,18 @@ export default function StaffingListPage() {
 
   return (
     <>
-      <StaffingHead mine={artists && mine} />
-      <ErrorText>{error}</ErrorText>
-      <Tabs
-        label="Artister"
-        tabs={tabs.map((t) => ({ ...t, label: artists ? `${t.label} (${(t.id === 'alle' ? artists : mine).length})` : t.label }))}
-        value={tab}
-        onChange={(id) => setParams({ vis: id })}
+      <StaffingHead
+        mine={artists && mine}
+        scope={
+          <Tabs
+            label="Hvis artister"
+            tabs={tabs.map((t) => ({ ...t, label: artists ? `${t.label} (${(t.id === 'alle' ? artists : mine).length})` : t.label }))}
+            value={tab}
+            onChange={(id) => setParams({ vis: id })}
+          />
+        }
       />
+      <ErrorText>{error}</ErrorText>
       {!artists && !error && <p className="text-muted normal-case">Henter bemanding …</p>}
       {artists && shown.length === 0 && (
         <EmptyState>

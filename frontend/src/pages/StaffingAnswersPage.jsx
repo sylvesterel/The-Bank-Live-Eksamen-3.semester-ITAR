@@ -44,7 +44,6 @@ function Matrix() {
 
   return (
     <>
-      <Tabs label="Hvis artister" tabs={tabs} value={filter('mine')} onChange={(id) => setFilter('mine', id)} />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Artist" as="select" {...select('artist')}>
           <option value="">Alle artister</option>
@@ -103,7 +102,29 @@ export default function StaffingAnswersPage() {
 
   return (
     <>
-      <StaffingHead mine={mine} />
+      <StaffingHead
+        mine={mine}
+        scope={
+          chosen && (
+            <Tabs
+              label="Hvis artister"
+              tabs={tabs}
+              value={chosen}
+              // Som et filter i matrixen: et nyt valg starter på side 1
+              onChange={(id) =>
+                setParams(
+                  (p) => {
+                    p.set('mine', id);
+                    p.delete('side');
+                    return p;
+                  },
+                  { replace: true },
+                )
+              }
+            />
+          )
+        }
+      />
       <ErrorText>{error}</ErrorText>
       {chosen ? <Matrix /> : <p className="text-muted normal-case">Henter shows …</p>}
     </>
