@@ -23,21 +23,21 @@ Som 003 og 004: læs constitution og den kode, der ændres; små commits med de 
 
 ## Phase 1: Spor A - Backend
 
-- [ ] T001 [US3] Migration `backend/migrations/021_checkup_takeover.sql` efter data-model.md.
-- [ ] T002 [US1] `READY`-fragment, `readyArtists` og `sendReady(client, roundId, artistIds)` i `backend/src/repositories/showChanges.js`; `sendReady` nulstiller `checkup_by`.
-- [ ] T003 [US1] `send(actorUserId, { agentId })` i `backend/src/shows/checkups.service.js`: tjekker trin 4, sender sektionen, godkender trinnet, når intet er klar. `approveSend` deles i tjek og godkendelse i `rounds.service.js`. Body i `openapi.yaml`.
-- [ ] T004 [US1] `ready` per artist i rundens visning (`conditions.js`).
-- [ ] T005 [US3] `takeOver` i `showChanges.js` og `checkups.service.js`, `POST /agent-checkups/{artistId}/take-over` bag `requireCoordinator` (generel fejltekst). Kontrakt i `openapi.yaml`.
-- [ ] T006 [US3] `openCheckups` og `rounds.artists` læser den, der overtog; `derived.checkups` og `agent.setAgent` bruger den.
-- [ ] T007 [US1] [US3] Test `backend/test/agentSections.test.js`. Kør de berørte tests.
+- [X] T001 [US3] Migration `backend/migrations/021_checkup_takeover.sql` efter data-model.md.
+- [X] T002 [US1] `READY`-fragment, `readyArtists` og `sendReady(client, roundId, artistIds)` i `backend/src/repositories/showChanges.js`; `sendReady` nulstiller `checkup_by`.
+- [X] T003 [US1] `send(actorUserId, { agentId })` i `backend/src/shows/checkups.service.js`: tjekker trin 4, sender sektionen, godkender trinnet, når intet er klar. `approveSend` deles i tjek og godkendelse i `rounds.service.js`. Body i `openapi.yaml`.
+- [X] T004 [US1] `ready` per artist i rundens visning (`conditions.js`).
+- [X] T005 [US3] `takeOver` i `showChanges.js` og `checkups.service.js`, `POST /agent-checkups/{artistId}/take-over` bag `requireCoordinator` (generel fejltekst). Kontrakt i `openapi.yaml`.
+- [X] T006 [US3] `openCheckups` og `rounds.artists` læser den, der overtog; `derived.checkups` og `agent.setAgent` bruger den.
+- [X] T007 [US1] [US3] Test `backend/test/agentSections.test.js`. Kør de berørte tests.
 
 ## Phase 2: Spor B - Frontend
 
-- [ ] T010 [US1] `SendStep.jsx` med én `AgentSection.jsx` per agent: artister med antal og status, knap per sektion, "Sendt" når intet er klar.
-- [ ] T011 [US2] `PrintPage.jsx` på `/print/:artistId` uden menu: tourplan som PDF'en med honorar, mærker, fremhævede felter, tomme rækker og sidefod. `@page tourplan` i `index.css`; logo i `public/logo-bank.png`.
-- [ ] T012 [US2] "Print" ved artisterne i trin 4 og på tjek-up-siden.
-- [ ] T013 [US3] `TakeOver.jsx`: "Overtag" ved sendte artister i trin 4 og 5 for ansvarlig koordinator og administratorer; åbner tjek-up'en. Runden viser, hvem der overtog.
+- [X] T010 [US1] `SendStep.jsx` med én `AgentSection.jsx` per agent: artister med antal og status, knap per sektion, "Sendt" når intet er klar.
+- [X] T011 [US2] `PrintPage.jsx` på `/print/:artistId` uden menu: tourplan som PDF'en med honorar, mærker, fremhævede felter, tomme rækker og sidefod. `@page` i sidens egen `<style>`, så kun printet er på tværs; logo i `public/logo-bank.png`.
+- [X] T012 [US2] "Print" ved artisterne i trin 4 og på tjek-up-siden.
+- [X] T013 [US3] `TakeOver.jsx`: "Overtag" ved sendte artister i trin 4 og 5 for ansvarlig koordinator og administratorer; åbner tjek-up'en. Runden viser, hvem der overtog.
 
 ## Phase 3: Polish
 
-- [ ] T020 `make test`, `make lint` og frontend-build grønne. Quickstart gennemgået.
+- [X] T020 `make test`, `make lint` og frontend-build grønne. Quickstart punkt 2 og 3 gennemgås manuelt i browseren.

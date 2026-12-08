@@ -54,7 +54,7 @@ backend/
 frontend/src/
 ├── components/round/SendStep.jsx, AgentSection.jsx (ny), TakeOver.jsx (ny), CheckupsStep.jsx, ArtistRow.jsx
 ├── pages/PrintPage.jsx (ny), CheckupPage.jsx
-├── main.jsx, index.css
+├── main.jsx
 └── public/logo-bank.png
 ```
 
