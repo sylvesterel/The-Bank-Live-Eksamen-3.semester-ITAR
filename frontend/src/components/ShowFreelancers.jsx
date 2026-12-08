@@ -9,28 +9,33 @@ import Section from './Section.jsx';
 import ShowMembers from './ShowMembers.jsx';
 import { showAnchor, StaffingState } from './StaffingShow.jsx';
 
-// Kun fakta om listen; intet vises, når den bare er kopieret fra setuppet.
-function Origin({ show }) {
-  const { staffing } = show;
-  const facts = [
+const factText = ([label, at, by]) => `${label} ${dueText(at)}${by !== undefined ? ` af ${who(by)}` : ''}`;
+
+// Kun fakta om listen; der er ingen, når den bare er kopieret fra setuppet.
+const originFacts = (show, staffing) =>
+  [
     ['Låst ved afsendelse til agent', show.freelancersLockedAt, show.freelancersLockedBy],
     ['Ændret manuelt', show.freelancersEditedAt, show.freelancersEditedBy],
     ['Sendt til produktion', staffing?.productionAt],
     ['Freelancere godkendt', staffing?.approvedAt, staffing?.approvedBy],
-  ].filter(([, at]) => at);
+  ]
+    .filter(([, at]) => at)
+    .sort(([, a], [, b]) => new Date(a) - new Date(b));
+
+// Det seneste står på én dæmpet linje, de tidligere kan foldes ud, så forløbet ikke skubber tabellen ned.
+function Origin({ facts }) {
   if (facts.length === 0) return null;
+  const latest = factText(facts.at(-1));
+  if (facts.length === 1) return <p className="text-muted normal-case">{latest}</p>;
   return (
-    <dl className="grid gap-x-6 gap-y-1 normal-case sm:grid-cols-[auto_1fr]">
-      {facts.map(([label, at, by]) => (
-        <div key={label} className="contents">
-          <dt className="text-label text-muted uppercase">{label}</dt>
-          <dd>
-            {dueText(at)}
-            {by !== undefined && ` af ${who(by)}`}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <details className="text-muted normal-case">
+      <summary className="cursor-pointer">{latest}</summary>
+      <ul className="flex flex-col gap-1 pt-1">
+        {facts.slice(0, -1).reverse().map((fact) => (
+          <li key={fact[0]}>{factText(fact)}</li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -44,24 +49,29 @@ export default function ShowFreelancers({ show, reload }) {
   const answers = new Map(staffing?.members.map((m) => [m.freelancerId, m]));
   // Showets egen liste er sandheden for hvem; svaret kommer fra bemandingen
   const members = show.members.map((m) => ({ ...answers.get(m.freelancerId), ...m }));
+  const facts = originFacts(show, staffing);
 
   return (
     <Section title="Freelancere">
-      {staffing?.state && (
+      {/* Status, forløb og vejen til bemandingen på én linje over tabellen; tabellen er det, der arbejdes i. */}
+      {(staffing?.state || facts.length > 0) && (
         <div className="flex flex-wrap items-center gap-3">
-          <StaffingState state={staffing.state} />
-          <Button
-            as={Link}
-            to={`/bemanding/${show.artistId}#${showAnchor(show.id)}`}
-            state={{ from: [pathname, show.venue || 'Show'] }}
-            variant="ghost"
-            size="sm"
-          >
-            Åbn i bemanding <span aria-hidden="true">→</span>
-          </Button>
+          {staffing?.state && <StaffingState state={staffing.state} />}
+          <Origin facts={facts} />
+          {staffing?.state && (
+            <Button
+              as={Link}
+              to={`/bemanding/${show.artistId}#${showAnchor(show.id)}`}
+              state={{ from: [pathname, show.venue || 'Show'] }}
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+            >
+              Åbn i bemanding <span aria-hidden="true">→</span>
+            </Button>
+          )}
         </div>
       )}
-      <Origin show={show} />
       <ErrorText>{error}</ErrorText>
       <Notice>{notice}</Notice>
       <ShowMembers
