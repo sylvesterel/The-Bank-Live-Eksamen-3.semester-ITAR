@@ -6,7 +6,7 @@ import Tag from './Tag.jsx';
 export const needsAnswer = (show) => !show.cancelled && (show.state === 'awaiting' || show.state === 'assumed');
 
 function Due({ show }) {
-  if (show.cancelled) return <Tag look="idle">Aflyst</Tag>;
+  if (show.cancelled) return <span className="self-start"><Tag look="idle">Aflyst</Tag></span>;
   if (show.state === 'assumed') return <span className="font-medium">Fristen er udløbet – du kan stadig svare</span>;
   if (show.state === 'awaiting') return <span className="font-medium">Svar senest {dueText(show.dueAt)}</span>;
   return null;
@@ -15,8 +15,10 @@ function Due({ show }) {
 // Ét show, som freelanceren ser det, både i mailens link og på "Mine shows". Et kort, så det kan læses på en telefon
 // uden at rulle til siden; fra md står kortets dele i kolonner, så en liste af kort læses som rækker.
 // children er svaret: valget i linket, status og valg på "Mine shows".
+// Sted, artist og rolle er det, freelanceren skal tage stilling til; sætlængde, scene og noter er småt til sidst.
 export default function FreelancerShow({ show: s, children }) {
-  const details = [s.setLength, s.stage, s.notes].filter(Boolean).join(' · ');
+  // Noter og scene gentager ofte bare stedets navn fra importen, og så siger de intet nyt
+  const details = [s.setLength, s.stage, s.notes].filter((d) => d && d !== s.venue).join(' · ');
   return (
     <article
       aria-label={`${dateText(s.startDate, s.endDate)} ${place(s)}`}
@@ -29,14 +31,11 @@ export default function FreelancerShow({ show: s, children }) {
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <span className="text-lead font-medium">{place(s)}</span>
-        {details && <span className="text-muted">{details}</span>}
         <span>
-          {s.artist.name} · {s.setupName}
-        </span>
-        <span>
-          <span className="text-label tracking-wider text-muted uppercase">Din rolle </span>
+          {s.artist.name} · {s.setupName} · <span className="sr-only">din rolle: </span>
           {s.relation}
         </span>
+        {details && <span className="text-muted">{details}</span>}
       </div>
       <div className="flex flex-col items-stretch gap-3">
         <Due show={s} />
