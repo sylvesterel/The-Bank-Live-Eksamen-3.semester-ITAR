@@ -8,7 +8,7 @@ import StaffingNumbers, { mineOf } from '../components/StaffingNumbers.jsx';
 import { textLink } from '../components/Button.jsx';
 import { plural } from '../format.js';
 import useList from '../useList.js';
-import { Due, taskKey, taskLink } from './TasksPage.jsx';
+import { Due, groupTasks, taskLink } from './TasksPage.jsx';
 
 // Mockuppens blok: titel til venstre, indhold til højre.
 function Block({ title, children }) {
@@ -24,26 +24,38 @@ function Block({ title, children }) {
 
 const muted = 'max-w-prose leading-relaxed text-muted normal-case';
 
-// Det eneste sted på siden med alert, og kun ved en overskredet frist; de andre opgaver venter bare.
+// Én linje per slags opgave, så mange artister med samme slags ikke fylder hver sin linje. Én opgave fører direkte
+// til opgaven; flere fører til Opgaver, hvor de står under hinanden. Fristen er den tidligste i slagen, så en
+// overskredet frist altid ses.
+function TaskGroup({ group, tasks }) {
+  const single = tasks.length === 1;
+  const { title, to, state } = taskLink(tasks[0], ['/', 'Overblik']);
+  const first = tasks.reduce((a, b) => (b.dueAt < a.dueAt ? b : a));
+  const names = tasks.map((t) => t.artist?.name).filter(Boolean).join(', ');
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-soft py-2">
+      <span className="font-medium normal-case">{single ? title : group}</span>
+      {/* Står også tom, så fristerne og knapperne står på linje i højre side */}
+      <span className="min-w-0 flex-1 truncate text-muted normal-case" title={names || undefined}>
+        {!single && names}
+      </span>
+      <span className={first.overdue ? '' : 'text-muted'}>
+        <Due task={first} />
+      </span>
+      <Button as={Link} to={single ? to : '/opgaver'} state={single ? state : undefined} variant="ghost" size="sm" className="w-36">
+        {single ? 'Fortsæt' : `Se alle ${tasks.length}`} <span aria-hidden="true">→</span>
+      </Button>
+    </li>
+  );
+}
+
 function NeedsYou({ tasks }) {
   if (tasks.length === 0) return <p className={muted}>Du har ingen åbne opgaver.</p>;
   return (
     <ul className="flex flex-col">
-      {tasks.map((task) => {
-        const { title, to, state } = taskLink(task, ['/', 'Overblik']);
-        return (
-          <li key={taskKey(task)} className="flex flex-wrap items-center gap-3 border-b border-soft py-2">
-            <span aria-hidden="true" className={`size-2.5 ${task.overdue ? 'bg-alert' : 'bg-ink'}`} />
-            <span className="font-medium normal-case">{title}</span>
-            <span className="text-muted">
-              <Due task={task} />
-            </span>
-            <Button as={Link} to={to} state={state} variant="ghost" size="sm" className="ml-auto">
-              Fortsæt <span aria-hidden="true">→</span>
-            </Button>
-          </li>
-        );
-      })}
+      {groupTasks(tasks).map(([group, rows]) => (
+        <TaskGroup key={group} group={group} tasks={rows} />
+      ))}
     </ul>
   );
 }
