@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { dateText, place, plural } from '../../format.js';
-import { textLink } from '../Button.jsx';
+import { quietLink } from '../Button.jsx';
 import Section from '../Section.jsx';
 import { AnswerCounts, ShowStaffingState, staffingHref } from '../StaffingMarks.jsx';
 import Table, { LinkRow } from '../Table.jsx';
@@ -13,11 +13,15 @@ const headers = ['Dato', 'Tid', 'Sted', 'Bemanding', 'Freelancernes svar'];
 // Få artister står åbne; mange foldes sammen, så siden kan overskues og den, man leder efter, åbnes.
 const OPEN_UP_TO = 3;
 
+// På store skærme står artisternes linjer i faste kolonner under én overskrift, så øjet kan læse ned ad en kolonne;
+// på små skærme brydes linjen, og hver værdi bærer sin egen etiket.
+const columns = 'flex flex-wrap items-center gap-x-3 gap-y-1 lg:grid lg:grid-cols-[1rem_minmax(0,1.2fr)_13rem_minmax(0,1fr)_minmax(0,1fr)_5rem_6rem]';
+
 // Agent og produktionsansvarlig som stille tekst: runden er lukket, så en manglende person er historik, ikke en opgave.
 function Person({ label, person }) {
   return (
-    <span>
-      <span className="text-label text-muted uppercase">{label} </span>
+    <span className="truncate">
+      <span className="text-label text-muted uppercase lg:sr-only">{label} </span>
       {person?.name ?? <span className="text-muted">ingen</span>}
     </span>
   );
@@ -36,20 +40,30 @@ export default function RoundShows({ round }) {
   return (
     <Section title="Artister og shows">
       <div className="flex flex-col">
+        <div aria-hidden="true" className={`hidden border-b border-ink pb-2 text-label text-muted lg:grid ${columns}`}>
+          <span />
+          <span>Artist</span>
+          <span>Status</span>
+          <span>Agent</span>
+          <span>Produktion</span>
+          <span>Shows</span>
+        </div>
         {round.artists.map((a) => {
           const rows = shows.get(a.artistId) ?? [];
           return (
             <details key={a.artistId} open={round.artists.length <= OPEN_UP_TO} className="group border-b border-soft py-2">
-              <summary className="flex cursor-pointer flex-wrap items-center gap-3 normal-case">
+              <summary className={`cursor-pointer normal-case ${columns}`}>
                 <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span>
-                <span className="font-medium">{a.name}</span>
-                <ArtistState state={a.state} />
+                <span className="truncate font-medium">{a.name}</span>
+                <span>
+                  <ArtistState state={a.state} />
+                </span>
                 <Person label="Agent" person={a.agent} />
                 <Person label="Produktion" person={a.production} />
                 <span className="text-muted">{plural(rows.length, 'show', 'shows')}</span>
                 {a.productionAt && (
-                  <Link to={`/bemanding/${a.artistId}`} state={{ from }} className={textLink}>
-                    Bemanding →
+                  <Link to={`/bemanding/${a.artistId}`} state={{ from }} className={quietLink}>
+                    Bemanding<span className="sr-only"> for {a.name}</span> →
                   </Link>
                 )}
               </summary>
