@@ -3,7 +3,8 @@ import { api } from '../../api.js';
 import Button from '../Button.jsx';
 import ErrorText from '../ErrorText.jsx';
 
-// "Godkend trin" til sidehovedet. Knappen er kun sort, når trinnet kan godkendes; ellers står det, der mangler.
+// "Godkend trin" til sidehovedet. Knappen er kun sort, når trinnet kan godkendes. Det, der mangler, står under
+// "Næste skridt" (stepBlockers), så sidehovedet ikke brydes op af en lang tekst ved knappen.
 export default function StepApproval({ round, onDone }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
@@ -44,9 +45,6 @@ export default function StepApproval({ round, onDone }) {
 
   return (
     <div className="flex max-w-xl flex-wrap items-center justify-end gap-3">
-      {!step.canApprove && step.blockers.length > 0 && (
-        <span className="line-clamp-2 max-w-sm text-muted normal-case">{step.blockers.join(' · ')}</span>
-      )}
       <Button
         variant={step.canApprove ? 'primary' : 'ghost'}
         disabled={!step.canApprove}
@@ -57,4 +55,10 @@ export default function StepApproval({ round, onDone }) {
       <ErrorText>{error}</ErrorText>
     </div>
   );
+}
+
+// Det, der holder et trin med godkend-knap tilbage; trin uden knap viser selv deres ved deres egen handling.
+export function stepBlockers(round) {
+  const step = round.steps.find((s) => s.status === 'active');
+  return step?.byButton && !step.canApprove ? step.blockers : [];
 }

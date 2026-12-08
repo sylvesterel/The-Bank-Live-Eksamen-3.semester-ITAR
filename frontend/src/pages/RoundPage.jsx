@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import ArtistReview from '../components/ArtistReview.jsx';
-import Button, { textLink } from '../components/Button.jsx';
+import { quietLink, textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
@@ -13,7 +13,7 @@ import ProductionStep from '../components/round/ProductionStep.jsx';
 import RoundRecord from '../components/round/RoundRecord.jsx';
 import SendStep from '../components/round/SendStep.jsx';
 import SkipRound from '../components/round/SkipRound.jsx';
-import StepApproval from '../components/round/StepApproval.jsx';
+import StepApproval, { stepBlockers } from '../components/round/StepApproval.jsx';
 import UploadStep from '../components/round/UploadStep.jsx';
 import RoundPipeline, { outcomeText, weekText } from '../components/RoundPipeline.jsx';
 import Tabs from '../components/Tabs.jsx';
@@ -43,6 +43,7 @@ export default function RoundPage() {
   const activeKey = round?.steps.find((s) => s.status === 'active')?.key;
   const stepKey = round?.steps.some((s) => s.key === params.get('trin')) ? params.get('trin') : activeKey;
   const Surface = surfaces[stepKey];
+  const blockers = round ? stepBlockers(round) : [];
 
   // Runden holdes fast i URL'en, så den ikke skifter, når den efter afsendelse bliver en opfølgende runde.
   const reload = () => {
@@ -80,10 +81,11 @@ export default function RoundPage() {
         }
         action={
           <>
+            {/* Sjælden og uden for trinenes rækkefølge, så den står stille ved siden af trinnets knap */}
             {round && skipping !== round.id && (
-              <Button variant="ghost" onClick={() => setSkipping(round.id)}>
+              <button type="button" className={quietLink} onClick={() => setSkipping(round.id)}>
                 Spring over
-              </Button>
+              </button>
             )}
             {round && <StepApproval key={`${round.id}-${activeKey}`} round={round} onDone={approved} />}
           </>
@@ -118,7 +120,12 @@ export default function RoundPage() {
       {round && (
         <>
           <RoundPipeline round={round} current={stepKey} stepHref={(key) => `?runde=${round.id}&trin=${key}`} />
-          {round.next && <p className="max-w-prose leading-relaxed normal-case">Næste skridt: {round.next}</p>}
+          {(round.next || blockers.length > 0) && (
+            <div className="flex max-w-prose flex-col gap-1 leading-relaxed normal-case">
+              {round.next && <p>Næste skridt: {round.next}</p>}
+              {blockers.length > 0 && <p className="text-muted">Mangler før godkendelse: {blockers.join(' · ')}</p>}
+            </div>
+          )}
           {Surface && <Surface key={`${round.id}-${stepKey}`} round={round} onChanged={reload} />}
         </>
       )}
