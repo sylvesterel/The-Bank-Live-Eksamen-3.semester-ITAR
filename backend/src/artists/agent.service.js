@@ -19,7 +19,8 @@ export async function setAgent(actorUserId, artistId, userId) {
     const [checkup] = await showChanges.openCheckups(client, artistId);
     if (!(await artists.setAgent(client, artistId, userId))) throw new HttpError(404, 'not_found', 'Artisten findes ikke');
     await securityEvents.record(client, 'artist_agent_changed', { actorUserId, subjectUserId: userId });
-    const newAgent = checkup && userId !== null && checkup.agent?.id !== userId;
+    // A check-up taken over is not the agent's, so a new agent is not mailed about it (005 FR-007)
+    const newAgent = checkup && !checkup.takenBy && userId !== null && checkup.agent?.id !== userId;
     return newAgent ? artists.checkupRecipients(client, [artistId]) : [];
   });
   await mailCheckups(recipients);

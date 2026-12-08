@@ -161,7 +161,7 @@ export async function artists(client, roundId, sent) {
   const { rows } = await client.query(
     `WITH ch AS (
        SELECT st.artist_id, c.kind, c.coordinator_approved_at AS approved, c.sent_to_agent_at AS sent,
-              c.agent_approved_at AS checked, c.round_id, c.show_id
+              c.agent_approved_at AS checked, c.round_id, c.show_id, c.checkup_by
        FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
        WHERE (c.round_id = $1 OR (NOT $2 AND c.sent_to_agent_at IS NULL)) AND ${inRound('c', 's')}
      ), co AS (
@@ -182,6 +182,9 @@ export async function artists(client, roundId, sent) {
             min(ch.sent) FILTER (WHERE ch.round_id = $1 AND ch.checked IS NULL) AS "oldestSentAt",
             COALESCE(co.coordinator, 0) AS "coordinatorCorrections", COALESCE(co.agent, 0) AS "agentCorrections",
             CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent,
+            -- 005 FR-007: who took over the check-up sent in the round; it stays after the approval, as history
+            (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u
+             WHERE u.id = max(ch.checkup_by) FILTER (WHERE ch.round_id = $1) AND u.is_active) AS "checkupBy",
             CASE WHEN pm.id IS NULL THEN NULL ELSE json_build_object('id', pm.id, 'name', pm.name) END AS production,
             ra.released_at AS "releasedAt", ra.moved_from IS NOT NULL AS "movedIn",
             CASE WHEN rb.id IS NULL THEN NULL ELSE json_build_object('id', rb.id, 'name', rb.name) END AS "releasedBy",

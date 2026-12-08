@@ -37,13 +37,13 @@ export async function missingShows(client) {
 }
 
 // agent is null without an active agent; the coordinator then answers for choosing one, and nobody
-// is mailed until then (FR-025, constitution I)
+// is mailed until then (FR-025, constitution I). A check-up taken over is the taker's (005 FR-007).
 export async function checkups(client) {
-  return (await showChanges.openCheckups(client)).map(({ id, name, oldestSentAt, changes, agent }) => ({
+  return (await showChanges.openCheckups(client)).map(({ id, name, oldestSentAt, changes, agent, takenBy }) => ({
     type: 'checkup',
     artist: { id, name },
-    missingAgent: !agent,
-    agent,
+    missingAgent: !agent && !takenBy,
+    agent: takenBy ?? agent,
     dueAt: dueAfter(oldestSentAt, CHECKUP_WORKDAYS),
     counts: { changes },
   }));

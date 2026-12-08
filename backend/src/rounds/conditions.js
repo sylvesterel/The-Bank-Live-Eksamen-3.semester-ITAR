@@ -101,7 +101,10 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
     state: a.state,
     // Before sending, the coordinator's corrections hold the artist; after, the agent's are the work
     counts: { ...a.kinds[STAGE[a.state]], corrections: STAGE[a.state] === 'sent' ? a.agentCorrections : a.coordinatorCorrections },
+    // 005 FR-001: the same rule as showChanges' READY, in the round's counts
+    ready: a.pending === 0 && a.unsent > 0,
     agent: a.agent,
+    checkupBy: a.checkupBy ?? null,
     production: a.production,
     releasedAt: iso(a.releasedAt),
     releasedBy: a.releasedBy,
