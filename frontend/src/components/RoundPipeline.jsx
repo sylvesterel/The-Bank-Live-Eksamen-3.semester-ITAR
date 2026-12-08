@@ -24,22 +24,21 @@ const looks = {
   locked: { glyph: '○', text: 'låst', className: 'bg-paper text-muted' },
 };
 
+// Hvem der godkendte, står ved hover og i en lukket rundes tidslinje; i cellen ville det gentage sig ved hvert trin
+// og gøre rækken høj.
+const approvalText = (step) =>
+  `Godkendt${step.approvedBy ? ` af ${step.approvedBy.name}` : ''}${step.approvedAt ? `, ${dueText(step.approvedAt)}` : ''}`;
+
 function StepLine({ step }) {
-  if (step.status === 'done') {
-    return (
-      <span>
-        Godkendt{step.approvedBy && ` af ${step.approvedBy.name}`}
-        {step.approvedAt && `, ${dueText(step.approvedAt)}`}
-      </span>
-    );
-  }
-  // Blockers står kun ved trinnets godkend-knap, så pipelinen forbliver én kompakt række.
+  if (step.status === 'done') return <span className="sr-only">{approvalText(step)}</span>;
+  // Blockers står under "Næste skridt" og ved trinnets knap, så pipelinen forbliver én kompakt række.
   if (step.status === 'locked' || !step.dueAt) return null;
   if (step.overdue) return <Overdue at={step.dueAt} overdue className="self-start" />;
   return <span>Frist {dueText(step.dueAt)}</span>;
 }
 
 // stepHref gør trinene til links, så man på /runde kan åbne et trins arbejdsflade; current er det viste trin.
+// Det sidste trin fylder rækken ud i to og fire kolonner, så hullet efter det ikke står sort.
 export default function RoundPipeline({ round, stepHref, current }) {
   return (
     <ol aria-label="Rundens trin" className="grid grid-cols-2 gap-px border border-ink bg-ink md:grid-cols-4 lg:grid-cols-7">
@@ -47,9 +46,10 @@ export default function RoundPipeline({ round, stepHref, current }) {
         const look = looks[step.status];
         const Cell = stepHref ? Link : 'div';
         return (
-          <li key={step.key} className="flex">
+          <li key={step.key} className="flex last:col-span-2 lg:last:col-span-1">
             <Cell
               {...(stepHref && { to: stepHref(step.key) })}
+              title={step.status === 'done' ? approvalText(step) : undefined}
               aria-current={current === step.key ? 'step' : undefined}
               className={`flex flex-1 flex-col gap-1 p-3 ${look.className} ${stepHref ? 'hover:underline' : ''}`}
             >
