@@ -92,12 +92,16 @@ export default function ArtistImportPage() {
               Række {e.row}: {e.message}
             </ErrorText>
           ))}
+          {/* En første import giver hundredvis af linjer; lange lister er foldet sammen bag deres antal, så siden kan
+              overskues. Fjernede tilknytninger står altid åbne, fordi de sletter noget. */}
           {kinds
             .filter(({ key }) => preview.changes[key].length > 0)
             .map(({ key, label, line, removed }) => (
-              <div key={key} className="flex flex-col gap-2">
-                <h3 className="text-label text-muted">{label}</h3>
-                <ul className="flex flex-col gap-1 normal-case">
+              <details key={key} open={removed || preview.changes[key].length <= 10} className="flex flex-col gap-2">
+                <summary className="cursor-pointer text-label text-muted">
+                  {label} · {preview.changes[key].length}
+                </summary>
+                <ul className="flex flex-col gap-1 pt-2 normal-case">
                   {preview.changes[key].map((item, i) => (
                     <li key={i} className={removed ? 'self-start border border-dashed border-ink px-2 py-0.5' : undefined}>
                       {removed && <span aria-hidden="true">− </span>}
@@ -105,7 +109,7 @@ export default function ArtistImportPage() {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             ))}
         </Section>
       )}
