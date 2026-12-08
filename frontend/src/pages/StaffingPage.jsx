@@ -9,7 +9,7 @@ import PageHead from '../components/PageHead.jsx';
 import StaffingDeclines from '../components/StaffingDeclines.jsx';
 import StaffingSend, { recipients } from '../components/StaffingSend.jsx';
 import StaffingSetups from '../components/StaffingSetups.jsx';
-import StaffingShow, { showAnchor, StaffingState } from '../components/StaffingShow.jsx';
+import StaffingShow, { showAnchor } from '../components/StaffingShow.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { plural } from '../format.js';
 import useList from '../useList.js';
@@ -26,18 +26,6 @@ const views = [
 // Showene vises i bidder, fordi mange kort gør siden tung; alle er hentet, så "Godkend alle" og modtagerne stadig regner
 // på dem alle (004 FR-012, research §5).
 const CHUNK = 20;
-
-function Summary({ shows }) {
-  return Object.keys(order)
-    .map((state) => [state, shows.filter((s) => s.state === state).length])
-    .filter(([, n]) => n > 0)
-    .map(([state, n]) => (
-      <span key={state} className="flex items-center gap-1.5">
-        <span className="font-medium">{n}</span>
-        <StaffingState state={state} />
-      </span>
-    ));
-}
 
 export default function StaffingPage() {
   const { artistId } = useParams();
@@ -105,6 +93,7 @@ export default function StaffingPage() {
         meta={
           data && (
             <>
+              {/* Showenes trin tælles ikke her: fanerne, "Godkend alle" og kortene siger det allerede */}
               <span>
                 <span className="text-label text-muted uppercase">Produktionsansvarlig </span>
                 {data.artist.production?.name ?? (
@@ -113,7 +102,9 @@ export default function StaffingPage() {
                   </Link>
                 )}
               </span>
-              <Summary shows={shows} />
+              <span aria-hidden="true" className="text-muted">
+                ·
+              </span>
               <Link to={`/artister/${artistId}`} className={textLink}>
                 Artistside →
               </Link>
@@ -126,7 +117,6 @@ export default function StaffingPage() {
       <ErrorText>{error}</ErrorText>
       {!data && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {data && <StaffingDeclines declines={data.declines} onSeen={seen} />}
-      {data && <StaffingSetups artistId={artistId} onChanged={load} staffing={data} />}
       {data && shows.length > 0 && (
         <Tabs
           label="Shows"
@@ -156,6 +146,7 @@ export default function StaffingPage() {
           Vis flere ({visible.length} af {shown.length}) <span aria-hidden="true">↓</span>
         </Button>
       )}
+      {data && <StaffingSetups artistId={artistId} onChanged={load} staffing={data} />}
       {data && <StaffingSend
           artistId={artistId}
           shows={shows}
