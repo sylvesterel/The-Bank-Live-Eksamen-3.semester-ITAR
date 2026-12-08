@@ -26,6 +26,7 @@ import FreelancersPage from './pages/FreelancersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MyShowsPage from './pages/MyShowsPage.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
+import PrintPage from './pages/PrintPage.jsx';
 import RoundHistoryPage from './pages/RoundHistoryPage.jsx';
 import RoundPage from './pages/RoundPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
@@ -44,6 +45,8 @@ const router = createBrowserRouter([
   {
     element: <RequireUser kind="employee" />,
     children: [
+      // Uden menu, så kun tourplanen kommer på papiret (005 FR-005)
+      { path: '/print/:artistId', element: <PrintPage /> },
       {
         path: '/',
         element: <Layout />,
