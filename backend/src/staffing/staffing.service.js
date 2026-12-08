@@ -6,6 +6,7 @@ import { sendMail } from '../mail/sendMail.js';
 import { staffingRequestMail } from '../mail/staffingRequestMail.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as staffing from '../repositories/staffing.js';
+import { changeLines } from '../shows/fields.js';
 import { create as createAnswerLink } from './answerLinks.service.js';
 import { memberState } from './memberState.js';
 
@@ -107,11 +108,13 @@ export async function send(artistId, message, actorUserId, now = new Date()) {
     [...perFreelancer.values()].map((rows) => {
       const [{ freelancerId, email, name, artistName }] = rows;
       const token = tokens.get(freelancerId);
+      const asked = rows.filter((r) => requested.includes(r)).map((r) => ({ ...r, changes: changeLines(r.changes) }));
       const mail = staffingRequestMail({
         name,
         artistName,
         message: text,
-        shows: rows.filter((r) => requested.includes(r)),
+        shows: asked.filter((r) => !r.changes),
+        changed: asked.filter((r) => r.changes),
         removed: rows.filter((r) => removed.includes(r)),
         due,
         link: token ? answerLink(token) : null,

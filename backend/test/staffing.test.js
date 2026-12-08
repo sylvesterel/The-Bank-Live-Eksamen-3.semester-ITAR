@@ -265,7 +265,10 @@ test('en ny overdragelse kræver ny godkendelse, og freelancerne spørges igen (
   await answer(freelancers.a, { showIds: [engsalen], answer: 'accepted' });
   const before = await showOf('Engsalen');
 
-  // The next round's "send videre" of the same show
+  assert.equal((await myShows(freelancers.a)).find((s) => s.id === engsalen).changes, null);
+
+  // The next round's "send videre" of the same show, moved an hour
+  await rows(`UPDATE show SET time_text = '21:00' WHERE id = $1 RETURNING 1`, [engsalen]);
   await staffingRepo.release(getPool(), roundId, [testartist]);
   const show = await showOf('Engsalen');
   assert.deepEqual([show.state, show.members.map((m) => m.state)], ['approve', ['unsent', 'unsent']]);
@@ -278,8 +281,15 @@ test('en ny overdragelse kræver ny godkendelse, og freelancerne spørges igen (
   await approve([engsalen]);
   await clearMail();
   assert.deepEqual((await send()).body, { freelancers: 2, shows: 1, removed: 0 });
-  assert.equal((await mails()).length, 2);
-  assert.equal((await myShows(freelancers.a)).find((s) => s.id === engsalen).state, 'awaiting');
+  const sent = await mails();
+  assert.equal(sent.length, 2);
+  // Asked again, the freelancer is told it changed and what, in the mail and on their pages
+  const mailA = sent.find((m) => to(m)[0] === freelancers.a.email);
+  assert.match(mailA.Subject, /^Ændrede shows: /);
+  assert.match(mailA.Text, /er ændret, siden du fik dem sidst[\s\S]*Engsalen[\s\S]*Ændret: Tidspunkt: .+ → 21:00/);
+  assert.doesNotMatch(mailA.Text, /nye shows/);
+  const mine = (await myShows(freelancers.a)).find((s) => s.id === engsalen);
+  assert.deepEqual([mine.state, mine.changes.map((c) => [c.field, c.label, c.to])], ['awaiting', [['time_text', 'Tidspunkt', '21:00']]]);
 });
 
 test('afvisninger for to artister i ét svar giver én mail til hver artists produktionsansvarlige', async () => {
