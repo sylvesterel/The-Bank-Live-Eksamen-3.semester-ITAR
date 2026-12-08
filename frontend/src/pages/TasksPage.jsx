@@ -145,8 +145,8 @@ function ApprovedByMe({ me }) {
           </td>
           <td className="normal-case">{weekText(round)}</td>
           <td className="text-right">
-            <Link to={`/opgaver/tjek-up/${a.artistId}`} className={quietLink}>
-              Ret<span className="sr-only"> {a.name}</span> <span aria-hidden="true">→</span>
+            <Link to={`/opgaver/tjek-up/${a.artistId}`} aria-label={`Ret tjek-up for ${a.name}`} className={quietLink}>
+              Ret <span aria-hidden="true">→</span>
             </Link>
           </td>
         </LinkRow>

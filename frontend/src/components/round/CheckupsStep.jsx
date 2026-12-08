@@ -41,7 +41,8 @@ export default function CheckupsStep({ round, onChanged }) {
             {/* Hvem der sendte videre, er historik og står ved hover, så rækken forbliver én linje. Agentrettelserne
                 står ved status, da de kun findes hos få artister. */}
             <td title={released(a)} className="whitespace-normal">
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {/* relative holder sr-only-teksten inde i tabellens rulleflade, så den ikke gør siden bredere */}
+              <span className="relative flex flex-wrap items-center gap-x-3 gap-y-1">
                 <ArtistState state={a.state} />
                 {a.releasedAt && <span className="sr-only">{released(a)}</span>}
                 {a.counts.corrections > 0 && (

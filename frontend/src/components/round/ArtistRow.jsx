@@ -27,14 +27,24 @@ export default function ArtistRow({ round, artist: a, columns, onDone, onError, 
   let action = null;
   if (open && a.state === 'checked') {
     action = (
-      <button type="button" className={actionLink} onClick={() => run('release', undefined, `${a.name} er sendt videre.`)}>
-        Send videre<span className="sr-only"> {a.name}</span> <span aria-hidden="true">→</span>
+      <button
+        type="button"
+        aria-label={`Send ${a.name} videre`}
+        className={actionLink}
+        onClick={() => run('release', undefined, `${a.name} er sendt videre.`)}
+      >
+        Send videre <span aria-hidden="true">→</span>
       </button>
     );
   } else if (open && (a.state === 'ready' || a.state === 'corrections')) {
     action = (
-      <button type="button" className={actionLink} onClick={() => (a.state === 'corrections' ? setConfirming(true) : send())}>
-        Send<span className="sr-only"> {a.name}</span> til produktion <span aria-hidden="true">→</span>
+      <button
+        type="button"
+        aria-label={`Send ${a.name} til produktion`}
+        className={actionLink}
+        onClick={() => (a.state === 'corrections' ? setConfirming(true) : send())}
+      >
+        Send til produktion <span aria-hidden="true">→</span>
       </button>
     );
   }

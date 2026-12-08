@@ -62,8 +62,8 @@ export default function RoundShows({ round }) {
                 <Person label="Produktion" person={a.production} />
                 <span className="text-muted">{plural(rows.length, 'show', 'shows')}</span>
                 {a.productionAt && (
-                  <Link to={`/bemanding/${a.artistId}`} state={{ from }} className={quietLink}>
-                    Bemanding<span className="sr-only"> for {a.name}</span> →
+                  <Link to={`/bemanding/${a.artistId}`} state={{ from }} aria-label={`Bemanding for ${a.name}`} className={quietLink}>
+                    Bemanding →
                   </Link>
                 )}
               </summary>
