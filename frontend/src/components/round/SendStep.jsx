@@ -3,65 +3,64 @@ import { api } from '../../api.js';
 import Button from '../Button.jsx';
 import ErrorText from '../ErrorText.jsx';
 import Section from '../Section.jsx';
-import { MissingAgent } from './ArtistState.jsx';
+import AgentSection from './AgentSection.jsx';
 
-// Svaret har kun id'er; navnene står allerede i rundens artister.
-function SentResult({ artists, round }) {
-  const names = Object.fromEntries(round.artists.map((a) => [a.artistId, a.name]));
-  if (artists.length === 0) return <p className="normal-case">Ingen artister var klar til agenterne.</p>;
-  return (
-    <ul className="flex flex-col">
-      {artists.map((a) => (
-        <li key={a.artistId} className="flex flex-wrap items-center justify-between gap-2 border-b border-soft py-2">
-          <span className="font-medium normal-case">{names[a.artistId] ?? `Artist ${a.artistId}`}</span>
-          {a.missingAgent ? (
-            <MissingAgent artistId={a.artistId} />
-          ) : (
-            <span className="bg-mint px-1.5 py-0.5 text-label">■ Sendt til agent</span>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+// Agenterne i navneorden, "Uden agent" sidst, så koordinatoren finder samme agent samme sted hver uge.
+function sectionsOf(artists) {
+  return [...Map.groupBy(artists, (a) => a.agent?.id ?? null).values()]
+    .map((list) => ({ agent: list[0].agent, artists: list }))
+    .sort((a, b) => !a.agent - !b.agent || (a.agent?.name ?? '').localeCompare(b.agent?.name ?? '', 'da'));
 }
 
-// Trin 4 godkendes af "Send til agenter". Artister, der ikke er klar, venter uden at blokere de andre (FR-024).
+// Trin 4 sendes én agent ad gangen og er godkendt, når den sidste er sendt (005 FR-001–FR-003). Er intet klar, godkender
+// én knap trinnet som før. Efter et svar hentes runden igen, også ved en fejl, fordi en anden fane kan have sendt.
 export default function SendStep({ round, onChanged }) {
-  const [sent, setSent] = useState(null);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const step = round.steps.find((s) => s.key === 'send');
-  const ready = round.artists.filter((a) => a.state === 'approved');
-  const blocked = step.status !== 'active' || step.blockers.length > 0;
+  const canSend = step.canApprove && !busy;
+  const sections = sectionsOf(round.artists);
+  const anyReady = round.artists.some((a) => a.ready);
 
-  async function send() {
+  async function send(agentId) {
     setError('');
+    setBusy(true);
     try {
-      const result = await api('/api/agent-checkups/send', { method: 'POST' });
-      setSent(result.artists);
+      await api('/api/agent-checkups/send', { method: 'POST', body: agentId === undefined ? undefined : { agentId } });
     } catch (err) {
       setError(err.message);
-      return;
     }
+    setBusy(false);
     onChanged();
   }
 
   return (
     <Section label="Send til agenter">
-      {!sent && (
-        <>
+      {step.status === 'active' && (
+        <div className="flex flex-wrap items-center gap-3">
           <p className="max-w-prose leading-relaxed normal-case">
-            {ready.length === 1 ? '1 artist er klar' : `${ready.length} artister er klar`} til agenterne.
+            {anyReady ? 'Send til én agent ad gangen. Trinnet er godkendt, når den sidste er sendt.' : 'Ingen artister er klar til agenterne.'}
           </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button disabled={blocked} onClick={send}>
+          {!anyReady && (
+            <Button disabled={!canSend} onClick={() => send()}>
               Send til agenter <span aria-hidden="true">→</span>
             </Button>
-            {step.blockers.length > 0 && <span className="line-clamp-2 max-w-sm text-muted normal-case">{step.blockers.join(' · ')}</span>}
-          </div>
-        </>
+          )}
+          {step.blockers.length > 0 && <span className="line-clamp-2 max-w-sm text-muted normal-case">{step.blockers.join(' · ')}</span>}
+        </div>
       )}
       <ErrorText>{error}</ErrorText>
-      {sent && <SentResult artists={sent} round={round} />}
+      {sections.map(({ agent, artists }) => (
+        <AgentSection
+          key={agent?.id ?? 'none'}
+          round={round}
+          agent={agent}
+          artists={artists}
+          canSend={canSend}
+          onSend={send}
+          onError={setError}
+        />
+      ))}
     </Section>
   );
 }
