@@ -8,7 +8,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import FreelancerFrame from '../components/FreelancerFrame.jsx';
-import FreelancerShow, { needsAnswer } from '../components/FreelancerShow.jsx';
+import FreelancerShow, { needsAnswer, sharedDue } from '../components/FreelancerShow.jsx';
 import Notice from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import { plural } from '../format.js';
@@ -42,6 +42,7 @@ export default function MyShowsPage() {
   // Ubesvarede først, ellers i datoorden som fra serveren
   const ordered = [...shown.filter(needsAnswer), ...shown.filter((s) => !needsAnswer(s))];
   const missing = shown.filter(needsAnswer);
+  const due = sharedDue(shown);
 
   const toggle = (id) => setChosen((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const chooseArtist = (id) => {
@@ -66,7 +67,7 @@ export default function MyShowsPage() {
           shows?.length > 0 && (
             <span>
               {missing.length
-                ? `Du mangler at svare på ${plural(missing.length, 'show', 'shows')}. Vælg dem, og svar nederst.`
+                ? `Du mangler at svare på ${plural(missing.length, 'show', 'shows')}${due ? ` senest ${due}` : ''}. Vælg dem, og svar nederst.`
                 : 'Du har svaret på alle dine shows. Vælg et show for at ændre dit svar.'}
             </span>
           )
@@ -99,7 +100,7 @@ export default function MyShowsPage() {
           </div>
           <div className="flex flex-col gap-3">
             {ordered.map((s) => (
-              <FreelancerShow key={s.id} show={s}>
+              <FreelancerShow key={s.id} show={s} dueAbove={Boolean(due)}>
                 <Status show={s} />
                 {answerable(s) && (
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 border border-dashed border-muted px-3 has-checked:border-solid has-checked:border-ink has-checked:bg-mint has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">

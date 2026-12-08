@@ -6,7 +6,7 @@ import Button, { textLink } from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import FreelancerFrame from '../components/FreelancerFrame.jsx';
-import FreelancerShow from '../components/FreelancerShow.jsx';
+import FreelancerShow, { sharedDue } from '../components/FreelancerShow.jsx';
 import PageHead from '../components/PageHead.jsx';
 import { dateText, dueText, place, plural } from '../format.js';
 import useList from '../useList.js';
@@ -77,6 +77,7 @@ export default function AnswerLinkPage() {
   const declined = open.filter((s) => choiceOf(s) === 'declined');
   const missing = open.filter((s) => !choiceOf(s));
   const earlierReason = open.find((s) => s.state === 'declined')?.reason ?? '';
+  const due = sharedDue(open);
 
   async function submit(event) {
     event.preventDefault();
@@ -119,7 +120,12 @@ export default function AnswerLinkPage() {
         <form onSubmit={submit} noValidate={missing.length > 0} className="flex flex-col gap-5">
           <PageHead
             title="Kan du spille disse shows?"
-            meta={<span>Svar på hvert show. Linket virker, til du har svaret, dog højst til {dueText(link.expiresAt)}.</span>}
+            meta={
+              <span>
+                Svar på hvert show{due && `, senest ${due}`}. Linket virker, til du har svaret
+                {due !== dueText(link.expiresAt) && `, dog højst til ${dueText(link.expiresAt)}`}.
+              </span>
+            }
           />
           {open.length > 1 && (
             <Button
@@ -133,7 +139,7 @@ export default function AnswerLinkPage() {
           )}
           <div className="flex flex-col gap-3">
             {link.shows.map((s) => (
-              <FreelancerShow key={s.id} show={s}>
+              <FreelancerShow key={s.id} show={s} dueAbove={Boolean(due)}>
                 {!s.cancelled && <Choice show={s} value={choiceOf(s)} onChange={(v) => setChosen({ ...chosen, [s.id]: v })} />}
               </FreelancerShow>
             ))}

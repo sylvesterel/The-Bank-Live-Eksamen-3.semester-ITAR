@@ -5,18 +5,26 @@ import Tag from './Tag.jsx';
 // stadig svare, så for dem er showet bare ubesvaret.
 export const needsAnswer = (show) => !show.cancelled && (show.state === 'awaiting' || show.state === 'assumed');
 
-function Due({ show }) {
+// Har alle ubesvarede shows samme frist (typisk én mail, én runde), står den én gang over listen i stedet for på
+// hvert kort. Ét ubesvaret show eller forskellige frister står stadig på kortet.
+export function sharedDue(shows) {
+  const open = shows.filter(needsAnswer);
+  const dues = new Set(open.map((s) => (s.state === 'awaiting' ? dueText(s.dueAt) : null)));
+  return open.length > 1 && dues.size === 1 && !dues.has(null) ? [...dues][0] : null;
+}
+
+function Due({ show, dueAbove }) {
   if (show.cancelled) return <span className="self-start"><Tag look="idle">Aflyst</Tag></span>;
   if (show.state === 'assumed') return <span className="font-medium">Fristen er udløbet – du kan stadig svare</span>;
-  if (show.state === 'awaiting') return <span className="font-medium">Svar senest {dueText(show.dueAt)}</span>;
+  if (show.state === 'awaiting' && !dueAbove) return <span className="font-medium">Svar senest {dueText(show.dueAt)}</span>;
   return null;
 }
 
 // Ét show, som freelanceren ser det, både i mailens link og på "Mine shows". Et kort, så det kan læses på en telefon
 // uden at rulle til siden; fra md står kortets dele i kolonner, så en liste af kort læses som rækker.
-// children er svaret: valget i linket, status og valg på "Mine shows".
+// children er svaret: valget i linket, status og valg på "Mine shows". dueAbove: fristen står over listen (sharedDue).
 // Sted, artist og rolle er det, freelanceren skal tage stilling til; sætlængde, scene og noter er småt til sidst.
-export default function FreelancerShow({ show: s, children }) {
+export default function FreelancerShow({ show: s, dueAbove = false, children }) {
   // Noter og scene gentager ofte bare stedets navn fra importen, og så siger de intet nyt
   const details = [s.setLength, s.stage, s.notes].filter((d) => d && d !== s.venue).join(' · ');
   return (
@@ -38,7 +46,7 @@ export default function FreelancerShow({ show: s, children }) {
         {details && <span className="text-muted">{details}</span>}
       </div>
       <div className="flex flex-col items-stretch gap-3">
-        <Due show={s} />
+        <Due show={s} dueAbove={dueAbove} />
         {children}
       </div>
     </article>
