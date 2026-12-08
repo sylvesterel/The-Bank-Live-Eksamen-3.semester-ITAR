@@ -42,16 +42,19 @@ function Cell({ className, children }) {
   );
 }
 
-const headers = ['Dato', 'Tid', 'Artist · setup', 'Venue', 'By', 'Status'];
+const columns = ['Dato', 'Tid', 'Artist · setup', 'Venue', 'By', 'Status'];
 
 // Hierarki: dato og venue identificerer showet og står stærkest, artisten er sekundær, og tid, by, setup og
 // SystemOnes status er dæmpede opslagsværdier. Månedens streg står over gruppen, så måneden hører til sine shows.
-export default function ShowTable({ label, shows }) {
+// extra er en kolonne til sidst, der hører til listens sammenhæng ({ header, cell }), fx freelancerens svar, så
+// samme shows ikke skal stå i to lister. Den kan være flere linjer høj, så rækken står da fra toppen.
+export default function ShowTable({ label, shows, extra = null }) {
   const navigate = useNavigate();
   const months = Map.groupBy(shows, (s) => s.startDate.slice(0, 7));
+  const headers = extra ? [...columns, extra.header] : columns;
 
   return (
-    <div className="border border-ink bg-paper px-3">
+    <div className={`border border-ink bg-paper px-3 ${extra ? '[&_td]:align-top' : ''}`}>
       <Table label={label} headers={headers}>
         {[...months].map(([month, rows], i) => (
           <Fragment key={month}>
@@ -91,6 +94,7 @@ export default function ShowTable({ label, shows }) {
                     {s.freelancersEdited && <Mark title="Freelancerne er ændret manuelt på showet">Ændret manuelt</Mark>}
                   </div>
                 </td>
+                {extra && <td>{extra.cell(s)}</td>}
               </tr>
             ))}
           </Fragment>

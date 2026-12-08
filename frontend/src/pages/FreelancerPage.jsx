@@ -7,10 +7,9 @@ import PageHead from '../components/PageHead.jsx';
 import Pager from '../components/Pager.jsx';
 import ShowTable from '../components/ShowTable.jsx';
 import { MemberAnswer } from '../components/AnswerState.jsx';
-import Section from '../components/Section.jsx';
-import Table, { Status } from '../components/Table.jsx';
+import { Status } from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
-import { dateText, dueText, place } from '../format.js';
+import { dueText } from '../format.js';
 import { periods } from '../showFields.js';
 import useList from '../useList.js';
 import usePaged from '../usePaged.js';
@@ -25,37 +24,31 @@ function FormerAnswer({ answer }) {
   );
 }
 
-// Hvem der kan hvornår (003 FR-014): svaret, der gælder, for hvert kommende show i produktionen, udledt som på
-// bemandingen, og det sidste svar på shows, freelanceren er fjernet fra. Hentes for sig, så svarene står uanset fane og
-// side i listen nedenfor.
-// ponytail: højst 200 kommende shows (API'ets største side); en freelancer har langt færre. Har en flere, siges det.
-function Answers({ id }) {
-  const { list, error } = useList(`/api/freelancers/${id}/shows?period=coming&limit=200`);
-  const asked = list?.items.filter((s) => s.productionAt || s.answer) ?? [];
-  if (error) return <ErrorText>{error}</ErrorText>;
-  if (asked.length === 0) return null;
-  return (
-    <Section title="Svar på kommende shows">
-      <Table label="Freelancerens svar" headers={['Dato', 'Show', 'Svar']}>
-        {asked.map((s) => (
-          <tr key={s.id} className="normal-case">
-            <td className="align-top">{dateText(s.startDate, s.endDate)}</td>
-            <td className="align-top">
-              <Link to={`/shows/${s.id}`} className="hover:bg-mint">
-                {s.artistName} · {place(s)}
-              </Link>
-            </td>
-            <td>{s.member ? <MemberAnswer member={s.member} /> : <FormerAnswer answer={s.answer} />}</td>
-          </tr>
-        ))}
-      </Table>
-      {list.total > list.items.length && (
-        <p className="text-muted normal-case">
-          Kun svarene på de første {list.items.length} af {list.total} kommende shows står her.
-        </p>
-      )}
-    </Section>
-  );
+// Svaret står i showlisten, så hvert show kun står én gang. Shows uden for produktionen er ikke spurgt endnu og står
+// tomme; et show, freelanceren er fjernet fra, viser det sidste svar.
+const answer = {
+  header: 'Svar',
+  cell: (s) =>
+    (s.productionAt || s.answer) && (
+      <div className="max-w-72">{s.member ? <MemberAnswer member={s.member} /> : <FormerAnswer answer={s.answer} />}</div>
+    ),
+};
+
+// Rollen står én gang foran de setups, freelanceren har den på, i stedet for efter hvert setup.
+function Setups({ setups }) {
+  return Object.entries(Object.groupBy(setups, (s) => s.relation)).map(([relation, list]) => (
+    <span key={relation}>
+      <span className="text-label text-muted uppercase">{relation} </span>
+      {list.map((s, i) => (
+        <span key={s.setupId}>
+          {i > 0 && ', '}
+          <Link to={`/artister/${s.artistId}`} className={textLink}>
+            {s.systemoneName}
+          </Link>
+        </span>
+      ))}
+    </span>
+  ));
 }
 
 export default function FreelancerPage() {
@@ -86,15 +79,12 @@ export default function FreelancerPage() {
               <span className="text-muted">·</span>
               <span>{freelancer.phone}</span>
               <Status active={freelancer.isActive} />
-              {freelancer.setups.map((s) => (
-                <span key={s.setupId}>
-                  <span className="text-muted">· </span>
-                  <Link to={`/artister/${s.artistId}`} className={textLink}>
-                    {s.systemoneName}
-                  </Link>
-                  <span className="text-muted"> ({s.relation})</span>
+              {/* Kontakt på første linje, setups på deres egen, så de to slags oplysninger ikke løber sammen. */}
+              {freelancer.setups.length > 0 && (
+                <span className="flex w-full flex-wrap gap-x-5 gap-y-1">
+                  <Setups setups={freelancer.setups} />
                 </span>
-              ))}
+              )}
             </>
           )
         }
@@ -102,7 +92,6 @@ export default function FreelancerPage() {
       <NavigationNotice />
       <ErrorText>{error || shows.error}</ErrorText>
 
-      {freelancer && <Answers id={id} />}
       {freelancer && (
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-2xl font-semibold tracking-display normal-case">Shows</h2>
@@ -117,7 +106,7 @@ export default function FreelancerPage() {
           {shows.items?.length > 0 && (
             <>
               {pager}
-              <ShowTable label="Freelancerens shows" shows={shows.items} />
+              <ShowTable label="Freelancerens shows" shows={shows.items} extra={answer} />
               {shows.total > shows.size && pager}
             </>
           )}
