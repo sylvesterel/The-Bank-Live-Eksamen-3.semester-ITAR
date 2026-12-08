@@ -17,14 +17,44 @@ import useList from '../useList.js';
 // Et aflyst show kan ikke besvares; det står kun, så freelanceren ved det.
 const answerable = (show) => !show.cancelled;
 
-// Et ubesvaret show siger det allerede med sin frist
-function Status({ show }) {
-  if (show.cancelled || needsAnswer(show)) return null;
+// Et ubesvaret show skal svares på, så dets valg er en tydelig ramme. Et besvaret show viser svaret, og muligheden for
+// at ændre det står stille ved siden af, så en lang liste af svar ikke er en lang liste af knapper.
+function Pick({ show, checked, onChange }) {
+  const box = <input type="checkbox" className="size-4 accent-ink" checked={checked} onChange={onChange} />;
+  if (needsAnswer(show)) {
+    return (
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 border border-dashed border-muted px-3 has-checked:border-solid has-checked:border-ink has-checked:bg-mint has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+        {box}
+        Vælg for at svare
+      </label>
+    );
+  }
   return (
-    <span className="flex flex-col items-start gap-1">
-      <AnswerState state={show.state} quiet />
-      {show.reason && <span>"{show.reason}"</span>}
-    </span>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <span className="flex flex-col items-start gap-1">
+        <AnswerState state={show.state} quiet />
+        {show.reason && <span>"{show.reason}"</span>}
+      </span>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 border border-transparent px-3 text-muted has-checked:border-ink has-checked:bg-mint has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+        {box}
+        Ændr svar
+      </label>
+    </div>
+  );
+}
+
+// Ubesvarede og besvarede shows i hver sin gruppe, så det, der mangler, ikke drukner i det, der er klaret
+function Group({ title, action, children }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-3">
+      {title && (
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
+          <h2 className="text-label tracking-wider text-muted">{title}</h2>
+          {action}
+        </div>
+      )}
+      {children}
+    </section>
   );
 }
 
@@ -39,10 +69,15 @@ export default function MyShowsPage() {
   const artists = [...new Map((shows ?? []).map((s) => [String(s.artist.id), s.artist.name])).entries()];
   const artist = params.get('artist') ?? '';
   const shown = (shows ?? []).filter((s) => !artist || String(s.artist.id) === artist);
-  // Ubesvarede først, ellers i datoorden som fra serveren
-  const ordered = [...shown.filter(needsAnswer), ...shown.filter((s) => !needsAnswer(s))];
+  // Ubesvarede først; hver gruppe i datoorden som fra serveren
   const missing = shown.filter(needsAnswer);
+  const rest = shown.filter((s) => !needsAnswer(s));
   const due = sharedDue(shown);
+  const card = (s) => (
+    <FreelancerShow key={s.id} show={s} dueAbove={Boolean(due)}>
+      {answerable(s) && <Pick show={s} checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} />}
+    </FreelancerShow>
+  );
 
   const toggle = (id) => setChosen((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const chooseArtist = (id) => {
@@ -81,36 +116,32 @@ export default function MyShowsPage() {
 
       {shows?.length > 0 && (
         <>
-          <div className="flex flex-wrap items-end gap-5">
-            {artists.length > 1 && (
-              <Field as="select" label="Artist" value={artist} onChange={(e) => chooseArtist(e.target.value)} className="min-w-60">
-                <option value="">Alle artister</option>
-                {artists.map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Field>
-            )}
-            {missing.length > 1 && (
-              <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setChosen(missing.map((s) => s.id))}>
-                Vælg alle ubesvarede ({missing.length})
-              </Button>
-            )}
-          </div>
-          <div className="flex flex-col gap-3">
-            {ordered.map((s) => (
-              <FreelancerShow key={s.id} show={s} dueAbove={Boolean(due)}>
-                <Status show={s} />
-                {answerable(s) && (
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 border border-dashed border-muted px-3 has-checked:border-solid has-checked:border-ink has-checked:bg-mint has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
-                    <input type="checkbox" className="size-4 accent-ink" checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} />
-                    {needsAnswer(s) ? 'Vælg for at svare' : 'Vælg for at ændre svar'}
-                  </label>
-                )}
-              </FreelancerShow>
-            ))}
-          </div>
+          {artists.length > 1 && (
+            <Field as="select" label="Artist" value={artist} onChange={(e) => chooseArtist(e.target.value)} className="max-w-xs">
+              <option value="">Alle artister</option>
+              {artists.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Field>
+          )}
+          {missing.length > 0 && (
+            <Group
+              title="Mangler svar"
+              action={
+                missing.length > 1 && (
+                  <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setChosen(missing.map((s) => s.id))}>
+                    Vælg alle ({missing.length})
+                  </Button>
+                )
+              }
+            >
+              {missing.map(card)}
+            </Group>
+          )}
+          {/* Uden noget, der mangler, er listen bare dine shows og behøver ingen overskrift */}
+          {rest.length > 0 && <Group title={missing.length > 0 ? 'Besvaret' : undefined}>{rest.map(card)}</Group>}
           <AnswerBar
             chosen={chosen}
             run={run}
