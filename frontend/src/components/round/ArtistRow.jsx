@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { api } from '../../api.js';
-import Button from '../Button.jsx';
+import { actionLink } from '../Button.jsx';
 import Confirm from '../Confirm.jsx';
 
-// Artistens række med næste skridt, uanset hvor de andre er (003 FR-021). Åbne agentrettelser holder ikke artisten
+// Artistens række med næste skridt, uanset hvor de andre er (003 FR-021). Handlingen er et tekstlink, ikke en knap:
+// mange rækker med hver sin ramme konkurrerer med trinnets egen knap. Åbne agentrettelser holder ikke artisten
 // tilbage, men "Send til produktion" kræver en bekræftelse. Den står i en række for sig under artisten, så teksten har
 // plads, og tabellen ikke skifter bredde. En lukket runde har ingen handlinger.
 export default function ArtistRow({ round, artist: a, columns, onDone, onError, children }) {
@@ -26,15 +27,15 @@ export default function ArtistRow({ round, artist: a, columns, onDone, onError, 
   let action = null;
   if (open && a.state === 'checked') {
     action = (
-      <Button variant="ghost" size="sm" onClick={() => run('release', undefined, `${a.name} er sendt videre.`)}>
-        Send videre <span aria-hidden="true">→</span>
-      </Button>
+      <button type="button" className={actionLink} onClick={() => run('release', undefined, `${a.name} er sendt videre.`)}>
+        Send videre<span className="sr-only"> {a.name}</span> <span aria-hidden="true">→</span>
+      </button>
     );
   } else if (open && (a.state === 'ready' || a.state === 'corrections')) {
     action = (
-      <Button variant="ghost" size="sm" onClick={() => (a.state === 'corrections' ? setConfirming(true) : send())}>
-        Send til produktion <span aria-hidden="true">→</span>
-      </Button>
+      <button type="button" className={actionLink} onClick={() => (a.state === 'corrections' ? setConfirming(true) : send())}>
+        Send<span className="sr-only"> {a.name}</span> til produktion <span aria-hidden="true">→</span>
+      </button>
     );
   }
 

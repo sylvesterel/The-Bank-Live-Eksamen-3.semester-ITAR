@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { dueText } from '../../format.js';
+import { dueText, plural } from '../../format.js';
 import ErrorText from '../ErrorText.jsx';
 import Notice from '../Notice.jsx';
 import Section from '../Section.jsx';
@@ -8,7 +8,9 @@ import Table from '../Table.jsx';
 import ArtistRow from './ArtistRow.jsx';
 import ArtistState, { CheckupDue, MissingAgent } from './ArtistState.jsx';
 
-const headers = ['Artist', 'Agent', 'Status', 'Frist', 'Agentrettelser', ''];
+const released = (a) => a.releasedAt && `Sendt videre${a.releasedBy ? ` af ${a.releasedBy.name}` : ''}, ${dueText(a.releasedAt)}`;
+
+const headers = ['Artist', 'Agent', 'Status', 'Frist', ''];
 
 // Trin 5: status per artist med agent og frist. Selve tjek-up'en laves af agenten på sin egen side.
 // En tjekket artist kan sendes videre og til produktion med det samme, så én agent, der ikke svarer, ikke holder de andre.
@@ -36,21 +38,20 @@ export default function CheckupsStep({ round, onChanged }) {
               </Link>
             </td>
             <td className="normal-case">{a.agent?.name ?? <MissingAgent artistId={a.artistId} />}</td>
-            <td>
-              {/* Hvem der sendte videre, under status, så rækken ikke bliver bredere end rammen */}
-              <span className="flex flex-col items-start gap-1">
+            {/* Hvem der sendte videre, er historik og står ved hover, så rækken forbliver én linje. Agentrettelserne
+                står ved status, da de kun findes hos få artister. */}
+            <td title={released(a)} className="whitespace-normal">
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <ArtistState state={a.state} />
-                {a.releasedAt && (
-                  <span className="whitespace-normal text-muted normal-case">
-                    Sendt videre{a.releasedBy && ` af ${a.releasedBy.name}`}, {dueText(a.releasedAt)}
-                  </span>
+                {a.releasedAt && <span className="sr-only">{released(a)}</span>}
+                {a.counts.corrections > 0 && (
+                  <span className="text-muted normal-case">{plural(a.counts.corrections, 'agentrettelse', 'agentrettelser')}</span>
                 )}
               </span>
             </td>
             <td>
               <CheckupDue artist={a} />
             </td>
-            <td>{a.counts.corrections || '–'}</td>
           </ArtistRow>
         ))}
       </Table>

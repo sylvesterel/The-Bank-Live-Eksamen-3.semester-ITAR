@@ -33,10 +33,10 @@ export const countsText = (counts) =>
     .map((key) => `${counts[key]} ${counts[key] === 1 ? changeKinds[key].one : changeKinds[key].many}`)
     .join(' · ');
 
-// En tjekket artist venter ikke på noget, så dens frist er aldrig overskredet.
+// En tjekket artist venter ikke på noget, så dens frist siger ikke længere noget og udelades.
 export function CheckupDue({ artist: a }) {
-  if (!a.checkupDueAt) return null;
-  return <Overdue at={a.checkupDueAt} overdue={a.checkupOverdue && !isChecked(a)} />;
+  if (!a.checkupDueAt || isChecked(a)) return null;
+  return <Overdue at={a.checkupDueAt} overdue={a.checkupOverdue} />;
 }
 
 // Tilbage til samme trin i runden, når man har været væk for at vælge en person eller se bemandingen.
