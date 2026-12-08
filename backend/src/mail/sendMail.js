@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { getConfig } from '../config/env.js';
-import { LOGO } from './layout.js';
+import { LOGOS } from './layout.js';
 
 let transport;
 
@@ -10,5 +10,7 @@ let transport;
 export function sendMail({ to, cc, replyTo, subject, text, html }) {
   const { smtpHost, smtpPort, mailFrom } = getConfig();
   transport ??= nodemailer.createTransport({ host: smtpHost, port: smtpPort });
-  return transport.sendMail({ from: mailFrom, to, cc, replyTo, subject, text, html, attachments: html ? [LOGO] : undefined });
+  // Only the logo the mail's layout shows, so no mail carries an attachment it never uses
+  const attachments = html && Object.values(LOGOS).filter((l) => html.includes(`cid:${l.cid}`)).map(({ filename, path, cid }) => ({ filename, path, cid }));
+  return transport.sendMail({ from: mailFrom, to, cc, replyTo, subject, text, html, attachments: attachments || undefined });
 }

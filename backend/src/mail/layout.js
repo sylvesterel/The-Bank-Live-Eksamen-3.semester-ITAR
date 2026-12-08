@@ -15,8 +15,13 @@ export const ROW = `border-bottom:1px solid ${C.soft}`;
 // The logo goes inline as a CID attachment, not as a link to the frontend: Outlook (Office 365, FR-013)
 // blocks remote images by default, and a CID image shows offline and when the frontend is not reachable from
 // the reader (localhost in dev). It is a small copy of frontend/public/logo.png, since the backend image cannot
-// see the frontend's files.
-export const LOGO = { filename: 'logo.png', path: fileURLToPath(new URL('./logo.png', import.meta.url)), cid: 'logo@thebackoffice' };
+// see the frontend's files. Mails to freelancers carry The Bank Live's own logo (brand 'bank'), since they are
+// the company's mails to its people; internal mails carry The Back Office's. Both are twice their shown size.
+const logo = (file, cid, width, alt) => ({ filename: file, path: fileURLToPath(new URL(`./${file}`, import.meta.url)), cid, width, alt });
+export const LOGOS = {
+  office: logo('logo.png', 'logo@thebackoffice', 220, 'The Back Office'),
+  bank: logo('logo-bank.png', 'logo@thebanklive', 218, 'The Bank Live'),
+};
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -57,7 +62,8 @@ export const cell = (html, extra = '') => `<td valign="top" style="padding:10px 
 export const muted = (html) => `<span style="color:${C.muted}">${html}</span>`;
 
 // kicker is the small label over the title (the artist, the kind of mail); body is markup from the helpers above
-export function layout({ title, kicker, body }) {
+export function layout({ title, kicker, body, brand = 'office' }) {
+  const { cid, width, alt } = LOGOS[brand];
   return `<!doctype html>
 <html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>${esc(title)}</title></head>
@@ -65,7 +71,7 @@ export function layout({ title, kicker, body }) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.canvas}" style="background:${C.canvas}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border:1px solid ${C.ink};border-collapse:collapse">
 <tr><td bgcolor="${C.ink}" style="background:${C.ink};padding:22px 28px">
-<img src="cid:${LOGO.cid}" width="220" height="63" alt="The Back Office" style="display:block;border:0;font-family:${DISPLAY};font-size:22px;font-weight:700;color:${C.paper}">
+<img src="cid:${cid}" width="${width}" height="63" alt="${alt}" style="display:block;border:0;font-family:${DISPLAY};font-size:22px;font-weight:700;color:${C.paper}">
 </td></tr>
 <tr><td bgcolor="${C.paper}" style="background:${C.paper};padding:32px 28px 12px">
 ${kicker ? label(kicker) : ''}<h1 style="margin:0 0 22px;font-family:${DISPLAY};font-size:30px;line-height:1.05;font-weight:600;letter-spacing:-.03em;color:${C.ink}">${esc(title)}</h1>

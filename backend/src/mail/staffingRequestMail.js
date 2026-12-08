@@ -30,5 +30,5 @@ export function staffingRequestMail({ name, artistName, message, shows, changed,
   if (link) html.push(button(link, 'Svar her'), paragraph(`Uden at logge ind. ${reach}.`, NOTE));
   html.push(textLink(overview, overviewNote));
 
-  return { subject, text: parts.join('\n\n'), html: layout({ title, kicker: artistName, body: html.join('\n') }) };
+  return { subject, text: parts.join('\n\n'), html: layout({ title, kicker: artistName, body: html.join('\n'), brand: 'bank' }) };
 }

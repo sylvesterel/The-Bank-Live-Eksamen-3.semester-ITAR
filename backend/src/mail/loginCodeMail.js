@@ -8,6 +8,7 @@ export function loginCodeMail(code) {
   return {
     subject: 'Din login-kode',
     text: `Din kode til The Back Office er ${code}. ${valid}`,
-    html: layout({ title: 'Din login-kode', body: [paragraph('Din kode til The Back Office er:'), box, paragraph(valid)].join('\n') }),
+    // Only freelancers log in with a code, so it carries The Bank Live's logo like their other mails
+    html: layout({ title: 'Din login-kode', body: [paragraph('Din kode til The Back Office er:'), box, paragraph(valid)].join('\n'), brand: 'bank' }),
   };
 }
