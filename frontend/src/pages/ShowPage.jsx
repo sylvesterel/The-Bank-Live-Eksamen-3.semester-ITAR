@@ -40,17 +40,19 @@ function groups(show) {
   }));
 }
 
+// Navn og værdi på samme linje, så de mange korte værdier ikke fylder to linjer hver; en lang værdi (noter) brydes
+// ned under navnet. Et tomt felt står dæmpet, så øjet går til dem, der har en værdi.
 function Facts({ show }) {
   return (
-    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
       {groups(show).map((group) => (
         <div key={group.title} className="flex flex-col">
           <h3 className="border-b border-ink pb-2 text-label text-muted">{group.title}</h3>
           <dl>
             {group.facts.map(([label, value]) => (
-              <div key={label} className="flex flex-col gap-0.5 border-b border-soft py-2">
+              <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-soft py-1.5">
                 <dt className="text-label text-muted">{label}</dt>
-                <dd className="break-words normal-case">{value || '–'}</dd>
+                <dd className={`break-words normal-case ${value ? '' : 'text-muted'}`}>{value || '–'}</dd>
               </div>
             ))}
           </dl>
