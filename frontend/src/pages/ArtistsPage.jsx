@@ -59,11 +59,13 @@ export default function ArtistsPage() {
                 <Link to={`/artister/${artist.id}`}>{artist.name}</Link>
               </td>
               <td>
-                <ul className="flex flex-col gap-1">
+                {/* Artistens navn står allerede i rækken, så setuppet nævnes ved sit eget navn; det fulde SystemOne-navn
+                    ligger i title. På én linje, så hver artist er én række. */}
+                <ul className="flex flex-wrap gap-x-6 gap-y-1 normal-case">
                   {artist.setups.map((setup) => (
-                    <li key={setup.id}>
-                      <span className="normal-case">{setup.systemoneName}</span>
-                      <span className="text-muted normal-case"> · {setup.memberCount} personer</span>
+                    <li key={setup.id} title={setup.systemoneName}>
+                      {setup.name}
+                      <span className="text-muted"> · {setup.memberCount} {setup.memberCount === 1 ? 'person' : 'personer'}</span>
                     </li>
                   ))}
                 </ul>
