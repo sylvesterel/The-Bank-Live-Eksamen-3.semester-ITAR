@@ -64,14 +64,14 @@ export default function FreelancersPage() {
                   <td className="font-medium whitespace-nowrap">
                     <Link to={`/freelancere/${f.id}`}>{f.name}</Link>
                   </td>
-                  <td>{f.email}</td>
-                  <td className="whitespace-nowrap">{f.phone}</td>
+                  {/* Navnet og setups er det, man leder efter; kontakten er opslag og står dæmpet. */}
+                  <td className="text-muted">{f.email}</td>
+                  <td className="whitespace-nowrap text-muted">{f.phone}</td>
                   <td>
                     <div className="max-w-md truncate">{f.setups.map((s) => s.systemoneName).join(', ')}</div>
                   </td>
-                  <td>
-                    <Status active={f.isActive} />
-                  </td>
+                  {/* Kun en deaktiveret freelancer markeres; "Aktiv" på hver række siger ikke noget. */}
+                  <td>{!f.isActive && <Status active={false} />}</td>
                 </LinkRow>
               ))}
             </Table>
