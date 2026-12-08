@@ -69,7 +69,8 @@ await approveStep(roundId, 'checkups', {}, coordinatorId);
 await approveStep(roundId, 'agentCorrections', {}, coordinatorId);
 await approveStep(roundId, 'production', {}, coordinatorId);
 
-// Production approves and sends every artist; every freelancer answers, one in twenty "Kan ikke"
+// Production approves and sends every artist; every freelancer answers "Kan", except one on every twentieth show, so a
+// few shows need a replacement
 for (const { id } of artists) {
   const toApprove = (await staffing.get(id)).shows.filter((s) => s.state === 'approve');
   if (!toApprove.length) continue;
@@ -80,7 +81,7 @@ const REASONS = ['Jeg spiller med et andet band den dag', 'Jeg er på ferie', 'F
 const { rows: asked } = await query(
   'SELECT freelancer_user_id AS "freelancerId", show_id AS "showId" FROM show_freelancer WHERE requested_at IS NOT NULL ORDER BY 1, 2',
 );
-const declined = asked.filter((_, i) => i % 20 === 7);
+const declined = [...Map.groupBy(asked, (a) => a.showId).values()].filter((_, i) => i % 20 === 7).map(([first]) => first);
 for (const [freelancerId, rows] of Map.groupBy(asked, (a) => a.freelancerId)) {
   const no = rows.filter((r) => declined.includes(r)).map((r) => r.showId);
   const yes = rows.filter((r) => !declined.includes(r)).map((r) => r.showId);
