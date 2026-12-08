@@ -8,6 +8,7 @@ import { approveStep } from '../src/rounds/roundActions.service.js';
 import { current } from '../src/rounds/rounds.service.js';
 import { approve } from '../src/shows/changes.service.js';
 import { send } from '../src/shows/checkups.service.js';
+import { replace } from '../src/shows/freelancers.service.js';
 import { applyShowImport } from '../src/shows/import/applyShowImport.js';
 import { previewShowImport } from '../src/shows/import/planShowImport.js';
 import { answer } from '../src/staffing/answers.service.js';
@@ -71,12 +72,15 @@ await approveStep(roundId, 'production', {}, coordinatorId);
 
 // Production approves and sends every artist; every freelancer answers "Kan", except one on every twentieth show, so a
 // few shows need a replacement
-for (const { id } of artists) {
-  const toApprove = (await staffing.get(id)).shows.filter((s) => s.state === 'approve');
-  if (!toApprove.length) continue;
-  await staffing.approve(id, toApprove.map(({ id: showId, productionAt }) => ({ id: showId, productionAt })), productionId);
-  await staffing.send(id, null, productionId);
+async function approveAndSend() {
+  for (const { id } of artists) {
+    const { shows } = await staffing.get(id);
+    const toApprove = shows.filter((s) => s.state === 'approve');
+    if (toApprove.length) await staffing.approve(id, toApprove.map(({ id: showId, productionAt }) => ({ id: showId, productionAt })), productionId);
+    if (toApprove.length || shows.some((s) => s.state === 'send')) await staffing.send(id, null, productionId);
+  }
 }
+await approveAndSend();
 const REASONS = ['Jeg spiller med et andet band den dag', 'Jeg er på ferie', 'Familiebegivenhed', 'Syg, beklager'];
 const { rows: asked } = await query(
   'SELECT freelancer_user_id AS "freelancerId", show_id AS "showId" FROM show_freelancer WHERE requested_at IS NOT NULL ORDER BY 1, 2',
@@ -87,6 +91,29 @@ for (const [freelancerId, rows] of Map.groupBy(asked, (a) => a.freelancerId)) {
   const yes = rows.filter((r) => !declined.includes(r)).map((r) => r.showId);
   if (yes.length) await answer(freelancerId, { showIds: yes, answer: 'accepted' });
   if (no.length) await answer(freelancerId, { showIds: no, answer: 'declined', reason: REASONS[freelancerId % REASONS.length] });
+}
+
+// The week ends done: production swaps each decliner for a freelancer who has the role in a setup, preferably, tells
+// the decliner they are off the show, and marks the declines seen
+for (const { freelancerId, showId } of declined) {
+  const { rows: [sub] } = await query(
+    `SELECT f.user_id AS id, sf.relation
+     FROM show_freelancer sf
+     CROSS JOIN freelancer f
+     JOIN app_user u ON u.id = f.user_id AND u.is_active
+     LEFT JOIN setup_member m ON m.freelancer_user_id = f.user_id AND m.relation = sf.relation
+     WHERE sf.show_id = $1 AND sf.freelancer_user_id = $2
+       AND NOT EXISTS (SELECT 1 FROM show_freelancer o WHERE o.show_id = $1 AND o.freelancer_user_id = f.user_id)
+     ORDER BY m.relation IS NULL, f.user_id
+     LIMIT 1`,
+    [showId, freelancerId],
+  );
+  await replace(showId, freelancerId, { freelancerId: sub.id, relation: sub.relation }, productionId);
+}
+await approveAndSend();
+for (const { id } of artists) {
+  const { declines } = await staffing.get(id);
+  if (declines.length) await staffing.markSeen(id, declines, productionId);
 }
 
 await shiftBackAWeek(since);
