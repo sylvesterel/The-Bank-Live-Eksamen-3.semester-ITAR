@@ -78,6 +78,7 @@ export default function AnswerLinkPage() {
   const missing = open.filter((s) => !choiceOf(s));
   const earlierReason = open.find((s) => s.state === 'declined')?.reason ?? '';
   const due = sharedDue(open);
+  const changed = open.filter((s) => s.changes).length;
 
   async function submit(event) {
     event.preventDefault();
@@ -124,6 +125,8 @@ export default function AnswerLinkPage() {
               <span>
                 Svar på hvert show{due && `, senest ${due}`}. Linket virker, til du har svaret
                 {due !== dueText(link.expiresAt) && `, dog højst til ${dueText(link.expiresAt)}`}.
+                {changed > 0 &&
+                  ` ${changed === 1 ? 'Ét show er' : `${changed} shows er`} ændret, siden du fik ${changed === 1 ? 'det' : 'dem'}, og dit tidligere svar gælder ikke længere.`}
               </span>
             }
           />

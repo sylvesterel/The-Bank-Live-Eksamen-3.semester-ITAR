@@ -20,6 +20,24 @@ function Due({ show, dueAbove }) {
   return null;
 }
 
+// Ubesvaret er et show enten nyt for freelanceren eller spurgt igen, fordi det er ændret (003 FR-012); så står det,
+// og hvad der er ændret siden sidst, så "Kan ikke" kan gives på grund af ændringen.
+function News({ show }) {
+  if (!needsAnswer(show)) return null;
+  if (!show.changes) return <span className="self-start"><Tag look="waiting" glyph="+">Nyt show</Tag></span>;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Tag look="ready" glyph="!">Ændret – svar igen</Tag>
+      {show.changes.map((c) => (
+        <span key={c.field}>
+          {c.label}: <s className="text-muted">{c.from ?? '–'}</s> <span aria-hidden="true">→</span>
+          <span className="sr-only">ændret til</span> <span className="font-medium">{c.to ?? '–'}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // Ét show, som freelanceren ser det, både i mailens link og på "Mine shows". Et kort, så det kan læses på en telefon
 // uden at rulle til siden; fra md står kortets dele i kolonner, så en liste af kort læses som rækker.
 // children er svaret: valget i linket, status og valg på "Mine shows". dueAbove: fristen står over listen (sharedDue).
@@ -38,6 +56,7 @@ export default function FreelancerShow({ show: s, dueAbove = false, children }) 
         {s.timeText && <span>{s.timeText}</span>}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
+        <News show={s} />
         <span className="text-lead font-medium">{place(s)}</span>
         <span>
           {s.artist.name} · {s.setupName} · <span className="sr-only">din rolle: </span>
