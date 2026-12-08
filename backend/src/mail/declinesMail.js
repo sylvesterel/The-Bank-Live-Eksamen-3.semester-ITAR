@@ -8,7 +8,7 @@ export function declinesMail({ freelancerName, artistName, reason, shows, link }
   const reply = `Svar på denne mail for at skrive med ${freelancerName}.`;
   return {
     subject: `Kan ikke: ${freelancerName}, ${artistName}`,
-    text: `${cannot}:\n\n${shows.map(showLine).join('\n')}\n\nBegrundelse: ${reason}\n\n${reply} Find en afløser her: ${link}`,
+    text: `${cannot}:\n\n${shows.map((s) => showLine(s)).join('\n')}\n\nBegrundelse: ${reason}\n\n${reply} Find en afløser her: ${link}`,
     html: layout({
       title: `${freelancerName} kan ikke`,
       kicker: artistName,

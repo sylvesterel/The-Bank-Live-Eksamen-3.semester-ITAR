@@ -108,13 +108,15 @@ export async function send(artistId, message, actorUserId, now = new Date()) {
     [...perFreelancer.values()].map((rows) => {
       const [{ freelancerId, email, name, artistName }] = rows;
       const token = tokens.get(freelancerId);
-      const asked = rows.filter((r) => requested.includes(r)).map((r) => ({ ...r, changes: changeLines(r.changes) }));
+      const asked = rows
+        .filter((r) => requested.includes(r))
+        .map((r) => ({ ...r, changes: changeLines(r.changes) }))
+        .sort((x, y) => x.startDate.localeCompare(y.startDate) || (x.timeText ?? '').localeCompare(y.timeText ?? ''));
       const mail = staffingRequestMail({
         name,
         artistName,
         message: text,
-        shows: asked.filter((r) => !r.changes),
-        changed: asked.filter((r) => r.changes),
+        shows: asked,
         removed: rows.filter((r) => removed.includes(r)),
         due,
         link: token ? answerLink(token) : null,

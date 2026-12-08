@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 // ignore <style> and external CSS unevenly, so everything is tables and inline styles. Fonts are only named,
 // never loaded: a web font would send the reader's IP to a third party (constitution, GDPR), so the system
 // fonts after them are what most readers see.
-export const C = { paper: '#fffdf7', ink: '#000', muted: '#6b6a66', soft: '#ece9df', canvas: '#f2efe5' };
+export const C = { paper: '#fffdf7', ink: '#000', muted: '#6b6a66', soft: '#ece9df', canvas: '#f2efe5', mint: '#c7fdc1' };
 const DISPLAY = `'Inter Tight','Helvetica Neue',Helvetica,Arial,sans-serif`;
 export const MONO = `'DM Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace`;
 export const LABEL = `font-family:${MONO};font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${C.muted}`;
