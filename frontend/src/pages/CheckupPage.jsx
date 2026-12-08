@@ -8,6 +8,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
+import { PrintLink } from '../components/round/AgentSection.jsx';
 import TourplanTable, { sortForReview } from '../components/TourplanTable.jsx';
 import { dueText } from '../format.js';
 import useTourplan, { showsAt, useOpenShow } from '../useTourplan.js';
@@ -79,11 +80,15 @@ function Checkup({ artistId }) {
         crumbs={[['/opgaver', 'Opgaver']]}
         title={`Tjek-up: ${artistName}`}
         action={
-          pending.length > 0 && (
-            <Button onClick={approve}>
-              Godkend tjek-up ({pending.length}) <span aria-hidden="true">→</span>
-            </Button>
-          )
+          <>
+            {/* Til en agent, der svarer på papir (005 FR-005) */}
+            <PrintLink artist={{ artistId, name: artistName }} />
+            {pending.length > 0 && (
+              <Button onClick={approve}>
+                Godkend tjek-up ({pending.length}) <span aria-hidden="true">→</span>
+              </Button>
+            )}
+          </>
         }
       />
       <NavigationNotice />

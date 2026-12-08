@@ -12,7 +12,8 @@ const released = (a) => a.releasedAt && `Sendt videre${a.releasedBy ? ` af ${a.r
 
 const headers = ['Artist', 'Agent', 'Status', 'Frist', ''];
 
-// Trin 5: status per artist med agent og frist. Selve tjek-up'en laves af agenten på sin egen side.
+// Trin 5: status per artist med agent og frist. Selve tjek-up'en laves af agenten på sin egen side, eller af
+// koordinatoren, der har overtaget den (005).
 // En tjekket artist kan sendes videre og til produktion med det samme, så én agent, der ikke svarer, ikke holder de andre.
 export default function CheckupsStep({ round, onChanged }) {
   const [notice, setNotice] = useState('');
@@ -37,7 +38,16 @@ export default function CheckupsStep({ round, onChanged }) {
                 {a.name}
               </Link>
             </td>
-            <td className="normal-case">{a.agent?.name ?? <MissingAgent artistId={a.artistId} />}</td>
+            <td className="normal-case">
+              {/* Den, der overtog, er den ansvarlige nu (005 FR-007); agenten står ved hover */}
+              {a.checkupBy ? (
+                <span title={a.agent ? `Agent: ${a.agent.name}` : undefined}>
+                  {a.checkupBy.name} <span className="text-muted">· overtaget</span>
+                </span>
+              ) : (
+                (a.agent?.name ?? <MissingAgent artistId={a.artistId} />)
+              )}
+            </td>
             {/* Hvem der sendte videre, er historik og står ved hover, så rækken forbliver én linje. Agentrettelserne
                 står ved status, da de kun findes hos få artister. */}
             <td title={released(a)} className="whitespace-normal">

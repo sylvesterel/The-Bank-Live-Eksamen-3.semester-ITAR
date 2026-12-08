@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../../api.js';
 import { actionLink } from '../Button.jsx';
 import Confirm from '../Confirm.jsx';
+import TakeOver from './TakeOver.jsx';
 
 // Artistens række med næste skridt, uanset hvor de andre er (003 FR-021). Handlingen er et tekstlink, ikke en knap:
 // mange rækker med hver sin ramme konkurrerer med trinnets egen knap. Åbne agentrettelser holder ikke artisten
@@ -25,7 +26,9 @@ export default function ArtistRow({ round, artist: a, columns, onDone, onError, 
 
   const send = () => run('production', { confirm: a.state === 'corrections' }, `${a.name} er sendt til produktion.`);
   let action = null;
-  if (open && a.state === 'checked') {
+  if (open && a.state === 'sent' && !a.checkupBy) {
+    action = <TakeOver round={round} artist={a} onError={onError} />;
+  } else if (open && a.state === 'checked') {
     action = (
       <button
         type="button"
