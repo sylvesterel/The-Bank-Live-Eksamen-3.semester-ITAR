@@ -48,7 +48,7 @@ export default function StaffingPage() {
   const shows = data?.shows ?? [];
   // Et link til et bestemt show (fx et sendt show fra svar-matrixen eller historikken) åbner uden valgt visning den
   // første, der har showet, så linket altid lander på showet og ikke på en visning, det ikke er i
-  const linkedShow = hash && shows.find((s) => `#${showAnchor(s.id)}` === hash);
+  const linkedShow = shows.find((s) => `#${showAnchor(s.id)}` === hash);
   const view =
     views.find((v) => v.id === params.get('vis')) ?? (linkedShow && views.find((v) => v.shows(linkedShow))) ?? views[0];
   const shown = shows.filter(view.shows).sort((a, b) => (view.id === 'handling' ? order[a.state] - order[b.state] : 0));
