@@ -26,11 +26,10 @@ function lastApproval(shows) {
   return shows.flatMap((s) => s.changes).reduce((last, c) => (!last || c.agentApprovedAt > last.agentApprovedAt ? c : last), null);
 }
 
-function Part({ title, note, children }) {
+function Part({ title, children }) {
   return (
     <div className="flex flex-col gap-2">
       <h2 className="border-b border-ink pb-2 text-label text-muted">{title}</h2>
-      {note && <p className="max-w-prose leading-relaxed text-muted normal-case">{note}</p>}
       {children}
     </div>
   );
@@ -98,9 +97,7 @@ function Checkup({ artistId }) {
         <section aria-label={`Tjek-up for ${artistName}`} className={`grid border border-ink bg-paper ${open ? splitColumns : ''}`}>
           <div className="flex min-w-0 flex-col gap-9 p-7">
             {pending.length > 0 ? (
-              <Part
-                title={`Til godkendelse (${pending.length})`}
-              >
+              <Part title={`Til godkendelse (${pending.length})`}>
                 {list(`Til godkendelse for ${artistName}`, pending)}
               </Part>
             ) : (
@@ -110,8 +107,8 @@ function Checkup({ artistId }) {
             )}
             {checked.length > 0 && (
               <Part
-                title={`Godkendt af ${approver && approver.id !== me?.id ? approver.name : 'dig'} (${checked.length})`}
-                note={approval?.agentApprovedAt && `Godkendt ${dueText(approval.agentApprovedAt)}`}
+                // Hvornår står i overskriften, så delen ikke får en ekstra linje over sin tabel.
+                title={`Godkendt af ${approver && approver.id !== me?.id ? approver.name : 'dig'} (${checked.length})${approval?.agentApprovedAt ? ` · ${dueText(approval.agentApprovedAt)}` : ''}`}
               >
                 {list(`Godkendt for ${artistName}`, checked)}
               </Part>
