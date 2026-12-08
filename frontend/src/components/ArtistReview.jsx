@@ -25,7 +25,14 @@ function ArtistList({ artists, selected, onSelect }) {
               className={`flex w-full cursor-pointer items-center justify-between gap-2 border-b border-soft px-3 py-2 text-left ${artist === selected ? 'bg-mint' : 'hover:bg-soft'}`}
             >
               <span className="truncate font-medium normal-case">{artist.name}</span>
-              {needsReview(artist) ? <span>{changeCount(artist.counts)}</span> : <ArtistState state={artist.state} />}
+              {needsReview(artist) ? (
+                <span title="Ændringer til gennemgang">
+                  {changeCount(artist.counts)}
+                  <span className="sr-only"> ændringer</span>
+                </span>
+              ) : (
+                <ArtistState state={artist.state} />
+              )}
             </button>
           </li>
         ))}
