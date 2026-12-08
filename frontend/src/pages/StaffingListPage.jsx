@@ -1,5 +1,5 @@
 import { Link, useOutletContext, useSearchParams } from 'react-router';
-import Button from '../components/Button.jsx';
+import { actionLink, quietLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import StaffingHead from '../components/StaffingHead.jsx';
@@ -44,7 +44,10 @@ export default function StaffingListPage() {
   const mine = mineOf(artists ?? [], me);
   // Uden egne artister er "Alle" det eneste, der giver mening at starte på
   const tab = params.get('vis') ?? (artists && mine.length === 0 ? 'alle' : 'mine');
-  const shown = (tab === 'alle' ? artists ?? [] : mine).toSorted((a, b) => needsWork(b) - needsWork(a));
+  const all = tab === 'alle';
+  const shown = (all ? artists ?? [] : mine).toSorted((a, b) => needsWork(b) - needsWork(a));
+  // Under "Mine" er den produktionsansvarlige altid en selv, så kolonnen ville bare gentage navnet
+  const headers = ['Artist', ...(all ? ['Produktionsansvarlig'] : []), 'Næste show', 'Shows', 'Freelancernes svar', ''];
 
   return (
     <>
@@ -69,11 +72,11 @@ export default function StaffingListPage() {
         </EmptyState>
       )}
       {shown.length > 0 && (
-        <Table label="Artister til bemanding" headers={['Artist', 'Produktionsansvarlig', 'Næste show', 'Shows', 'Freelancernes svar', '']} framed>
+        <Table label="Artister til bemanding" headers={headers} framed>
           {shown.map((a) => (
             <LinkRow key={a.id} to={`/bemanding/${a.id}`}>
               <td className="font-medium normal-case">{a.name}</td>
-              <td className="normal-case">{a.production?.name ?? <span className="text-muted">Ingen</span>}</td>
+              {all && <td className="normal-case">{a.production?.name ?? <span className="text-muted">Ingen</span>}</td>}
               <td>{dateText(a.nextDate)}</td>
               <td className="whitespace-normal">
                 <Counts artist={a} />
@@ -81,10 +84,12 @@ export default function StaffingListPage() {
               <td className="whitespace-normal">
                 <AnswerCounts answers={a.answers} />
               </td>
+              {/* Hele rækken fører videre, så linket er stille; kun den, der har noget at gøre, står med blæk */}
               <td className="text-right">
-                <Button as={Link} to={`/bemanding/${a.id}`} variant="ghost" size="sm">
-                  {needsWork(a) ? 'Fortsæt' : 'Se'} <span aria-hidden="true">→</span>
-                </Button>
+                <Link to={`/bemanding/${a.id}`} className={needsWork(a) ? actionLink : quietLink}>
+                  {needsWork(a) ? 'Fortsæt' : 'Se'}
+                  <span className="sr-only"> {a.name}</span> <span aria-hidden="true">→</span>
+                </Link>
               </td>
             </LinkRow>
           ))}
