@@ -72,7 +72,7 @@ function FieldRow({ field, show, change, correction, editing, saved, onEdit, onS
       <button
         type="button"
         onClick={() => onEdit(field.key)}
-        className="grid w-full cursor-pointer grid-cols-[6.5rem_1fr_auto] items-baseline gap-3 py-2 text-left normal-case hover:bg-soft"
+        className="group grid w-full cursor-pointer grid-cols-[6.5rem_1fr_auto] items-baseline gap-3 py-2 text-left normal-case hover:bg-soft"
       >
         <span className="text-label text-muted uppercase">{field.label}</span>
         <span className="min-w-0 break-words">
@@ -82,7 +82,8 @@ function FieldRow({ field, show, change, correction, editing, saved, onEdit, onS
         <span className="flex items-baseline gap-2 text-label uppercase">
           {/* Kvitteringen øverst kan være rullet ud af syne, så det gemte felt markeres også her. */}
           {saved && <span className="bg-mint px-1.5">Gemt</span>}
-          <span className="underline underline-offset-4">
+          {/* Dæmpet, fordi den står ved hvert felt; den bliver sort ved rækken, man peger på. */}
+          <span className="text-muted underline underline-offset-4 group-hover:text-ink group-focus-visible:text-ink">
             Ret<span className="sr-only"> {field.label}</span>
           </span>
         </span>
