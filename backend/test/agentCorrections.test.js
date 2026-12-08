@@ -61,9 +61,8 @@ const changesOf = (id) =>
 test('en agentrettelse har rundens id og holder trin 6, indtil den er rettet i SystemOne', async () => {
   const { body: agent } = await as.correct(kornhuset, 'time_text', '22.00', true);
   assert.deepEqual([agent.kind, agent.roundId], ['agent', roundId]);
-  // Made after step 3, so no round holds it, and it is the coordinator's (analyse C3)
-  const { body: coordinator } = await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
-  assert.deepEqual([coordinator.kind, coordinator.roundId], ['coordinator', null]);
+  // After the review a show outside the check-up is outside the round, so it cannot be corrected at all
+  assert.equal((await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby')).status, 409);
 
   await checkAll();
   assert.equal((await as.approveStep(roundId, 'checkups')).status, 204);

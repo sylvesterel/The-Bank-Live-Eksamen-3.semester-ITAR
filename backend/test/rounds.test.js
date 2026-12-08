@@ -123,13 +123,14 @@ test('0 ændringer lukker runden som ajourført, også med åbne tjek-ups og age
 
 test('0 ændringer lukker ikke med godkendte, ikke sendte ændringer, en åben koordinatorrettelse eller efter trin 2 (C1)', async () => {
   await importAt(csv, employee.id, MONDAY);
+  // Made in the review, the only place outside a check-up a show is corrected
+  const { body: correction } = await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
   await approveAllArtists(call);
   await as.skip((await roundsAt(MONDAY)).active.id);
   await importAt(csv, employee.id, MONDAY);
   const { active } = await roundsAt(MONDAY);
   assert.ok(active);
 
-  const { body: correction } = await as.correct(await showId('Strandhallen'), 'city', 'Nørresundby');
   await query('UPDATE show_change SET sent_to_agent_at = now(), agent_approved_at = now()');
   await importAt(csv, employee.id, MONDAY, { mode: 'restart' });
   assert.equal((await roundsAt(MONDAY)).active.id, active.id);
