@@ -36,8 +36,9 @@ export default function RoundRecord({ id }) {
         <>
           <RoundPipeline round={round} />
           <RoundTotals totals={round.history.totals} />
-          <RoundTimeline round={round} />
+          {/* Artisterne før tidslinjen: hvor de endte, betyder mere end rækkefølgen, det skete i. */}
           <RoundShows round={round} />
+          <RoundTimeline round={round} />
         </>
       )}
     </>
