@@ -70,8 +70,9 @@ export default function FreelancersPage() {
                   <td>
                     <div className="max-w-md truncate">{f.setups.map((s) => s.systemoneName).join(', ')}</div>
                   </td>
-                  {/* Kun en deaktiveret freelancer markeres; "Aktiv" på hver række siger ikke noget. */}
-                  <td>{!f.isActive && <Status active={false} />}</td>
+                  <td>
+                    <Status active={f.isActive} />
+                  </td>
                 </LinkRow>
               ))}
             </Table>

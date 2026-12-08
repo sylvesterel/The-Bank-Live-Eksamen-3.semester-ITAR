@@ -8,7 +8,8 @@ import Tag from './Tag.jsx';
 // fixed giver lige brede kolonner, så flere ens tabeller under hinanden står på linje (fx bemandingens shows).
 export default function Table({ label, headers, wide = false, framed = false, fixed = false, children }) {
   const table = (
-    <div className={wide ? 'overflow-x-auto' : 'overflow-x-auto lg:overflow-visible'}>
+    // relative, så skjult skærmlæsertekst i en kolonne, der er rullet ud af syne, ikke gør hele siden bredere.
+    <div className={`relative ${wide ? 'overflow-x-auto' : 'overflow-x-auto lg:overflow-visible'}`}>
       <table className={`w-full ${fixed ? 'table-fixed' : ''} border-separate border-spacing-0 [&_td]:border-b [&_td]:border-soft [&_td]:py-2 [&_td]:pr-3.5 [&_td]:whitespace-nowrap`}>
         <caption className="sr-only">{label}</caption>
         <thead>
@@ -45,11 +46,11 @@ export function LinkRow({ to, state, className = '', children }) {
   );
 }
 
-// Aktiv er det normale og står derfor stille; kun en deaktiveret person skal falde i øjnene. Form og tekst, ikke kun
+// Aktiv er det normale og vises derfor kun for skærmlæsere; kun en deaktiveret person skal falde i øjnene. Form og tekst, ikke kun
 // farve, så status kan læses uden farvesyn. Deaktiveret kræver ingen handling og er derfor ikke rød.
 export function Status({ active }) {
   return active ? (
-    <span className="text-label whitespace-nowrap text-muted normal-case">Aktiv</span>
+    <span className="sr-only">Aktiv</span>
   ) : (
     <Tag look="idle">Deaktiveret</Tag>
   );
