@@ -87,34 +87,65 @@ export async function approve(client, { stage, showIds = null, artistId = null, 
 
 // FR-024: an artist is ready when nothing of theirs awaits the coordinator. Open corrections stand on the
 // show already and are fixed in SystemOne in parallel (BPMN). The row locks make a concurrent approval
-// wait for the send. Returns the artists whose changes were sent in roundId.
-export async function sendReady(client, roundId) {
+// wait for the send. One rule for what the round offers and what a send sends (005 research §1).
+const READY = `
+  pending AS (
+    SELECT c.id, c.coordinator_approved_at, c.sent_to_agent_at, st.artist_id
+    FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+    WHERE c.agent_approved_at IS NULL AND ${inRound('c', 's')}
+    FOR UPDATE OF c
+  ), ready AS (
+    SELECT artist_id FROM pending
+    GROUP BY artist_id
+    HAVING bool_and(coordinator_approved_at IS NOT NULL) AND bool_or(sent_to_agent_at IS NULL)
+  )`;
+
+// The ready artists with their active agent (null without one), so a send can pick one agent's (005 FR-002)
+export async function readyArtists(client) {
   const { rows } = await client.query(
-    `WITH pending AS (
-       SELECT c.id, c.coordinator_approved_at, c.sent_to_agent_at, st.artist_id
-       FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
-       WHERE c.agent_approved_at IS NULL AND ${inRound('c', 's')}
-       FOR UPDATE OF c
-     ), ready AS (
-       SELECT artist_id FROM pending
-       GROUP BY artist_id
-       HAVING bool_and(coordinator_approved_at IS NOT NULL) AND bool_or(sent_to_agent_at IS NULL)
-     )
-     UPDATE show_change c SET sent_to_agent_at = now(), round_id = $1
+    `WITH ${READY}
+     SELECT r.artist_id AS "artistId", ag.id AS "agentId"
+     FROM ready r JOIN artist a ON a.id = r.artist_id
+     LEFT JOIN app_user ag ON ag.id = a.agent_user_id AND ag.is_active`,
+  );
+  return rows;
+}
+
+// Sends the given artists if they are ready; returns those whose changes were sent in roundId. A change sent
+// again goes to the agent, whoever took over the check-up it was in before (005 FR-008).
+export async function sendReady(client, roundId, artistIds) {
+  const { rows } = await client.query(
+    `WITH ${READY}
+     UPDATE show_change c SET sent_to_agent_at = now(), round_id = $1, checkup_by = NULL
      FROM pending p JOIN ready r USING (artist_id)
-     WHERE c.id = p.id AND p.sent_to_agent_at IS NULL
+     WHERE c.id = p.id AND p.sent_to_agent_at IS NULL AND p.artist_id = ANY($2)
      RETURNING p.artist_id AS "artistId"`,
-    [roundId],
+    [roundId, artistIds],
   );
   return [...new Set(rows.map((r) => r.artistId))];
 }
 
+// 005 FR-006: the check-up is the artist's sent, unapproved changes, so the takeover ends with them (research §3).
+// false when the artist has no open check-up.
+export async function takeOver(client, artistId, userId) {
+  const { rowCount } = await client.query(
+    `UPDATE show_change c SET checkup_by = $2
+     FROM show s JOIN setup st ON st.id = s.setup_id
+     WHERE s.id = c.show_id AND st.artist_id = $1 AND c.sent_to_agent_at IS NOT NULL AND c.agent_approved_at IS NULL`,
+    [artistId, userId],
+  );
+  return rowCount > 0;
+}
+
 // One open check-up per artist (FR-025): its due date counts from the oldest send the agent has not
-// approved, so later sends do not extend it. A deactivated agent counts as none (FR-023).
+// approved, so later sends do not extend it. A deactivated agent counts as none (FR-023), and so does a
+// deactivated employee who took it over (005 FR-007).
 export async function openCheckups(client, artistId = null) {
   const { rows } = await client.query(
     `SELECT a.id, a.name, min(c.sent_to_agent_at) AS "oldestSentAt", count(*)::int AS changes,
-            CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent
+            CASE WHEN ag.id IS NULL THEN NULL ELSE json_build_object('id', ag.id, 'name', ag.name) END AS agent,
+            (SELECT json_build_object('id', u.id, 'name', u.name) FROM app_user u
+             WHERE u.id = max(c.checkup_by) AND u.is_active) AS "takenBy"
      FROM show_change c
      JOIN show s ON s.id = c.show_id
      JOIN setup st ON st.id = s.setup_id

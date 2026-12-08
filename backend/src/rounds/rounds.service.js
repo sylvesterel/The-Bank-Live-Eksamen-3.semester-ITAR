@@ -176,15 +176,12 @@ export async function afterImport(client, { actorUserId, now }) {
   else if (await rounds.quiet(client, round.id)) await closeRound(client, round, 'up_to_date', actorUserId);
 }
 
-// "Send til agenter" approves step 4 (FR-024), also when no artist is ready (analyse L2). The caller
-// sends in the same transaction, under the import lock.
-export async function approveSend(client, actorUserId, now) {
+// "Send til agenter" is step 4 (FR-024): every send needs the step to be approvable, and the one that leaves no
+// artist ready approves it, also when none was (analyse L2, 005 FR-003). The caller holds the import lock.
+export async function sendableRound(client, now) {
   const round = await rounds.active(client, { lock: true });
   if (!round) throw conflict('Der er ingen aktiv runde', ['Der er ingen aktiv runde at sende']);
-  const assignee = await assigneeOf(client);
-  const step = (await view(client, round, now, assignee)).steps.find((s) => s.key === 'send');
+  const step = (await view(client, round, now, await assigneeOf(client))).steps.find((s) => s.key === 'send');
   if (!step.canApprove) throw conflict('Runden kan ikke sendes endnu', step.blockers);
-  await rounds.setStep(client, round.id, 'send', actorUserId);
-  await securityEvents.record(client, 'round_step_approved', { actorUserId });
-  return { roundId: round.id };
+  return round.id;
 }

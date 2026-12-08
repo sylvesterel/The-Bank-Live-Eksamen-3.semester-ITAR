@@ -956,7 +956,16 @@ paths:
 
   /agent-checkups/send:
     post:
-      summary: 'Send til agenter: godkender trin 4 i den aktive runde, også uden klare artister. Alle klare artister får en tjek-up; kun en aktiv agent får mail. En artist uden agent sendes uden mail, og koordinatoren skal vælge en agent, som så får mailen (interne). 409, før trin 3 er godkendt, eller uden ansvarlig koordinator.'
+      summary: 'Send til agenter, trin 4 i den aktive runde. Med agentId sendes kun de klare artister, hvis aktive agent det er (null: dem uden agent); uden sendes alle klare. Den afsendelse, der efterlader ingen klare artister, godkender trinnet, også uden klare artister. Kun en aktiv agent får mail. En artist uden agent sendes uden mail, og koordinatoren skal vælge en agent, som så får mailen (interne). 409, før trin 3 er godkendt, uden ansvarlig koordinator, eller når agenten ingen klare artister har.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                agentId: { type: integer, format: int64, minimum: 1, nullable: true }
       responses:
         '200':
           description: 'De sendte artister; en artist uden aktiv agent står uden agent (assigneeUserId null, missingAgent)'
@@ -975,6 +984,21 @@ paths:
                         artistId: { type: integer, format: int64 }
                         assigneeUserId: { type: integer, format: int64, nullable: true }
                         missingAgent: { type: boolean }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+
+  /agent-checkups/{artistId}/take-over:
+    parameters:
+      - name: artistId
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1, maximum: 9223372036854775807 }
+    post:
+      summary: 'Overtag artistens åbne tjek-up (sendt og ikke godkendt): opgaven bliver den, der overtog, og agenten får ingen mail om den. Næste afsendelse går til agenten igen (ansvarlig koordinator og administratorer). 409 uden åben tjek-up.'
+      responses:
+        '204': { description: Overtaget }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/ErrorWithBlockers' }
@@ -2341,7 +2365,7 @@ components:
           properties:
             id: { type: integer, format: int64 }
             name: { type: string }
-        missingAgent: { type: boolean, description: 'Kun for checkup. Uden agent er opgaven koordinatorens: vælg en agent' }
+        missingAgent: { type: boolean, description: 'Kun for checkup. Uden agent er opgaven koordinatorens: vælg en agent. En overtaget tjek-up er den, der overtog (005 FR-007)' }
         missingProduction: { type: boolean, description: 'Kun for staffing. Uden produktionsansvarlig er opgaven koordinatorens: vælg en (003 FR-015)' }
         overdueCheckups:
           type: array
@@ -2517,7 +2541,7 @@ components:
           description: 'Før afsendelse: artister med ændringer, der ikke er sendt. Efter: artister med ændringer sendt i runden.'
           items:
             type: object
-            required: [artistId, name, state, counts, agent, production, releasedAt, releasedBy, productionAt, productionBy, checkupDueAt, checkupOverdue]
+            required: [artistId, name, state, ready, counts, agent, checkupBy, production, releasedAt, releasedBy, productionAt, productionBy, checkupDueAt, checkupOverdue]
             properties:
               artistId: { type: integer, format: int64 }
               name: { type: string }
@@ -2534,7 +2558,9 @@ components:
                   missing: { type: integer }
                   returned: { type: integer }
                   corrections: { type: integer, description: 'Før afsendelse koordinatorens åbne rettelser, efter agentens' }
+              ready: { type: boolean, description: 'Klar til agenten: intet venter på koordinatoren, og noget er ikke sendt (005 FR-001)' }
               agent: { $ref: '#/components/schemas/UserRef' }
+              checkupBy: { $ref: '#/components/schemas/UserRef' }
               production: { $ref: '#/components/schemas/UserRef' }
               releasedAt: { type: string, format: date-time, nullable: true }
               releasedBy: { $ref: '#/components/schemas/UserRef' }
