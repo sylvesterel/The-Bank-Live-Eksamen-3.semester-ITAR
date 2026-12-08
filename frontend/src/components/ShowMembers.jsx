@@ -16,17 +16,23 @@ function Label({ children }) {
   return <h3 className="border-b border-ink pb-2 text-label text-muted uppercase">{children}</h3>;
 }
 
-// Navn og mail, fordi to freelancere kan hedde det samme.
-function Person({ id, name, email }) {
+// Mailen skiller to freelancere med samme navn ad og står derfor kun under navnet, når navnet går igen på showet;
+// ellers ligger den i title, så hver række er én linje.
+function Person({ id, name, email, twin = false }) {
   return (
     <>
-      <Link to={`/freelancere/${id}`} className="font-medium hover:bg-mint">
+      <Link to={`/freelancere/${id}`} title={email} className="font-medium hover:bg-mint">
         {name}
       </Link>
-      {email && <span className="block text-muted">{email}</span>}
+      {email && twin && <span className="block text-muted">{email}</span>}
     </>
   );
 }
+
+// Svar, der kræver opfølgning, har deres handlinger fremme; på de andre rækker kommer de frem, når musen eller
+// fokus er på rækken, så ti rækker ikke står med tredive links. Uden mus (touch) står de altid.
+const followUp = new Set(['declined', 'awaiting', 'assumed']);
+const tucked = 'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100';
 
 // Et shows freelancere med svar, og det man gør ved dem: registrere "Kan", skifte, fjerne og tilføje. Det samme på
 // showsiden og i bemandingen (002 FR-054, 003 FR-025–027). members har svaret med; run og onDone er kortets, så
@@ -55,10 +61,15 @@ export default function ShowMembers({ show, members, formerDeclines = [], remova
         <Table label="Freelancere på showet" headers={headers}>
           {members.map((m) => (
             <Fragment key={m.freelancerId}>
-              <tr className="align-top">
+              <tr className="group align-top">
                 <td className="whitespace-normal">
-                  <Person id={m.freelancerId} name={m.name} email={m.email} />
-                  {!m.isActive && <Tag look="idle">Deaktiveret</Tag>}
+                  <Person id={m.freelancerId} name={m.name} email={m.email} twin={members.filter((o) => o.name === m.name).length > 1} />
+                  {!m.isActive && (
+                    <>
+                      {' '}
+                      <Tag look="idle">Deaktiveret</Tag>
+                    </>
+                  )}
                 </td>
                 <td>{m.relation}</td>
                 <td>
@@ -72,7 +83,7 @@ export default function ShowMembers({ show, members, formerDeclines = [], remova
                   <MemberAnswer member={m} />
                 </td>
                 <td className="text-right">
-                  <span className="flex justify-end gap-4">
+                  <span className={`flex justify-end gap-4 ${followUp.has(m.state) ? '' : tucked}`}>
                     {/* Fx efter et opkald, uden at spørge freelanceren (003 FR-027) */}
                     {m.state !== 'accepted' && (
                       <button type="button" className={quietLink} onClick={() => accept(m)}>
