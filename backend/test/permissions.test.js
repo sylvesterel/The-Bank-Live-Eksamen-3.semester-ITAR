@@ -53,6 +53,15 @@ const plannedShowImport = async () => {
   const file = showFile();
   return { file, token: (await previewShowImport(file)).token };
 };
+// A show is corrected only in the round's review: here with a new change awaiting the coordinator
+const showInReview = async () => {
+  const show = await createShow();
+  await query(
+    "WITH i AS (INSERT INTO show_import DEFAULT VALUES RETURNING id) INSERT INTO show_change (show_id, import_id, kind) SELECT $1, id, 'new' FROM i",
+    [show.id],
+  );
+  return show;
+};
 const openCorrection = async () => {
   const { id: showId } = await createShow();
   const correction = { showId, field: 'city', systemoneValue: 'Testby', correctedValue: 'Andenby', createdBy: null, applied: false };
@@ -239,7 +248,7 @@ operations.push(
     body: (target) => ({ stage: 'coordinator', artistId: target.artistId, showIds: [] }),
     expect: internal(200),
   },
-  { method: 'POST', path: '/api/shows/:id/corrections', target: createShow, body: () => correction, expect: internal(201) },
+  { method: 'POST', path: '/api/shows/:id/corrections', target: showInReview, body: () => correction, expect: internal(201) },
   { method: 'GET', path: '/api/corrections', expect: internal(200) },
   { method: 'POST', path: '/api/corrections/done', body: () => ({ ids: [999999] }), expect: coordinatorOnly(200) },
   { method: 'POST', path: '/api/corrections/:id/reject', target: openCorrection, body: () => reject, expect: coordinatorOnly(204) },

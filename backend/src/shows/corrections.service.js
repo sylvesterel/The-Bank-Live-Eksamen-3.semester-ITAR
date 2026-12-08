@@ -50,6 +50,8 @@ async function setShowField(client, showId, field, value) {
   if (field === 'setup') await showFreelancers.copyFromSetup(client, [showId]);
 }
 
+// Only inside the week's round: in the review or in an open check-up. A correction anywhere else would change a
+// show no one reviews, and could reach production unseen.
 // checkup comes from the page the correction is made on, not from the show's state (analyse C1). The
 // agent corrects until the coordinator sends the artist on; one made after the agent's approval
 // goes to the coordinator at once, since no approval is left to send it (FR-026).
@@ -60,6 +62,9 @@ export async function create(showId, { field, value, checkup }, actorUserId) {
     if (!show) throw new HttpError(404, 'not_found', 'Showet findes ikke');
     const checkupOf = checkup ? await showChanges.checkupRound(client, showId) : null;
     if (checkup && !checkupOf.open) throw new HttpError(409, 'conflict', 'Showet er ikke i et åbent tjek-up');
+    if (!checkup && !(await showChanges.inReview(client, showId))) {
+      throw new HttpError(409, 'conflict', 'Et show rettes kun i ugerunden: i gennemgangen eller i agentens tjek-up');
+    }
     const correctedValue = await parseValue(client, field, value);
     const open = (await corrections.openForShows(client, [showId])).find((c) => c.field === field);
     // The show may hold an agent's value, so SystemOne's is the open correction's when there is one

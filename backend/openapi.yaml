@@ -801,7 +801,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: 'Ret et felt. Rettelsen står straks på showet og går til "Ret i SystemOne". checkup true er en agentrettelse fra tjek-up (interne).'
+      summary: 'Ret et felt. Rettelsen står straks på showet og går til "Ret i SystemOne". checkup true er en agentrettelse fra tjek-up (interne). Kun i ugerunden: med checkup false skal showet have en ændring, der venter på koordinatoren (gennemgangen), med checkup true et åbent tjek-up; ellers 409.'
       requestBody:
         required: true
         content:

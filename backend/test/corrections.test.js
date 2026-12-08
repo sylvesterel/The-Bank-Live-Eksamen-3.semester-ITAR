@@ -28,6 +28,8 @@ beforeEach(async () => {
   await importFile(csv);
   await query('UPDATE show_change SET coordinator_approved_at = now(), sent_to_agent_at = now(), agent_approved_at = now()');
   await query("UPDATE review_round SET outcome = 'skipped', closed_at = now()");
+  // Kornhuset waits in the round's review, the coordinator's place to correct it
+  await query("UPDATE show_change c SET coordinator_approved_at = NULL, sent_to_agent_at = NULL, agent_approved_at = NULL FROM show s WHERE s.id = c.show_id AND s.venue = 'Kornhuset'");
 });
 
 async function preview(body) {
@@ -52,7 +54,16 @@ const events = (key, actor = employee) =>
   rows(`SELECT count(*)::int AS n FROM security_event e JOIN security_event_type t ON t.id = e.type_id
         WHERE t.key = $1 AND e.actor_user_id = $2`, [key, actor.id]);
 // The show is in an open check-up: its changes are sent and not approved by the agent
-const sendToAgent = (id) => query('UPDATE show_change SET agent_approved_at = NULL WHERE show_id = $1', [id]);
+const sendToAgent = (id) =>
+  query('UPDATE show_change SET coordinator_approved_at = now(), sent_to_agent_at = now(), agent_approved_at = NULL WHERE show_id = $1', [id]);
+
+test('et show uden for ugerunden kan ikke rettes, heller ikke fra Shows', async () => {
+  const engsalen = await showId('Engsalen');
+  const res = await correct(engsalen, 'time_text', '22.00');
+  assert.equal(res.status, 409);
+  assert.match(res.body.error.message, /ugerunden/);
+  assert.deepEqual(await correctionRows(engsalen), []);
+});
 
 test('en koordinatorrettelse står på showet med det samme og giver opgaven "Ret i SystemOne"', async () => {
   const kornhuset = await showId('Kornhuset');

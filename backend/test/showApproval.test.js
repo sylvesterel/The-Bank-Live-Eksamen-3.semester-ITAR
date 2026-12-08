@@ -132,14 +132,14 @@ test('agentgodkendelse giver "Godkendt", også med en åben agentrettelse', asyn
 });
 
 // Without a round it is no part of the agent's check-up: it waits in "Ret i SystemOne"
-test('en koordinatorrettelse på et show i tjek-up står på showet med det samme og venter i "Ret i SystemOne" (C1)', async () => {
+// A show in a check-up is corrected on the check-up page, never from Shows, so the agent sees every change (C1)
+test('et show i tjek-up kan ikke rettes uden om tjek-up', async () => {
   await sendAll();
   const kornhuset = await showId('Kornhuset');
   const body = { field: 'venue', value: 'Kornhuset Vejle', checkup: false };
-  assert.equal((await asEmployee(`/api/shows/${kornhuset}/corrections`, { method: 'POST', body })).status, 201);
+  assert.equal((await asEmployee(`/api/shows/${kornhuset}/corrections`, { method: 'POST', body })).status, 409);
   const { body: show } = await asEmployee(`/api/shows/${kornhuset}`);
-  const [c] = show.corrections;
-  assert.deepEqual([show.venue, c.kind, c.roundId, c.applied], ['Kornhuset Vejle', 'coordinator', null, true]);
+  assert.deepEqual([show.venue, show.corrections], ['Kornhuset', []]);
 });
 
 test('en godkendt "Mangler i SystemOne" giver "Aflyst" og aldrig "Godkendt"', async () => {

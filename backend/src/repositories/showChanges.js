@@ -160,6 +160,18 @@ export async function checkupRound(client, showId) {
   return rows[0];
 }
 
+// The show is in the round's review: a change of it waits for the coordinator, as the review lists it. With an open
+// check-up (checkupRound) these are the only places a show may be corrected, so no correction reaches a show
+// outside the week's round.
+export async function inReview(client, showId) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (SELECT 1 FROM show_change c JOIN show s ON s.id = c.show_id
+       WHERE c.show_id = $1 AND c.coordinator_approved_at IS NULL AND c.agent_approved_at IS NULL AND ${inRound('c', 's')}) AS "inReview"`,
+    [showId],
+  );
+  return rows[0].inReview;
+}
+
 // Whether the correction's round is still open; a closed one (done, skipped, unresolved) has no agent waiting
 const ROUND_OPEN = (p) => `EXISTS (SELECT 1 FROM review_round r WHERE r.id = ${p} AND r.outcome IS NULL)`;
 
