@@ -67,7 +67,8 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.3fr_1fr]">
-      <section className="relative flex min-h-[60vh] flex-col justify-between gap-10 overflow-hidden bg-ink p-10 text-paper motion-reduce:bg-[url(/media/login-poster.jpg)] motion-reduce:bg-cover motion-reduce:bg-center lg:min-h-0">
+      {/* På telefonen er billedet kun en top, så log-ind står synligt uden at rulle; freelanceren kommer fra en mail */}
+      <section className="relative flex flex-col justify-between gap-10 overflow-hidden bg-ink p-10 text-paper motion-reduce:bg-[url(/media/login-poster.jpg)] motion-reduce:bg-cover motion-reduce:bg-center">
         <video
           src="/media/login.mp4"
           poster="/media/login-poster.jpg"
@@ -86,7 +87,7 @@ export default function LoginPage() {
           <p className="mb-5 text-label opacity-80">Iiiinternal since forever</p>
           <Logo className="-ml-10 w-[calc(100%+2.5rem)] lg:w-[min(54vw,calc(100%+2.5rem))]" />
         </div>
-        <footer className="relative flex items-center justify-between gap-4 text-label opacity-80">
+        <footer className="relative hidden items-center justify-between gap-4 text-label opacity-80 lg:flex">
           <span>/00 — Medarbejdere &amp; freelancere</span>
           <span>[ {today} ]</span>
         </footer>
