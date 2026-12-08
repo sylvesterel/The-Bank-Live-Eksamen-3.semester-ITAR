@@ -118,3 +118,10 @@ export const FIELD_KEYS = Object.keys(FIELDS);
 
 // A stored value as display text; null stays null, since an empty value is not a correction
 export const displayValue = (field, value) => (value === null ? null : FIELDS[field].display(value));
+
+// What changed since a freelancer was last asked (show_freelancer.changes), as the mail and their pages show it,
+// in the fields' order. null stays null: the show is new to them.
+export const changeLines = (changes) =>
+  changes
+    ?.map(({ field, from, to }) => ({ field, label: FIELDS[field].label, from: displayValue(field, from), to: displayValue(field, to) }))
+    .sort((x, y) => FIELD_KEYS.indexOf(x.field) - FIELD_KEYS.indexOf(y.field)) ?? null;

@@ -1,6 +1,6 @@
 import { endFor as endLinks } from './answerLinks.js';
 import { lock as lockFreelancer } from './freelancers.js';
-import { ANSWERED, coming, UNSENT } from './staffingRules.js';
+import { ANSWERED, ASK, coming, UNSENT } from './staffingRules.js';
 
 // A freelancer's shows and answers (003). The freelancer id always comes from the session, never input.
 
@@ -10,7 +10,7 @@ export async function myShows(client, freelancerId, today) {
     `SELECT s.id, json_build_object('id', ar.id, 'name', ar.name) AS artist, st.name AS "setupName",
             s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText",
             s.venue, s.city, s.set_length AS "setLength", s.stage, s.notes, m.relation,
-            s.presence = 'cancelled' AS cancelled, m.requested_at AS "requestedAt",
+            s.presence = 'cancelled' AS cancelled, m.requested_at AS "requestedAt", m.changes,
             a.answer, a.reason, a.answered_at AS "answeredAt"
      FROM show_freelancer m
      JOIN show s ON s.id = m.show_id
@@ -75,7 +75,7 @@ export async function saveAnswers(client, freelancerId, showIds, answer, reason)
 export async function acceptFor(client, showId, freelancerId, actorUserId) {
   await lockFreelancer(client, freelancerId);
   await client.query(
-    `UPDATE show_freelancer m SET requested_at = clock_timestamp() FROM show s
+    `UPDATE show_freelancer m SET ${ASK} FROM show s
      WHERE s.id = m.show_id AND m.show_id = $1 AND m.freelancer_user_id = $2 AND ${UNSENT}`,
     [showId, freelancerId],
   );

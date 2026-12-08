@@ -235,7 +235,7 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **FR-009**: Freelancere MUST kun kunne se de shows, de er spurgt til og stadig er på. Listen MUST vise dato, tid, venue, by, artist, setup, relation, setlængde, scene, noter, svarfrist, svar og om showet er aflyst, og MUST aldrig vise honorar eller breakeven (constitution I). Den MUST kunne filtreres på artist.
 - **FR-010**: Freelancere MUST kunne svare "Kan" eller "Kan ikke" for ét eller flere af deres shows i ét svar (højst 500). "Kan ikke" MUST have en begrundelse på 1–500 tegn. Et svar MUST kunne ændres. Serveren MUST afvise hele svaret, hvis et af showene ikke er freelancerens, ikke er spurgt eller er aflyst.
 - **FR-011**: Svarfristen MUST være 3 arbejdsdage efter spørgsmålet, kl. 16:00 dansk tid (som 002 FR-029). En freelancer uden svar efter fristen MUST vises som "Ledig (intet svar)" (constitution I).
-- **FR-012**: Et svar MUST kun gælde det seneste spørgsmål. Spørges freelanceren igen (US3 scenarie 6), står freelanceren som "Afventer svar", og det gamle svar bevares som historik.
+- **FR-012**: Et svar MUST kun gælde det seneste spørgsmål. Spørges freelanceren igen (US3 scenarie 6), står freelanceren som "Afventer svar", og det gamle svar bevares som historik. Mailen, linket og "Mine shows" MUST skelne nye shows fra shows, der er spurgt igen, og for de sidste vise hvilke felter der er ændret siden sidste spørgsmål (gammel → ny værdi), så freelanceren kan svare "Kan ikke" på grund af ændringen.
 
 **Afvisninger**
 

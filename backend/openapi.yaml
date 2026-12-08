@@ -2258,7 +2258,7 @@ components:
     MyShow:
       type: object
       description: 'Et show set af freelanceren. Har aldrig honorar eller breakeven (constitution I)'
-      required: [id, artist, setupName, startDate, endDate, timeText, venue, city, setLength, stage, notes, relation, cancelled, state, reason, answeredAt, dueAt]
+      required: [id, artist, setupName, startDate, endDate, timeText, venue, city, setLength, stage, notes, relation, cancelled, state, reason, answeredAt, dueAt, changes]
       properties:
         id: { type: integer, format: int64 }
         artist:
@@ -2282,6 +2282,18 @@ components:
         reason: { type: string, nullable: true }
         answeredAt: { type: string, format: date-time, nullable: true }
         dueAt: { type: string, format: date-time }
+        changes:
+          type: array
+          nullable: true
+          description: 'null: showet er nyt for freelanceren. Ellers er de spurgt igen (FR-012), og listen er felterne, der er ændret siden sidst (kan være tom)'
+          items:
+            type: object
+            required: [field, label, from, to]
+            properties:
+              field: { $ref: '#/components/schemas/ShowFieldKey' }
+              label: { type: string }
+              from: { type: string, nullable: true }
+              to: { type: string, nullable: true }
     ShowIds:
       type: array
       maxItems: 10000

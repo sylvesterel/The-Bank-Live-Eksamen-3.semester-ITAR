@@ -1,5 +1,5 @@
 import { FREELANCERS_DIFF } from './showFreelancers.js';
-import { ANSWERED, ASKED, coming, UNSENT } from './staffingRules.js';
+import { ANSWERED, ASK, ASKED, coming, UNSENT } from './staffingRules.js';
 
 // Staffing (003). Fragments are built from fixed aliases, never from input: s is the show, m its show_freelancer.
 
@@ -147,11 +147,11 @@ export async function lockToAsk(client, artistId, today) {
 // list and the row lock, so two sends never ask the same freelancer twice.
 export async function request(client, artistId, today, freelancerIds) {
   const { rows } = await client.query(
-    `UPDATE show_freelancer m SET requested_at = clock_timestamp()
+    `UPDATE show_freelancer m SET ${ASK}
      FROM show s, setup st, artist ar, app_user u
      WHERE s.id = m.show_id AND st.id = s.setup_id AND ar.id = st.artist_id AND u.id = m.freelancer_user_id
        AND ${TO_ASK} AND m.freelancer_user_id = ANY($3)
-     RETURNING u.id AS "freelancerId", u.name, u.email, m.relation, ar.name AS "artistName", s.id AS "showId",
+     RETURNING u.id AS "freelancerId", u.name, u.email, m.relation, m.changes, ar.name AS "artistName", s.id AS "showId",
                s.start_date::text AS "startDate", s.end_date::text AS "endDate", s.time_text AS "timeText", s.venue, s.city`,
     [artistId, today, freelancerIds],
   );

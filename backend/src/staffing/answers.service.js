@@ -8,12 +8,13 @@ import * as answers from '../repositories/answers.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
 import * as users from '../repositories/users.js';
+import { changeLines } from '../shows/fields.js';
 import { memberState } from './memberState.js';
 
 // FR-009: the freelancer's own view keeps the last request, so a show handed to production again stays
 // visible with the answer given, until the production manager asks again
 export async function myShows(freelancerId, now = new Date(), client = getPool()) {
-  return (await answers.myShows(client, freelancerId, localToday(now))).map(({ requestedAt, answer, reason, answeredAt, ...show }) => {
+  return (await answers.myShows(client, freelancerId, localToday(now))).map(({ requestedAt, answer, reason, answeredAt, changes, ...show }) => {
     const { state, dueAt } = memberState({ requestedAt, answer, answeredAt }, now);
     const answered = state === 'accepted' || state === 'declined';
     return {
@@ -22,6 +23,7 @@ export async function myShows(freelancerId, now = new Date(), client = getPool()
       reason: state === 'declined' ? reason : null,
       answeredAt: answered ? answeredAt.toISOString() : null,
       dueAt: dueAt.toISOString(),
+      changes: changeLines(changes),
     };
   });
 }
