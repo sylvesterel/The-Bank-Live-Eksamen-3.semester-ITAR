@@ -10,9 +10,11 @@ import { approve } from '../src/shows/changes.service.js';
 import { send } from '../src/shows/checkups.service.js';
 import { applyShowImport } from '../src/shows/import/applyShowImport.js';
 import { previewShowImport } from '../src/shows/import/planShowImport.js';
+import { answer } from '../src/staffing/answers.service.js';
+import * as staffing from '../src/staffing/staffing.service.js';
 
-// The showcase's starting point (make baseline): last week's round ran from upload to production through the
-// real services, so this week opens as an ordinary week. Runs after make clear-db, so every row is the baseline's.
+// The showcase's starting point (make baseline): last week's round ran from upload to production, and the
+// freelancers were asked and answered, all through the real services, so this week opens as an ordinary week. Runs after make clear-db, so every row is the baseline's.
 const file = (name) => readFile(new URL(name, import.meta.url));
 
 async function ensureEmployee(email, name) {
@@ -67,6 +69,25 @@ await approveStep(roundId, 'checkups', {}, coordinatorId);
 await approveStep(roundId, 'agentCorrections', {}, coordinatorId);
 await approveStep(roundId, 'production', {}, coordinatorId);
 
+// Production approves and sends every artist; every freelancer answers, one in twenty "Kan ikke"
+for (const { id } of artists) {
+  const toApprove = (await staffing.get(id)).shows.filter((s) => s.state === 'approve');
+  if (!toApprove.length) continue;
+  await staffing.approve(id, toApprove.map(({ id: showId, productionAt }) => ({ id: showId, productionAt })), productionId);
+  await staffing.send(id, null, productionId);
+}
+const REASONS = ['Jeg spiller med et andet band den dag', 'Jeg er på ferie', 'Familiebegivenhed', 'Syg, beklager'];
+const { rows: asked } = await query(
+  'SELECT freelancer_user_id AS "freelancerId", show_id AS "showId" FROM show_freelancer WHERE requested_at IS NOT NULL ORDER BY 1, 2',
+);
+const declined = asked.filter((_, i) => i % 20 === 7);
+for (const [freelancerId, rows] of Map.groupBy(asked, (a) => a.freelancerId)) {
+  const no = rows.filter((r) => declined.includes(r)).map((r) => r.showId);
+  const yes = rows.filter((r) => !declined.includes(r)).map((r) => r.showId);
+  if (yes.length) await answer(freelancerId, { showIds: yes, answer: 'accepted' });
+  if (no.length) await answer(freelancerId, { showIds: no, answer: 'declined', reason: REASONS[freelancerId % REASONS.length] });
+}
+
 await shiftBackAWeek(since);
 await getPool().end();
-console.log(`Baseline klar: ${artists.length} artister, runde ${roundId} afsluttet i sidste uge`);
+console.log(`Baseline klar: ${artists.length} artister, runde ${roundId} afsluttet, ${asked.length} svar (${declined.length} kan ikke)`);
