@@ -48,7 +48,7 @@ Ingen. Ingen migration og ingen nye dependencies (data-model.md).
 
 **Independent Test**: Spec US2.
 
-- [ ] T020 [US2] Backend: `GET /shows` får valgfri `from` og `to` (format date) i `backend/openapi.yaml`; `backend/src/shows/shows.service.js` indsnævrer `period(name)` med dem (senest af `from`'erne, tidligst af `to`'erne); `backend/src/repositories/shows.js` `list` får `to` som `s.start_date <= to`. Test i `backend/test/clarificationMeeting.test.js`: tre shows i 2027 og 2028, `from=2027-05-01&to=2027-09-30` giver kun sommerens.
+- [X] T020 [US2] Backend: `GET /shows` får valgfri `from` og `to` (format date) i `backend/openapi.yaml`; `backend/src/shows/shows.service.js` indsnævrer `period(name)` med dem (senest af `from`'erne, tidligst af `to`'erne); `backend/src/repositories/shows.js` `list` får `to` som `s.start_date <= to`. Test i `backend/test/clarificationMeeting.test.js`: tre shows i 2027 og 2028, `from=2027-05-01&to=2027-09-30` giver kun sommerens.
 - [ ] T021 [P] [US2] `frontend/src/pages/ShowsPage.jsx`: `PeriodSelect` sætter `fra`/`til`, som sendes som `from`/`to` (som svar-matrixens `usePaged`-parametre). `frontend/src/pages/StaffingAnswersPage.jsx`: `PeriodSelect` ved siden af "Fra" og "Til", som den udfylder.
 - [ ] T022 [P] [US2] Importens forhåndsvisning: `PeriodSelect` filtrerer de viste rækker i `frontend/src/components/ImportChanges.jsx` og `frontend/src/pages/ShowImportPage.jsx` (mulige match og ændringer). Et flueben "Med i runden" over listen sætter eller fjerner alle viste rækkers nøgler i `excluded` på én gang; slået fra, når filtret ikke rammer noget. Filteret i egen komponent, så `ShowImportPage.jsx` ikke vokser over ca. 200 linjer.
 

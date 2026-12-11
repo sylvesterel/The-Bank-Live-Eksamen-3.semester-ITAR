@@ -565,6 +565,16 @@ paths:
           description: 'Kun shows med en ændring, der venter, eller som agenten stadig kan rette (gennemgang og tjek-up)'
           schema: { type: string, enum: ['true'] }
         - $ref: '#/components/parameters/Period'
+        - name: from
+          in: query
+          required: false
+          description: 'Første startdato; indsnævrer perioden (006 FR-003)'
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          description: 'Sidste startdato, inklusiv; indsnævrer perioden (006 FR-003)'
+          schema: { type: string, format: date }
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'

@@ -32,8 +32,12 @@ function period(name = 'coming', now) {
   return { coming: { from: today }, past: { before: today, newestFirst: true }, all: {} }[name];
 }
 
-export async function list({ period: name, ...filter }, now = new Date()) {
-  const { items, total } = await shows.list(getPool(), { ...filter, ...period(name, now) });
+// 006 FR-003: from and to narrow the period, so "past" in a summer is still only the summer's past shows.
+// ISO dates compare as text.
+export async function list({ period: name, from, to, ...filter }, now = new Date()) {
+  const p = period(name, now);
+  const later = [p.from, from].filter(Boolean).sort().at(-1) ?? null;
+  const { items, total } = await shows.list(getPool(), { ...filter, ...p, from: later, to });
   return { items: items.map(toShow), total };
 }
 

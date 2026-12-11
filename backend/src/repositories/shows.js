@@ -129,14 +129,14 @@ const startsIn = (from, before) => `(${from}::date IS NULL OR ${coming(from)}) A
 const order = (newestFirst) => (newestFirst ? 'ORDER BY s.start_date DESC, s.time_text DESC, s.id DESC' : 'ORDER BY s.start_date, s.time_text, s.id');
 
 // pending: only shows with an open change, which is all the coordinator's review and the agent's check-up read
-export async function list(client, { artistId = null, freelancersEdited = false, pending = false, from = null, before = null, q = null, newestFirst = false, limit, offset }) {
+export async function list(client, { artistId = null, freelancersEdited = false, pending = false, from = null, before = null, to = null, q = null, newestFirst = false, limit, offset }) {
   const { rows } = await client.query(
     `${selectList(`${TOTAL},`)}
      WHERE ($1::bigint IS NULL OR a.id = $1) AND (NOT $2 OR s.freelancers_edited_at IS NOT NULL)
-       AND ${startsIn('$3', '$4')} AND ${showSearch('$5')}
+       AND ${startsIn('$3', '$4')} AND ($9::date IS NULL OR s.start_date <= $9) AND ${showSearch('$5')}
        AND (NOT $8 OR EXISTS (SELECT 1 FROM show_change c WHERE c.show_id = s.id AND ${OPEN_CHANGE}))
      ${order(newestFirst)} LIMIT $6 OFFSET $7`,
-    [artistId, freelancersEdited, from, before, likePattern(q), limit, offset, pending],
+    [artistId, freelancersEdited, from, before, likePattern(q), limit, offset, pending, to],
   );
   return page(rows);
 }
