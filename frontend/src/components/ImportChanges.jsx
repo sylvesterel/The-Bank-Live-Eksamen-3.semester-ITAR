@@ -80,7 +80,7 @@ function ArtistChanges({ name, items, excluded, onToggle }) {
               <InRound item={i} excluded={excluded} onToggle={onToggle} />
             </td>
             <td>
-              <Badges show={{ badges: [i.key] }} />
+              <Badges show={{ tags: [{ key: i.key, label: changeKinds[i.key].badge }] }} />
             </td>
             <td className="text-muted">{i.row ?? '–'}</td>
             <td className="whitespace-nowrap">
