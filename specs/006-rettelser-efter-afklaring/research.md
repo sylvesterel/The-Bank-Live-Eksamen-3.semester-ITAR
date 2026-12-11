@@ -20,7 +20,7 @@ Kun beslutninger, som koden ikke selv viser. Ingen nye dependencies.
 
 ## 3. Mærkerne afledes ét sted i backend
 
-**Beslutning**: `changeTags(changes)` i `backend/src/shows/changeTags.js` tager ændringer som `{ kind?, field, from, to }` (eller `null` for et nyt show) og giver mærker som `{ key, label }` i fast rækkefølge: `new` "Ny dato", `day` "Ændret dag" (startdato), `timeConfirmed` "Bekræftet tid" (tid fra tom eller uden klokkeslæt til et klokkeslæt), `time` "Ændret tid", `changed` "Ændret" (alle andre felter), `missing` "Mangler" og `returned` "Tilbage". Shows får `tags` i stedet for `badges`, og freelancerens shows får `tags`. Mailens mærke er det første mærke.
+**Beslutning**: `changeTags(changes)` i `backend/src/shows/changeTags.js` tager ændringer som `{ kind?, field, from, to }` (eller `null` for et nyt show) og giver mærker som `{ key, label }` i fast rækkefølge: `new` "Ny dato", `day` "Ændret dag" (startdato), `timeConfirmed` "Bekræftet tid" (tid fra tom eller uden klokkeslæt til et klokkeslæt), `time` "Ændret tid", `changed` "Ændret" (alle andre felter), `missing` "Mangler" og `returned` "Tilbage". Shows får `tags` i stedet for `badges`, og freelancerens shows får `tags`. Mails og print viser alle mærker.
 
 **Hvorfor**: Reglen og teksterne bruges både i API'et og i mails, så de hører til i backend. Frontend viser bare `label` og vælger stil efter `key`. Et klokkeslæt genkendes som `H:MM` eller `H.MM`. "TBA", "Afventer" og tom tekst er ikke et klokkeslæt.
 

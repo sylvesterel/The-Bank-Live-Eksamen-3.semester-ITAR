@@ -15,4 +15,6 @@ Kontrakten står i `backend/openapi.yaml`, som er eneste kilde til validering. H
 
 `Tag` er `{ key: 'new' \| 'day' \| 'timeConfirmed' \| 'time' \| 'changed' \| 'missing' \| 'returned', label: string }`.
 
-Mails til freelancere viser det første mærke i stedet for "Ny" eller "Ændret" (research §3).
+Mails til freelancere viser alle showets mærker i stedet for "Ny" eller "Ændret" (research §3).
+
+`POST /show-imports/preview`: hvert punkt i `changes` har `tags`, og `changed` og `returned` har `startDate`, den dato showet får (review efter implementering).

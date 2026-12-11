@@ -18,6 +18,18 @@
 - Q: Hvor kommer en tour fra? → A: Tour er en helt ny funktion og tages ikke med nu. Filtreringen er på år og sæson.
 - Q: Skal der sendes SMS, og skal freelancere have notifikationsindstillinger? → A: Nej, ingen af delene tages med nu.
 
+### Session 2026-12-11 (3): Review efter implementering
+
+Uafhængigt review af koden og klik i browseren. Rettet ved rodårsagen:
+
+- **Importens periodefilter** placerede et flyttet show efter sin gamle dato, så "fravælg alle viste" ramte forkert. → A: Forhåndsvisningen sender den dato, showet får.
+- **Forhåndsvisningens mærker** var de gamle "Ny" og "Ændret" fra en kopi i frontend. → A: Forhåndsvisningen får sine mærker fra samme regel som resten (`changeTags.js`).
+- **Mails og print** viste kun første mærke. → A: Alle mærker vises.
+- **Et flyttet show** fik både "Ændret dag" og "Ændret", fordi slutdatoen flytter med. → A: Slutdatoen hører til "Ændret dag", når startdatoen også er ændret.
+- **Et uafgjort match** kunne skjules af periodefiltret og blokere importen usynligt. → A: Uafgjorte match står altid.
+- **"Dobbeltbooket"** viste kun den anden artist i `title`. → A: Artisten står synligt.
+- **Rækkens tal** så tomme ud for et show, der ikke var sendt. → A: "Ikke spurgt" tælles med.
+
 ### Session 2026-12-11 (2): Plan
 
 Valgt under planlægningen ud fra koden og constitution (research.md):
@@ -119,11 +131,11 @@ Agenten melder showet som et "Manglende show" (constitution I: Back Office opret
 
 ### Functional Requirements
 
-- **FR-001**: En artists bemanding MUST vise hvert show som én række, der er sammenfoldet som standard, med dato, ugedag, tid, by, venue, bemandingsstatus og antal svar (Kan, Kan ikke, mangler svar). En udfoldet række MUST have alle bemandingens handlinger fra i dag.
+- **FR-001**: En artists bemanding MUST vise hvert show som én række, der er sammenfoldet som standard, med dato, ugedag, tid, by, venue, bemandingsstatus og antal svar (Kan, Kan ikke, mangler svar og ikke spurgt). En udfoldet række MUST have alle bemandingens handlinger fra i dag.
 - **FR-002**: Rækkerne MUST kunne foldes ud og sammen én ad gangen og alle på én gang. Et link til et bestemt show MUST åbne siden med det show foldet ud.
 - **FR-003**: Importens forhåndsvisning, showlisten, svar-matrixen og en artists bemanding MUST kunne filtreres på år og sæson (Sommer = startdato 1.5.–30.9., Vinter = 1.10.–30.4. hen over nytår). Filtre MUST stå i URL'en.
 - **FR-004**: Importens forhåndsvisning MUST kunne tage alle viste shows ud af runden med ét flueben. Kun de viste shows påvirkes.
-- **FR-005**: Shows MUST vise mærkerne "Ny dato" (nyt show), "Ændret dag" (startdato ændret), "Bekræftet tid" (tid fra tom eller ikke-klokkeslæt til klokkeslæt) og "Ændret tid" (klokkeslæt til andet klokkeslæt) overalt, hvor ændringsmærker vises i dag, også i mails og print. Mærkerne afledes af ændringerne; ingen sætter dem i hånden.
+- **FR-005**: Shows MUST vise mærkerne "Ny dato" (nyt show), "Ændret dag" (startdato ændret; en slutdato, der flytter med, hører til), "Bekræftet tid" (tid fra tom eller ikke-klokkeslæt til klokkeslæt) og "Ændret tid" (enhver anden ændring af tiden) overalt, hvor ændringsmærker vises i dag, også i importens forhåndsvisning, mails og print, og alle et shows mærker vises. Mærkerne afledes af ændringerne; ingen sætter dem i hånden.
 - **FR-006**: Agenten for en artist MUST kunne melde et manglende show for artisten, som den ansvarlige koordinator og administratorer kan i dag. Back Office MUST aldrig oprette showet selv; det kommer ind med importen, som lukker meldingen.
 - **FR-007**: Åbne meldinger MUST stå i artistens tourplan på artistsiden og i tjek-up'en, markeret "Ikke i SystemOne endnu".
 - **FR-008**: Svar-matrixens søgning MUST også finde freelancernes navne, så en freelancers shows kan ses på tværs af artister med freelanceren fremhævet. En freelancer på to shows med overlappende datoer, som de ikke har sagt nej til, MUST markeres "Dobbeltbooket" med den anden artist i matrixen og på bemandingen.
