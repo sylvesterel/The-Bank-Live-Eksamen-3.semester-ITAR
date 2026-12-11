@@ -59,6 +59,14 @@
 - Q: Kan man ændre freelancerne på et enkelt show? → A: Ja, tilføje og fjerne. Et manuelt ændret show må ikke masseopdateres fra artisten; artistsiden viser antallet med et link til et filter på showlisten (FR-054).
 - Q: Hvordan skal gennemgang, rettelser og tjek-up fokuseres? → A: Listen viser kun det, der er ændret, panelet viser resten, artist og setup vælges i en dropdown, og agenten ser sin fremdrift (FR-051, FR-052). Menuen grupperes i Arbejde, Data og Administration (FR-053).
 
+### Session 2026-12-11: Efterdokumentation af runde-og-ui
+
+Byggedes 05.12 i branchen `runde-og-ui` (PR #5) efter feedback fra en klikgennemgang, uden at spec'en blev opdateret først. Kravene er skrevet ind her bagefter ud fra koden, så spec og kode stemmer.
+
+- Q: Hvad sker der, når der uploades et nyt udtræk, mens ugens runde er i gang? → A: Runden er låst, så snart trin 1 er godkendt. Et nyt udtræk kræver, at koordinatoren vælger "Start ugens runde forfra", som nulstiller trin 1–3 og godkendelserne, der ikke er sendt. Det, der er sendt til agenter, kører videre (FR-055).
+- Q: Hvordan kommer et show med, som koordinatoren ved findes, men som mangler i udtrækket? → A: Koordinatoren melder det som et "Manglende show" under "Ret i SystemOne". Back Office opretter ikke showet (constitution I); en åben melding lader et nyt udtræk opdatere den låste runde uden at starte forfra, og importen lukker meldingen, når showet kommer (FR-056).
+- Q: Kan et show importeres uden at blive sendt ud? → A: Ja. Ved importen kan hvert show tages ud af runden ("Med i ugens runde"). Det importeres som altid, men står "Sendes ikke ud" og kan tages med igen på showsiden (FR-057).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Koordinator importerer shows uden dubletter (Priority: P1)
@@ -256,6 +264,8 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - En rettelse er forkert, eller agenten og koordinatoren er uenige. Den afvises med en begrundelse (FR-019) og hænger ikke.
 - Koordinatoren er uenig i en agentrettelse, som allerede står på showet. Den afvises med en begrundelse, og showet får værdien fra SystemOne igen (FR-019).
 - En import indeholder allerede den rettede værdi, før koordinatoren har bekræftet rettelsen (nogen har rettet i SystemOne). Rettelsen lukkes automatisk.
+- Et udtræk uploades, mens ugens runde er låst, og der er intet åbent manglende show. Importen afvises (409) med besked om at starte runden forfra.
+- Et show tages med i runden igen, efter trin 2 er godkendt. Har showet ændringer, går runden tilbage til trin 2.
 
 ## Requirements *(mandatory)*
 
@@ -362,6 +372,9 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - **FR-052**: Agentens tjek-up MUST vise fremdriften over agentens tjek-ups i de åbne runder ("2 af 5 godkendt") med tekst og form, så den kan læses uden farvesyn. "Godkend og næste" bevares.
 - **FR-053**: Hovedmenuen MUST være grupperet i Arbejde (Overblik, Opgaver, Ugens runde), Data (Shows, Artister, Freelancere) og Administration (kun administratorer). Opgaver viser antallet af brugerens åbne opgaver og markerer med alert-farven, når en af dem er overskredet.
 - **FR-054**: Interne MUST kunne tilføje en aktiv freelancer (med relation) til et enkelt show og fjerne en freelancer fra det. Showet markeres så som manuelt ændret med hvem og hvornår. Artistens masseopdatering MUST springe manuelt ændrede shows over. Artistsiden viser, hvor mange kommende shows der er manuelt ændret, med et link til showlisten filtreret på dem. Showets egen opdatering til setuppet er tilladt, men kræver en bekræftelse og fjerner markeringen. Det gør et skift af setup også.
+- **FR-055**: Når trin 1 i ugens runde er godkendt, MUST runden være låst for nye udtræk. Importsiden MUST tilbyde "Start ugens runde forfra", som nulstiller trin 1–3 og de godkendelser, der ikke er sendt til agenter. Det, der er sendt, kører videre i sin egen runde. Uden valget MUST serveren afvise importen (409). At starte forfra logges med hvem og hvornår.
+- **FR-056**: Den ansvarlige koordinator og administratorer MUST kunne melde et manglende show for en artist (startdato, og valgfrit venue, by og note) under "Ret i SystemOne" og lukke en melding uden import. Back Office MUST aldrig oprette showet selv. Mens en melding er åben, MUST en import kunne opdatere en låst runde uden at starte forfra; godkendelserne beholdes, og nye ændringer sender runden tilbage til trin 2. En import, der opretter et show for artisten på datoen, MUST lukke meldingen. Melding og lukning logges med hvem og hvornår.
+- **FR-057**: Importens forhåndsvisning MUST kunne tage hvert nyt eller ændret show ud af runden ("Med i ugens runde"), også et løst muligt match. Showet importeres som altid, men dets ændringer gennemgås ikke og sendes ikke til agenten, og showlisten og showsiden viser "Sendes ikke ud". Interne MUST kunne tage showet med igen på showsiden; har det ændringer, og er trin 2 godkendt, går runden tilbage til trin 2. Begge dele logges med hvem og hvornår.
 
 **Adgang og sikkerhed**
 
@@ -382,6 +395,9 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 | Se og løse opgaver (egne og kollegers) | Ja | Ja | Nej |
 | Vælge agent for en artist | Ja | Ja | Nej |
 | Vælge ansvarlig koordinator (indstillinger) | Ja | Nej | Nej |
+| Starte ugens runde forfra ved import | Ja | Ja | Nej |
+| Melde og lukke et manglende show | Ja | Kun den ansvarlige koordinator | Nej |
+| Tage et show ud af runden og med igen | Ja | Ja | Nej |
 
 ### Key Entities *(include if feature involves data)*
 
@@ -393,6 +409,8 @@ Et trin kan først godkendes, når dets betingelse er opfyldt, og det næste tri
 - **Opgave**: Noget en medarbejder skal gøre: type (ugens runde, tjek-up, ret i SystemOne uden for en runde), ansvarlig (en medarbejder, eller administratorerne når ingen koordinator er valgt), frist og for tjek-up den artist, den gælder. Kun runden har gemt tilstand. De andre findes, så længe der er noget at gøre.
 - **Artist** (udvidet): Har nu højst én ansvarlig agent (medarbejder).
 - **Indstilling**: Den ansvarlige koordinator. Findes præcis ét sted.
+- **Manglende show**: En melding om et show, der skal oprettes i SystemOne: artist, startdato, venue, by, note, hvem der meldte hvornår, og hvordan den blev lukket (af en import eller i hånden), af hvem og hvornår. Ikke et show.
+- **Show** (udvidet): Kan være taget ud af runden, med hvem og hvornår.
 
 ## Success Criteria *(mandatory)*
 

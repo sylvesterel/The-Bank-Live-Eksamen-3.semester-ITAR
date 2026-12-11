@@ -285,3 +285,35 @@ Showets egen kopi af setuppets freelancere. Samme form, CHECK og kaskade som `se
 | "Opdatér freelancere" per artist (kommende shows) | Kopieres fra setuppet, og låsen nulstilles. Manuelt ændrede shows og shows, der allerede er som setuppet, røres ikke |
 | "Opdatér freelancere" per show | Kopieres fra setuppet, og låsen og den manuelle markering nulstilles (bekræftes, når showet er manuelt ændret) |
 | "Send til agenter" | Showene med ændringer sendt i runden låses (`show.freelancers_locked_at/_by`). Listen ændres ikke |
+
+## Udvidelse: Låst runde, manglende shows og shows uden for runden (migrationer `008_round_restart.sql`, `009_missing_shows.sql`, `010_send_excluded.sql`)
+
+Efterdokumenteret 11.12 (spec, session 2026-12-11).
+
+### `missing_show`
+
+En melding om et show, som udtrækket mangler. Kun en anmodning: showet kommer ind med importen (constitution I).
+
+| Kolonne | Type | Regler |
+|---------|------|--------|
+| `id` | `bigint` PK identity | |
+| `artist_id` | `bigint` | NOT NULL FK → `artist(id)` ON DELETE CASCADE |
+| `start_date` | `date` | NOT NULL |
+| `venue`, `city`, `note` | `text` | NULL, ≤ 300, 200 og 500 |
+| `created_by`, `created_at` | | Hvem og hvornår |
+| `resolution` | `text` | NULL, `'import'` eller `'cancelled'` |
+| `resolved_by`, `resolved_at` | | `CHECK ((resolution IS NULL) = (resolved_at IS NULL))` |
+
+En import, der opretter et show for artisten på datoen, sætter `resolution = 'import'`.
+
+### Nye kolonner på `show`
+
+`send_excluded_at`, `send_excluded_by`: showet er taget ud af runden ved importen. `CHECK (send_excluded_by IS NULL OR send_excluded_at IS NOT NULL)`.
+
+### Låst runde
+
+Ingen ny kolonne: runden er låst, når trin 1 (`upload`) er godkendt. Importen har tre udfald under import-låsen: ingen låst runde (som før), `restart` (trin 1–3 og ikke-sendte godkendelser nulstilles) og `update` (kun med en åben melding; godkendelser beholdes, og en gennemgået runde går tilbage til trin 2).
+
+### `security_event_type` (udvidet)
+
+`round_restarted` (24), `missing_show_reported` (25), `missing_show_closed` (26), `show_send_excluded` (27), `show_send_included` (28).
