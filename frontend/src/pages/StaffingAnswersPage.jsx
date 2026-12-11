@@ -64,7 +64,7 @@ function Matrix() {
         <PeriodSelect from={filter('fra')} to={filter('til')} onChange={({ from, to }) => setFilters({ fra: from, til: to })} />
         <Field label="Fra" type="date" {...select('fra')} />
         <Field label="Til" type="date" {...select('til')} />
-        <SearchField label="Søg" value={filter('q')} onChange={(text) => setFilter('q', text)} placeholder="Artist, setup, venue, by" />
+        <SearchField label="Søg" value={filter('q')} onChange={(text) => setFilter('q', text)} placeholder="Artist, setup, venue, by, freelancer" />
       </div>
       <ErrorText>{backwards ? '"Til" er før "Fra", så ingen shows kan passe. Ret en af datoerne.' : error}</ErrorText>
       {shows === null && !error && <p className="text-muted normal-case">Henter shows …</p>}
