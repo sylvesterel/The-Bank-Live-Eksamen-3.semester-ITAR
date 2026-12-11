@@ -6,6 +6,14 @@ export const PAGE_SIZE = 50;
 
 // En lang liste hentes én side ad gangen fra serveren (004 FR-008). Filtre og side står i URL'en, så de overlever et
 // klik ind og tilbage, og et link kan deles. filters er [URL-parameter, API-parameter]; kun dem med en værdi sendes.
+// Skriver flere filtre i én URL; et tomt filter fjernes, så URL'en kun bærer det valgte
+export function writeParams(params, values) {
+  for (const [param, value] of Object.entries(values)) {
+    if (value) params.set(param, value);
+    else params.delete(param);
+  }
+}
+
 export default function usePaged(path, filters = [], { size = PAGE_SIZE } = {}) {
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get('side')) || 1);
@@ -34,10 +42,7 @@ export default function usePaged(path, filters = [], { size = PAGE_SIZE } = {}) 
   const setFilters = (values) =>
     setParams(
       (p) => {
-        for (const [param, value] of Object.entries(values)) {
-          if (value) p.set(param, value);
-          else p.delete(param);
-        }
+        writeParams(p, values);
         p.delete('side');
         return p;
       },

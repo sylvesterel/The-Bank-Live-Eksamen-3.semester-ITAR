@@ -16,6 +16,7 @@ import Tabs from '../components/Tabs.jsx';
 import { plural } from '../format.js';
 import { inRange } from '../periods.js';
 import useList from '../useList.js';
+import { writeParams } from '../usePaged.js';
 
 // "Kræver handling" er det, der venter på den produktionsansvarlige, med afløserne først, fordi en freelancer har sagt
 // nej. Valget står i URL'en, så det overlever navigation (002 FR-045).
@@ -60,10 +61,7 @@ export default function StaffingPage() {
   function setFilters(values) {
     setCount(CHUNK);
     setParams((p) => {
-      for (const [param, value] of Object.entries(values)) {
-        if (value) p.set(param, value);
-        else p.delete(param);
-      }
+      writeParams(p, values);
       return p;
     });
   }

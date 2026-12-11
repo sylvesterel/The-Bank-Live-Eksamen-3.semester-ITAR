@@ -42,14 +42,15 @@ export function MemberAnswer({ member: m }) {
 }
 
 // Dobbeltbooket (006 FR-008): også på et show hos en anden artist på samme tid, uden et nej til nogen af dem. Stille,
-// fordi det ikke nødvendigvis er en fejl (fx to korte jobs samme dag); artisterne står i title og for skærmlæsere.
+// fordi det ikke nødvendigvis er en fejl (fx to korte jobs samme dag).
 export function DoubleBooked({ alsoOn }) {
   if (!alsoOn?.length) return null;
   const others = alsoOn.join(', ');
   return (
     <span title={`Også på et show samtidig hos ${others}`}>
       <Tag look="ready" glyph="!">
-        Dobbeltbooket<span className="sr-only"> med {others}</span>
+        {/* Den anden artist står synligt, så det kan ses på en telefon uden title (006 US5) */}
+        Dobbeltbooket · {others}
       </Tag>
     </span>
   );

@@ -4,8 +4,9 @@ import { answerLabel, missingAnswer } from './AnswerState.jsx';
 import { quietLink } from './Button.jsx';
 import { showAnchor, StaffingState } from './StaffingShow.jsx';
 
-// Svarene som tre tal, så en hel sommer kan overskues uden at folde noget ud (006 US1). En deaktiveret freelancer
-// tæller ikke med, som i svar-matrixen.
+// Svarene som tal, så en hel sommer kan overskues uden at folde noget ud (006 US1). "Ikke spurgt" står med, så et
+// show, der endnu ikke er sendt, ikke ligner et show uden folk. En deaktiveret freelancer tæller ikke med, som i
+// svar-matrixen.
 function answerCounts(members) {
   const active = members.filter((m) => m.isActive);
   const count = (test) => active.filter(test).length;
@@ -13,6 +14,7 @@ function answerCounts(members) {
     [answerLabel('accepted'), count((m) => m.state === 'accepted')],
     [answerLabel('declined'), count((m) => m.state === 'declined')],
     [missingAnswer.label, count((m) => missingAnswer.states.has(m.state))],
+    [answerLabel('unsent'), count((m) => m.state === 'unsent')],
   ];
 }
 
