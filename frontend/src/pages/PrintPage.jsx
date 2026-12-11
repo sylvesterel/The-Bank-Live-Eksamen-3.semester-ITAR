@@ -47,10 +47,16 @@ function changedFields(show) {
 
 function Row({ show }) {
   const changed = changedFields(show);
-  const mark = show.tags[0];
   return (
     <tr className="break-inside-avoid">
-      <td className={`px-1 whitespace-nowrap ${mark?.key === 'new' ? 'bg-mint' : mark ? 'border border-ink' : ''}`}>{mark?.label}</td>
+      {/* Alle mærker, så et show med ny dag og ny tid siger begge dele på papiret (006 FR-005) */}
+      <td className="px-1 align-top whitespace-nowrap">
+        {show.tags.map((t) => (
+          <span key={t.key} className={`mb-0.5 block px-1 ${t.key === 'new' ? 'bg-mint' : 'border border-ink'}`}>
+            {t.label}
+          </span>
+        ))}
+      </td>
       {columns.map(({ label, fields = [], cell, className = '' }) => (
         <td key={label} className={`bg-soft px-2 py-1 ${className} ${fields.some((f) => changed.has(f)) ? 'font-bold underline' : ''}`}>
           {cell(show)}
