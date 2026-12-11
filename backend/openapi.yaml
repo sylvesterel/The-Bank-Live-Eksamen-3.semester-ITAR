@@ -1920,16 +1920,26 @@ components:
           type: object
           required: [new, changed, missing, returned, newSetups]
           properties:
-            new: { type: array, items: { $ref: '#/components/schemas/Row' } }
+            new:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/Row'
+                  - type: object
+                    required: [tags]
+                    properties:
+                      tags: { type: array, items: { $ref: '#/components/schemas/Tag' } }
             changed:
               type: array
               items:
                 type: object
-                required: [row, showId, show, fields]
+                required: [row, showId, show, fields, startDate, tags]
                 properties:
                   row: { type: integer }
                   showId: { type: integer, format: int64 }
                   show: { $ref: '#/components/schemas/ShowRef' }
+                  startDate: { type: string, format: date, description: 'Rækkens startdato, som showet får (006 FR-003)' }
+                  tags: { type: array, items: { $ref: '#/components/schemas/Tag' } }
                   fields:
                     type: array
                     items:
@@ -1940,15 +1950,25 @@ components:
                         label: { type: string, description: Dansk label }
                         from: { type: string, description: Visningstekst }
                         to: { type: string, description: Visningstekst }
-            missing: { type: array, items: { $ref: '#/components/schemas/ShowRef' } }
+            missing:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/ShowRef'
+                  - type: object
+                    required: [tags]
+                    properties:
+                      tags: { type: array, items: { $ref: '#/components/schemas/Tag' } }
             returned:
               type: array
               items:
                 type: object
-                required: [row, show]
+                required: [row, show, startDate, tags]
                 properties:
                   row: { type: integer }
                   show: { $ref: '#/components/schemas/ShowRef' }
+                  startDate: { type: string, format: date, description: 'Rækkens startdato, som showet får (006 FR-003)' }
+                  tags: { type: array, items: { $ref: '#/components/schemas/Tag' } }
             newSetups: { type: array, items: { type: string, description: SystemOne-navn } }
         possible:
           type: array

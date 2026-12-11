@@ -1,4 +1,5 @@
 import { parseSystemoneName } from '../../artists/systemoneName.js';
+import { changeTags } from '../changeTags.js';
 import { FIELD_KEYS, FIELDS } from '../fields.js';
 
 // Row and ShowRef in openapi.yaml: the same few fields, so the page can show both alike. The names are
@@ -39,23 +40,25 @@ export function diffPair(row, show, pending = [], quiet = []) {
   return { diffs, absorbedBy };
 }
 
+// Each item carries the marks the app shows (006 FR-005) and, for a matched row, the start date it gets, so the
+// preview's period filter places a moved show by its new date
 export function describe({ pairs, newRows, missing }, pendingByShow, newSetups) {
   const changed = [];
   const returned = [];
   for (const { row, show, quiet } of [...pairs].sort((a, b) => a.row.row - b.row.row)) {
     if (show.presence === 'cancelled') {
-      returned.push({ row: row.row, show: showRef(show) });
+      returned.push({ row: row.row, show: showRef(show), startDate: row.start_date, tags: changeTags([{ kind: 'returned' }]) });
       continue;
     }
     const fields = diffPair(row, show, pendingByShow.get(show.id), quiet)
       .diffs.filter((d) => !d.revert && !d.quiet)
       .map(({ field, label, from, to }) => ({ field, label, from, to }));
-    if (fields.length) changed.push({ row: row.row, showId: show.id, show: showRef(show), fields });
+    if (fields.length) changed.push({ row: row.row, showId: show.id, show: showRef(show), fields, startDate: row.start_date, tags: changeTags(fields) });
   }
   return {
-    new: [...newRows].sort((a, b) => a.row - b.row).map(rowRef),
+    new: [...newRows].sort((a, b) => a.row - b.row).map((r) => ({ ...rowRef(r), tags: changeTags(null) })),
     changed,
-    missing: [...missing].sort((a, b) => a.id - b.id).map(showRef),
+    missing: [...missing].sort((a, b) => a.id - b.id).map((s) => ({ ...showRef(s), tags: changeTags([{ kind: 'missing' }]) })),
     returned,
     newSetups,
   };

@@ -81,6 +81,7 @@ test('preview af .csv og .xlsx giver samme plan og ændrer intet', async () => {
     venue: 'Engsalen',
     city: 'Herning',
     fee: '42500.00',
+    tags: [{ key: 'new', label: 'Ny dato' }],
   });
 
   const fromXlsx = await preview(await fixture('shows.xlsx'), XLSX);
@@ -124,6 +125,9 @@ test('ændrede felter giver én ændring per felt, der følger FR-014', async ()
     { field: 'start_date', label: 'Startdato', from: '14.03.2030', to: '15.03.2030' },
     { field: 'end_date', label: 'Slutdato', from: '14.03.2030', to: '15.03.2030' },
   ]);
+  // 006: the preview places a moved show by its new date and marks the moved day
+  assert.equal(engsalen.startDate, '2030-03-15');
+  assert.deepEqual(engsalen.tags.map((t) => t.key), ['day']);
   await apply(timed('22.00'), plan.token);
   assert.equal(await count('show'), 11);
   await query("UPDATE show_change SET coordinator_approved_at = now(), sent_to_agent_at = now() WHERE kind = 'changed'");

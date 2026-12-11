@@ -24,8 +24,9 @@ export default function ShowImportPage() {
   const [params, setParams] = useSearchParams();
   const period = { from: params.get('fra') ?? '', to: params.get('til') ?? '' };
   const inPeriod = (s) => inRange(s.startDate, period.from, period.to);
-  const possible = preview?.possible.filter(inPeriod) ?? [];
-  const items = preview ? changeItems(preview.changes).filter((i) => inPeriod(i.show)) : [];
+  // Et uafgjort match blokerer importen, så det står altid, også uden for perioden
+  const possible = preview?.possible.filter((p) => inPeriod(p) || !choices[p.row]) ?? [];
+  const items = preview ? changeItems(preview.changes).filter(inPeriod) : [];
 
   async function upload(event) {
     event.preventDefault();

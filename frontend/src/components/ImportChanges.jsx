@@ -10,12 +10,13 @@ export const kinds = [
   { key: 'newSetups', label: 'Nye setups' },
 ];
 
-// Én form for alle fire slags, så de kan stå i samme tabel per artist og filtreres på startdato.
+// Én form for alle fire slags, så de kan stå i samme tabel per artist. startDate er den dato, showet får: et flyttet
+// show hører til perioden for sin nye dato (006 FR-003), selv om show er showet, som det står nu.
 export const changeItems = (changes) => [
-  ...changes.new.map((r) => ({ key: 'new', row: r.row, show: r })),
-  ...changes.changed.map((c) => ({ key: 'changed', row: c.row, show: c.show, fields: c.fields })),
-  ...changes.missing.map((s) => ({ key: 'missing', show: s })),
-  ...changes.returned.map((r) => ({ key: 'returned', row: r.row, show: r.show })),
+  ...changes.new.map((r) => ({ key: 'new', row: r.row, show: r, tags: r.tags, startDate: r.startDate })),
+  ...changes.changed.map((c) => ({ key: 'changed', row: c.row, show: c.show, fields: c.fields, tags: c.tags, startDate: c.startDate })),
+  ...changes.missing.map((s) => ({ key: 'missing', show: s, tags: s.tags, startDate: s.startDate })),
+  ...changes.returned.map((r) => ({ key: 'returned', row: r.row, show: r.show, tags: r.tags, startDate: r.startDate })),
 ];
 
 // Nye rækker har endnu intet id, så de tages ud af runden med rækkenummeret (excludeRows/excludeShows i API'et).
@@ -80,7 +81,7 @@ function ArtistChanges({ name, items, excluded, onToggle }) {
               <InRound item={i} excluded={excluded} onToggle={onToggle} />
             </td>
             <td>
-              <Badges show={{ tags: [{ key: i.key, label: changeKinds[i.key].badge }] }} />
+              <Badges show={i} />
             </td>
             <td className="text-muted">{i.row ?? '–'}</td>
             <td className="whitespace-nowrap">
