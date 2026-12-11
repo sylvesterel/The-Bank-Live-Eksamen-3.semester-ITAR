@@ -27,7 +27,7 @@ Ingen. Ingen migration og ingen nye dependencies (data-model.md).
 
 ## Phase 2: Foundational
 
-- [ ] T001 `frontend/src/periods.js`: `periodOptions(today)` giver år fra året før i år til tre år frem, hver som "ÅÅÅÅ" (1.1.–31.12.), "Sommer ÅÅÅÅ" (1.5.–30.9.) og "Vinter ÅÅÅÅ/ÅÅ" (1.10.–30.4. året efter), med `{ label, from, to }` som ISO-datoer; `inRange(date, from, to)` til lister i browseren. `frontend/src/components/PeriodSelect.jsx`: et `Field`-select "Periode", der viser den valgte periode ud fra `fra`/`til` og kalder `onChange({ from, to })` ("Alle" rydder begge). Research §2.
+- [X] T001 `frontend/src/periods.js`: `periodOptions(today)` giver år fra året før i år til tre år frem, hver som "ÅÅÅÅ" (1.1.–31.12.), "Sommer ÅÅÅÅ" (1.5.–30.9.) og "Vinter ÅÅÅÅ/ÅÅ" (1.10.–30.4. året efter), med `{ label, from, to }` som ISO-datoer; `inRange(date, from, to)` til lister i browseren. `frontend/src/components/PeriodSelect.jsx`: et `Field`-select "Periode", der viser den valgte periode ud fra `fra`/`til` og kalder `onChange({ from, to })` ("Alle" rydder begge). Research §2.
 
 ---
 
