@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { api } from '../api.js';
 import { dueText } from '../format.js';
 import AddShowFreelancer, { SwapRow } from './AddShowFreelancer.jsx';
-import { MemberAnswer } from './AnswerState.jsx';
+import { DoubleBooked, MemberAnswer } from './AnswerState.jsx';
 import { quietLink } from './Button.jsx';
 import Confirm from './Confirm.jsx';
 import FreelancersDiff from './FreelancersDiff.jsx';
@@ -63,7 +63,8 @@ export default function ShowMembers({ show, members, formerDeclines = [], remova
             <Fragment key={m.freelancerId}>
               <tr className="group align-top">
                 <td className="whitespace-normal">
-                  <Person id={m.freelancerId} name={m.name} email={m.email} twin={members.filter((o) => o.name === m.name).length > 1} />
+                  <Person id={m.freelancerId} name={m.name} email={m.email} twin={members.filter((o) => o.name === m.name).length > 1} />{' '}
+                  <DoubleBooked alsoOn={m.alsoOn} />
                   {!m.isActive && (
                     <>
                       {' '}

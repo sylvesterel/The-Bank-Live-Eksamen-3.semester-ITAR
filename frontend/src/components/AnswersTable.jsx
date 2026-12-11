@@ -1,37 +1,45 @@
 import { Fragment } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { monthText, place, shortDate } from '../format.js';
-import AnswerState from './AnswerState.jsx';
+import AnswerState, { DoubleBooked } from './AnswerState.jsx';
 import { answerOrder, ShowStaffingState, staffingHref } from './StaffingMarks.jsx';
 import Table, { LinkRow } from './Table.jsx';
 
 const headers = ['Dato', 'Artist · setup', 'Sted', 'Bemanding', 'Freelancere og svar'];
 
 // Svarene som tal per svar i én flydende linje, så et show med et helt band er én eller to linjer. Kun dem, der kræver
-// opfølgning (Kan ikke og manglende svar), står med navn, så man ser hvem; relationen står i title. En deaktiveret
-// freelancer tæller ikke med i svarene og står derfor kun som et stille antal.
+// opfølgning (Kan ikke, manglende svar og dobbeltbooket), står med navn, så man ser hvem; relationen står i title. En
+// søgning på en freelancer (006 FR-008) viser og fremhæver dem, den finder, også med "Kan". En deaktiveret freelancer
+// tæller ikke med i svarene og står derfor kun som et stille antal.
 const named = new Set(['declined', 'awaiting', 'assumed']);
 
-function MemberAnswers({ members }) {
+function MemberAnswers({ members, search }) {
   const active = members.filter((m) => m.isActive);
   const byState = Map.groupBy(active, (m) => m.state ?? 'unsent');
   const inactive = members.length - active.length;
+  const found = (m) => search && m.name.toLowerCase().includes(search);
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1">
       {answerOrder
         .filter((state) => byState.has(state))
         .map((state) => {
           const people = byState.get(state);
+          const shown = people.filter((m) => named.has(state) || found(m) || m.alsoOn.length > 0);
           return (
             <li key={state} className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
               {people.length} <AnswerState state={state} />
-              {named.has(state) &&
-                people.map((m, i) => (
-                  <span key={m.freelancerId} title={m.relation}>
-                    {m.name}
-                    {i < people.length - 1 && ','}
-                  </span>
-                ))}
+              {shown.map((m, i) => (
+                <span key={m.freelancerId} title={m.relation}>
+                  {found(m) ? <mark className="bg-mint font-medium text-ink">{m.name}</mark> : m.name}
+                  {m.alsoOn.length > 0 && (
+                    <>
+                      {' '}
+                      <DoubleBooked alsoOn={m.alsoOn} />
+                    </>
+                  )}
+                  {i < shown.length - 1 && ','}
+                </span>
+              ))}
             </li>
           );
         })}
@@ -44,6 +52,8 @@ function MemberAnswers({ members }) {
 // åbnes i bemandingen, hvis det er i produktion, ellers på showsiden; brødkrummen fører tilbage hertil med filtrene.
 export default function AnswersTable({ shows }) {
   const { pathname, search } = useLocation();
+  const [params] = useSearchParams();
+  const query = params.get('q')?.toLowerCase() ?? '';
   const from = [pathname + search, 'Shows og svar'];
   const months = Map.groupBy(shows, (s) => s.startDate.slice(0, 7));
 
@@ -85,7 +95,7 @@ export default function AnswersTable({ shows }) {
                 {s.members.length === 0 ? (
                   <span className="text-muted">Ingen freelancere</span>
                 ) : (
-                  <MemberAnswers members={s.members} />
+                  <MemberAnswers members={s.members} search={query} />
                 )}
               </td>
             </LinkRow>
