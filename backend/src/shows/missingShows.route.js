@@ -4,13 +4,14 @@ import * as missingShows from './missingShows.service.js';
 
 export const missingShowsRouter = Router();
 
+// Express 5 leaves query values as strings; the validator has already checked the pattern
 missingShowsRouter.get('/api/missing-shows', requireInternal, async (req, res) => {
-  res.json(await missingShows.list());
+  res.json(await missingShows.list({ artistId: req.query.artistId ? Number(req.query.artistId) : null }));
 });
 
-// The same people who fix SystemOne report what is missing in it
-missingShowsRouter.post('/api/missing-shows', requireCoordinator, async (req, res) => {
-  res.status(201).json(await missingShows.report(req.body, req.user.id));
+// The service checks who may report for the artist
+missingShowsRouter.post('/api/missing-shows', requireInternal, async (req, res) => {
+  res.status(201).json(await missingShows.report(req.body, req.user));
 });
 
 missingShowsRouter.post('/api/missing-shows/:id/close', requireCoordinator, async (req, res) => {

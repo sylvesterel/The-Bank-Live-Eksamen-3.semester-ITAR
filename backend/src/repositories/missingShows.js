@@ -1,7 +1,7 @@
 const OPEN = 'm.resolution IS NULL';
 
-// In the order of the tour plan, like "Ret i SystemOne"
-export async function listOpen(client) {
+// In the order of the tour plan, like "Ret i SystemOne"; with artistId only that artist's (006 FR-007)
+export async function listOpen(client, artistId = null) {
   const { rows } = await client.query(
     `SELECT m.id, json_build_object('id', a.id, 'name', a.name) AS artist, m.start_date::text AS "startDate",
             m.venue, m.city, m.note, m.created_at AS "createdAt",
@@ -9,8 +9,9 @@ export async function listOpen(client) {
      FROM missing_show m
      JOIN artist a ON a.id = m.artist_id
      LEFT JOIN app_user u ON u.id = m.created_by
-     WHERE ${OPEN}
+     WHERE ${OPEN} AND ($1::bigint IS NULL OR m.artist_id = $1)
      ORDER BY m.start_date, m.id`,
+    [artistId],
   );
   return rows;
 }

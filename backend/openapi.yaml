@@ -912,6 +912,12 @@ paths:
   /missing-shows:
     get:
       summary: 'Åbne manglende shows: shows, der skal oprettes i SystemOne og komme med i et nyt udtræk (interne)'
+      parameters:
+        - name: artistId
+          in: query
+          required: false
+          description: 'Kun artistens, til tourplanen på artistsiden og i tjek-up (006 FR-007)'
+          schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
       responses:
         '200':
           description: OK
@@ -923,7 +929,7 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
     post:
-      summary: 'Meld et show, der mangler i SystemOne. Opretter intet show; en import med et nyt show for samme artist og startdato lukker det (den ansvarlige koordinator og administratorer).'
+      summary: 'Meld et show, der mangler i SystemOne. Opretter intet show; en import med et nyt show for samme artist og startdato lukker det (artistens aktive agent, den ansvarlige koordinator og administratorer; 006 FR-006).'
       requestBody:
         required: true
         content:
