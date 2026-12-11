@@ -12,6 +12,20 @@ export const UNSENT = `(m.requested_at IS NULL OR NOT ${ASKED})`;
 // The answer counts only for the latest request (FR-012)
 export const ANSWERED = 'a.answered_at >= m.requested_at';
 
+export const DECLINED = `${ASKED} AND ${ANSWERED} AND a.answer = 'declined'`;
+
+// 006 FR-008: for the freelancer m on show s (st its setup, u the freelancer), the other artists with a show not
+// cancelled on overlapping dates that the freelancer is on too. A decline that counts, to either show, frees the
+// day. The inner query names its own s, st, m and a, so the rules above read the other show.
+export const ALSO_ON = `CASE WHEN COALESCE(${DECLINED}, false) THEN '[]'::json ELSE (
+  SELECT COALESCE(json_agg(DISTINCT o.artist ORDER BY o.artist), '[]') FROM (
+    SELECT ar.name AS artist, ar.id AS artist_id, s.start_date, s.end_date
+    FROM show_freelancer m JOIN show s ON s.id = m.show_id JOIN setup st ON st.id = s.setup_id JOIN artist ar ON ar.id = st.artist_id
+    LEFT JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
+    WHERE m.freelancer_user_id = u.id AND s.presence <> 'cancelled' AND NOT COALESCE(${DECLINED}, false)
+  ) o
+  WHERE o.artist_id <> st.artist_id AND o.start_date <= s.end_date AND o.end_date >= s.start_date) END`;
+
 // The show fields the freelancer sees (never the fee), keyed as shows/fields.js
 const TOLD = `jsonb_build_object('start_date', s.start_date, 'end_date', s.end_date, 'time_text', s.time_text,
   'venue', s.venue, 'city', s.city, 'set_length', s.set_length, 'stage', s.stage, 'notes', s.notes)`;

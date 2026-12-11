@@ -33,6 +33,8 @@ export function member(m, productionAt, now) {
     answeredAt: answered ? iso(answeredAt) : null,
     // Set when an employee registered the answer for the freelancer (FR-027)
     answeredBy: answered ? m.answeredBy : null,
+    // Only where the staffing is read, not on the freelancer's own page
+    alsoOn: m.alsoOn,
   };
 }
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { api, createEmployee, createSetup, createShow, resetDb, sessionFor, setAgent, startTestApp } from './helpers.js';
+import { query } from '../src/db/pool.js';
+import { api, createEmployee, createFreelancer, createSetup, createShow, resetDb, sessionFor, setAgent, startTestApp } from './helpers.js';
 
 // 006: the changes after the clarification meeting with the customer
 let app;
@@ -37,4 +38,38 @@ test('agenten melder et manglende show for sin artist, ingen andre medarbejdere 
   const { body: listed } = await call(`/api/missing-shows?artistId=${own.artistId}`);
   assert.deepEqual(listed.map((m) => [m.id, m.createdBy.id]), [[body.id, agent.id]]);
   assert.deepEqual((await call(`/api/missing-shows?artistId=${other.artistId}`)).body, []);
+});
+
+test('søgning på en freelancer finder deres shows hos alle artister, og to shows samme dag er dobbeltbooket (FR-008)', async () => {
+  const anna = await createFreelancer();
+  await query("UPDATE app_user SET name = 'Anna Dobbeltbooket' WHERE id = $1", [anna.id]);
+  const [a, b] = [await createSetup(), await createSetup()];
+  const sameDay = await createShow({ setupId: a.id, startDate: '2027-07-01' });
+  // Two days that overlap the first
+  const overlapping = await createShow({ setupId: b.id, startDate: '2027-06-30', endDate: '2027-07-01' });
+  const later = await createShow({ setupId: b.id, startDate: '2027-08-01' });
+  await createShow({ setupId: a.id, startDate: '2027-07-02' });
+  for (const { id } of [sameDay, overlapping, later]) {
+    await query("UPDATE show SET production_at = now() - interval '1 day' WHERE id = $1", [id]);
+    await query("INSERT INTO show_freelancer (show_id, freelancer_user_id, relation, requested_at) VALUES ($1, $2, 'Bassist', now())", [id, anna.id]);
+  }
+  const { rows: [{ name: artistA }] } = await query('SELECT name FROM artist WHERE id = $1', [a.artistId]);
+  const { rows: [{ name: artistB }] } = await query('SELECT name FROM artist WHERE id = $1', [b.artistId]);
+
+  const alsoOn = async () => {
+    const { status, body } = await call('/api/staffing/shows?q=anna+dobbelt&from=2027-01-01');
+    assert.equal(status, 200);
+    return body.items.map((s) => [s.id, s.members.find((m) => m.freelancerId === anna.id).alsoOn]);
+  };
+  assert.deepEqual(await alsoOn(), [[overlapping.id, [artistA]], [sameDay.id, [artistB]], [later.id, []]]);
+  // The artist's staffing marks it too
+  const { body: staffing } = await call(`/api/artists/${a.artistId}/staffing`);
+  assert.deepEqual(staffing.shows.find((s) => s.id === sameDay.id).members[0].alsoOn, [artistB]);
+
+  // A decline that counts frees the day on both shows
+  await query(
+    "INSERT INTO show_answer (show_id, freelancer_user_id, answer, reason, answered_at) VALUES ($1, $2, 'declined', 'Optaget', now() + interval '1 second')",
+    [overlapping.id, anna.id],
+  );
+  assert.deepEqual(await alsoOn(), [[overlapping.id, []], [sameDay.id, []], [later.id, []]]);
 });

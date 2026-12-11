@@ -34,8 +34,8 @@ export async function shows({ from, ...filter }, now = new Date()) {
       const { id, artistId, artistName, setupName, startDate, endDate, timeText, venue, city, productionAt, state, production, members } = toShow(row, now);
       return { id, artistId, artistName, setupName, startDate, endDate, timeText, venue, city, productionAt, state: productionAt ? state : null, production,
         // Only what the matrix shows: no mail or phone on a list across every artist (constitution III)
-        members: members.map(({ freelancerId, name, relation, isActive, state: answer, dueAt, reason, answeredAt }) =>
-          ({ freelancerId, name, relation, isActive, state: answer, dueAt, reason, answeredAt })) };
+        members: members.map(({ freelancerId, name, relation, isActive, state: answer, dueAt, reason, answeredAt, alsoOn }) =>
+          ({ freelancerId, name, relation, isActive, state: answer, dueAt, reason, answeredAt, alsoOn })) };
     }),
     total,
   };

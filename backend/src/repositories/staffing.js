@@ -1,5 +1,5 @@
 import { FREELANCERS_DIFF } from './showFreelancers.js';
-import { ANSWERED, ASK, ASKED, coming, UNSENT } from './staffingRules.js';
+import { ALSO_ON, ASK, coming, DECLINED, UNSENT } from './staffingRules.js';
 
 // Staffing (003). Fragments are built from fixed aliases, never from input: s is the show, m its show_freelancer.
 
@@ -16,7 +16,7 @@ const PENDING_REMOVAL = `EXISTS (SELECT 1 FROM show_removal r JOIN app_user u ON
 // else, so it holds the staffing task until the freelancer is swapped or removed (FR-015)
 const DECLINED_AT = `(SELECT min(a.answered_at) FROM show_freelancer m
   JOIN show_answer a ON a.show_id = m.show_id AND a.freelancer_user_id = m.freelancer_user_id
-  WHERE m.show_id = s.id AND a.answer = 'declined' AND ${ANSWERED} AND ${ASKED})`;
+  WHERE m.show_id = s.id AND ${DECLINED})`;
 
 // The show's staffing state (FR-004); before production it is not used (forShow, the overview)
 export const STATE = `CASE WHEN s.staffing_approved_at IS NULL THEN 'approve' WHEN ${NEEDS_SEND} OR ${PENDING_REMOVAL} THEN 'send'
@@ -65,7 +65,7 @@ export const selectStaffing = (extra = '') => `
               SELECT json_agg(x ORDER BY x.name, x."freelancerId") FROM (
                 SELECT u.id AS "freelancerId", u.name, u.email, f.phone, m.relation, u.is_active AS "isActive",
                        m.requested_at AS "requestedAt", a.answer, a.reason, a.answered_at AS "answeredAt",
-                       ${userRef('a.answered_by')} AS "answeredBy"
+                       ${userRef('a.answered_by')} AS "answeredBy", ${ALSO_ON} AS "alsoOn"
                 FROM show_freelancer m
                 JOIN app_user u ON u.id = m.freelancer_user_id
                 JOIN freelancer f ON f.user_id = u.id

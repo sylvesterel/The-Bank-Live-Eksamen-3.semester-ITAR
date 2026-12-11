@@ -1249,7 +1249,7 @@ paths:
 
   /staffing/shows:
     get:
-      summary: 'Svar-matrix (004 FR-006): ikke-aflyste shows i datoorden, også før produktion, med freelancernes svar (interne). q søger i artist, setup, spillested og by'
+      summary: 'Svar-matrix (004 FR-006): ikke-aflyste shows i datoorden, også før produktion, med freelancernes svar (interne). q søger i artist, setup, spillested, by og navnet på en aktiv freelancer på showet (006 FR-008)'
       parameters:
         - name: mine
           in: query
@@ -2165,6 +2165,11 @@ components:
         answeredBy:
           allOf: [{ $ref: '#/components/schemas/UserRef' }]
           description: 'Medarbejderen, der registrerede svaret for freelanceren; null, når freelanceren selv svarede (003 FR-027)'
+        alsoOn: { $ref: '#/components/schemas/AlsoOn' }
+    AlsoOn:
+      type: array
+      description: 'Dobbeltbooket (006 FR-008): de andre artister med et ikke-aflyst show på overlappende datoer, som freelanceren også er på, uden et gældende nej til nogen af dem. Kun i bemandingen, på showsiden og i svar-matrixen'
+      items: { type: string }
     FormerDecline:
       type: object
       description: 'En afvisning fra en freelancer, der ikke længere er på showet (003 FR-014)'
@@ -2232,7 +2237,7 @@ components:
           description: 'Uden mail og telefon: matrixen er en liste på tværs af alle artister (constitution III)'
           items:
             type: object
-            required: [freelancerId, name, relation, isActive, state, dueAt, reason, answeredAt]
+            required: [freelancerId, name, relation, isActive, state, dueAt, reason, answeredAt, alsoOn]
             properties:
               freelancerId: { type: integer, format: int64 }
               name: { type: string }
@@ -2242,6 +2247,7 @@ components:
               dueAt: { type: string, format: date-time, nullable: true }
               reason: { type: string, nullable: true }
               answeredAt: { type: string, format: date-time, nullable: true }
+              alsoOn: { $ref: '#/components/schemas/AlsoOn' }
     Staffing:
       type: object
       required: [artist, shows, declines]
