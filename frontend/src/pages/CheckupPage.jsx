@@ -6,11 +6,13 @@ import CheckupProgress from '../components/CheckupProgress.jsx';
 import CorrectionPanel, { neighbour, splitColumns } from '../components/CorrectionPanel.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import MissingShows from '../components/MissingShows.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import { PrintLink } from '../components/round/AgentSection.jsx';
 import TourplanTable, { sortForReview } from '../components/TourplanTable.jsx';
 import { dueText } from '../format.js';
+import useList from '../useList.js';
 import useTourplan, { showsAt, useOpenShow } from '../useTourplan.js';
 import { taskLink } from './TasksPage.jsx';
 
@@ -48,6 +50,8 @@ function Checkup({ artistId }) {
   const { pathname } = useLocation();
   const { shows, corrections, error, run, load } = useTourplan(artistId);
   const [openId, setOpenId] = useOpenShow();
+  // Til agentens meldinger om shows, der mangler i SystemOne, under tourplanen (006 FR-007)
+  const { list: artist } = useList(`/api/artists/${artistId}`);
   const loaded = shows && corrections;
   // Sendte ændringer venter på agenten; godkendte kan hun stadig rette, indtil koordinatoren sender artisten videre.
   const pending = loaded ? sortForReview(showsAt(shows, 'sent')) : [];
@@ -129,6 +133,7 @@ function Checkup({ artistId }) {
           />
         </section>
       )}
+      {artist && <MissingShows artist={artist} />}
     </>
   );
 }

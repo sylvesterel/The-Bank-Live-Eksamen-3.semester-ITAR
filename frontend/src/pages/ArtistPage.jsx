@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
+import MissingShows from '../components/MissingShows.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
 import OutOfSync from '../components/OutOfSync.jsx';
 import PageHead from '../components/PageHead.jsx';
@@ -48,6 +49,7 @@ export default function ArtistPage() {
       {artist?.setups.map((setup) => (
         <SetupMembers key={setup.id} setup={setup} run={run} />
       ))}
+      {artist && <MissingShows artist={artist} />}
     </>
   );
 }
