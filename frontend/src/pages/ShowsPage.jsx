@@ -4,6 +4,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Pager from '../components/Pager.jsx';
+import PeriodSelect from '../components/PeriodSelect.jsx';
 import SearchField from '../components/SearchField.jsx';
 import ShowTable from '../components/ShowTable.jsx';
 import Tabs from '../components/Tabs.jsx';
@@ -12,10 +13,11 @@ import useList from '../useList.js';
 import usePaged from '../usePaged.js';
 
 // Den tomme liste siger, hvilket filter der tømte den, så man ved, hvad der skal slås fra.
-function emptyText({ period, artist, edited, q }) {
-  if (period.id === 'all' && !artist && !edited && !q) return 'Der er ingen shows endnu. Importér et udtræk fra SystemOne.';
+function emptyText({ period, range, artist, edited, q }) {
+  if (period.id === 'all' && !range && !artist && !edited && !q) return 'Der er ingen shows endnu. Importér et udtræk fra SystemOne.';
   const parts = [
     `Ingen ${period.word}shows`,
+    range && ' i den valgte periode',
     artist && ` for ${artist}`,
     edited && ' med freelancere ændret manuelt',
     q && ` matcher "${q}"`,
@@ -26,6 +28,8 @@ function emptyText({ period, artist, edited, q }) {
 export default function ShowsPage() {
   const shows = usePaged('/api/shows', [
     ['periode', 'period'],
+    ['fra', 'from'],
+    ['til', 'to'],
     ['artist', 'artistId'],
     ['manuelt', 'freelancersEdited'],
     ['soeg', 'q'],
@@ -35,6 +39,7 @@ export default function ShowsPage() {
   const artistId = shows.filter('artist');
   const edited = shows.filter('manuelt') === 'true';
   const q = shows.filter('soeg');
+  const range = shows.filter('fra') || shows.filter('til');
   const artist = artists?.find((a) => String(a.id) === artistId)?.name ?? (artistId && 'artisten');
   const pager = <Pager label="Shows" page={shows.page} size={shows.size} total={shows.total} onPage={shows.setPage} />;
 
@@ -60,6 +65,12 @@ export default function ShowsPage() {
             onChange={(value) => shows.setFilter('soeg', value)}
             className="min-w-72"
           />
+          <PeriodSelect
+            from={shows.filter('fra')}
+            to={shows.filter('til')}
+            onChange={({ from, to }) => shows.setFilters({ fra: from, til: to })}
+            className="min-w-48"
+          />
           <label className="flex items-center gap-3 py-2.5">
             <span className="text-label text-muted">Artist</span>
             <select
@@ -82,7 +93,7 @@ export default function ShowsPage() {
         </div>
 
         {shows.items === null && !shows.error && <p className="text-muted normal-case">Henter shows …</p>}
-        {shows.items?.length === 0 && <EmptyState>{emptyText({ period, artist, edited, q })}</EmptyState>}
+        {shows.items?.length === 0 && <EmptyState>{emptyText({ period, range, artist, edited, q })}</EmptyState>}
         {shows.items?.length > 0 && (
           <div className="flex flex-col gap-2">
             {pager}

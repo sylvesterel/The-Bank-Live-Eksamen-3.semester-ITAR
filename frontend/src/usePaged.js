@@ -29,17 +29,21 @@ export default function usePaged(path, filters = [], { size = PAGE_SIZE } = {}) 
     }
   }, [beyond, setParams]);
 
-  // Et nyt filter starter altid på side 1, så man aldrig står på en side, der ikke findes længere
-  const setFilter = (param, value) =>
+  // Et nyt filter starter altid på side 1, så man aldrig står på en side, der ikke findes længere. Flere filtre (fx en
+  // periodes fra og til) sættes i ét kald, fordi to kald efter hinanden ville tage udgangspunkt i samme URL.
+  const setFilters = (values) =>
     setParams(
       (p) => {
-        if (value) p.set(param, value);
-        else p.delete(param);
+        for (const [param, value] of Object.entries(values)) {
+          if (value) p.set(param, value);
+          else p.delete(param);
+        }
         p.delete('side');
         return p;
       },
       { replace: true },
     );
+  const setFilter = (param, value) => setFilters({ [param]: value });
   const setPage = (n) =>
     setParams((p) => {
       if (n > 1) p.set('side', n);
@@ -58,6 +62,7 @@ export default function usePaged(path, filters = [], { size = PAGE_SIZE } = {}) 
     load,
     filter: (param) => params.get(param) ?? '',
     setFilter,
+    setFilters,
     setPage,
   };
 }

@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
-import { answerLabel } from '../components/AnswerState.jsx';
+import { answerLabel, missingAnswer } from '../components/AnswerState.jsx';
 import AnswersTable from '../components/AnswersTable.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Field from '../components/Field.jsx';
 import Pager from '../components/Pager.jsx';
+import PeriodSelect from '../components/PeriodSelect.jsx';
 import SearchField from '../components/SearchField.jsx';
 import StaffingHead from '../components/StaffingHead.jsx';
 import { mineOf } from '../components/StaffingNumbers.jsx';
@@ -17,7 +18,7 @@ import usePaged from '../usePaged.js';
 const answerFilters = [
   ['', 'Alle svar'],
   ['declined', answerLabel('declined')],
-  ['missing', 'Mangler svar'],
+  ['missing', missingAnswer.label],
   ['unsent', answerLabel('unsent')],
   ['accepted', answerLabel('accepted')],
 ];
@@ -28,7 +29,7 @@ const tabs = [
 ];
 
 function Matrix() {
-  const { items: shows, total, page, size, setPage, filter, setFilter, error } = usePaged('/api/staffing/shows', [
+  const { items: shows, total, page, size, setPage, filter, setFilter, setFilters, error } = usePaged('/api/staffing/shows', [
     ['mine', 'mine'],
     ['artist', 'artistId'],
     ['svar', 'answers'],
@@ -44,7 +45,7 @@ function Matrix() {
 
   return (
     <>
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-6">
         <Field label="Artist" as="select" {...select('artist')}>
           <option value="">Alle artister</option>
           {artists?.map((a) => (
@@ -60,6 +61,7 @@ function Matrix() {
             </option>
           ))}
         </Field>
+        <PeriodSelect from={filter('fra')} to={filter('til')} onChange={({ from, to }) => setFilters({ fra: from, til: to })} />
         <Field label="Fra" type="date" {...select('fra')} />
         <Field label="Til" type="date" {...select('til')} />
         <SearchField label="Søg" value={filter('q')} onChange={(text) => setFilter('q', text)} placeholder="Artist, setup, venue, by" />
