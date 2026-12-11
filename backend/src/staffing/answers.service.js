@@ -8,6 +8,7 @@ import * as answers from '../repositories/answers.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
 import * as users from '../repositories/users.js';
+import { toldTags } from '../shows/changeTags.js';
 import { changeLines } from '../shows/fields.js';
 import { memberState } from './memberState.js';
 
@@ -24,6 +25,7 @@ export async function myShows(freelancerId, now = new Date(), client = getPool()
       answeredAt: answered ? answeredAt.toISOString() : null,
       dueAt: dueAt.toISOString(),
       changes: changeLines(changes),
+      tags: toldTags(changes),
     };
   });
 }

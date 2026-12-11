@@ -146,7 +146,7 @@ test('agenten kan rette efter sin godkendelse, indtil koordinatoren sender artis
   const testartist = await artistId('Testartist');
   await as.approveAgent(testartist);
   const { body: show } = await call(`/api/shows/${kornhuset}`);
-  assert.deepEqual([show.state, show.badges], ['approved', []]);
+  assert.deepEqual([show.state, show.tags], ['approved', []]);
   assert.deepEqual(show.changes.map((c) => [c.step, c.agentApprovedBy]), [['checked', { id: employee.id, name: employee.name }]]);
 
   await clearMail();

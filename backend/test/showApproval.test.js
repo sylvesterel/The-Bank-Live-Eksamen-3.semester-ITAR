@@ -100,7 +100,7 @@ test('en ny import, der ændrer et godkendt felt igen, afventer koordinatoren ig
 
   const { body: show } = await asEmployee(`/api/shows/${await showId('Kornhuset')}`);
   assert.equal(show.state, 'pending');
-  assert.deepEqual(show.badges, ['changed']);
+  assert.deepEqual(show.tags, [{ key: 'time', label: 'Ændret tid' }]);
   assert.deepEqual(
     show.changes.map(({ kind, field, label, oldValue, newValue, step }) => ({ kind, field, label, oldValue, newValue, step })),
     [{ kind: 'changed', field: 'time_text', label: 'Tidspunkt', oldValue: '21.30', newValue: '23.00', step: 'coordinator' }],

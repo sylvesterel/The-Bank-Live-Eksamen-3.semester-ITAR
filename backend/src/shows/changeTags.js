@@ -26,3 +26,7 @@ export function changeTags(changes) {
   const keys = new Set(changes ? changes.map(keyOf) : ['new']);
   return Object.keys(LABELS).filter((key) => keys.has(key)).map((key) => ({ key, label: LABELS[key] }));
 }
+
+// A freelancer asked again is told the show changed, even when no field they see did (the setup, say).
+// changes as show_freelancer.changes: null is new to them.
+export const toldTags = (changes) => changeTags(changes?.length === 0 ? [{}] : changes);

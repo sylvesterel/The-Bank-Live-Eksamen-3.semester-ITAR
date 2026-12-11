@@ -179,7 +179,7 @@ test('"Send mail" giver hver freelancer én mail per artist uden honorar, og kun
   const mailA = sent.find((m) => to(m)[0] === freelancers.a.email);
   assert.equal(mailA.Subject, 'Nye shows: Testartist');
   // One list by date, each show marked new, and no word of changes
-  assert.match(mailA.Text, /- NY: [^\n]*Engsalen[\s\S]*- NY: [^\n]*Kulturkajen/);
+  assert.match(mailA.Text, /- NY DATO: [^\n]*Engsalen[\s\S]*- NY DATO: [^\n]*Kulturkajen/);
   assert.doesNotMatch(mailA.Text, /ÆNDRET|tidligere svar/);
   assert.match(mailA.Text, /Hej allesammen, glæder mig!/);
   assert.match(mailA.Text, /Engsalen/);
@@ -289,10 +289,11 @@ test('en ny overdragelse kræver ny godkendelse, og freelancerne spørges igen (
   // Asked again, the freelancer is told it changed and what, in the mail and on their pages
   const mailA = sent.find((m) => to(m)[0] === freelancers.a.email);
   assert.match(mailA.Subject, /^Ændrede shows: /);
-  assert.match(mailA.Text, /gælder dit tidligere svar på det ikke længere[\s\S]*- ÆNDRET: [^\n]*Engsalen[^\n]*\n {2}Tidspunkt: .+ → 21:00/);
-  assert.doesNotMatch(mailA.Text, /NY:/);
+  assert.match(mailA.Text, /gælder dit tidligere svar på det ikke længere[\s\S]*- ÆNDRET TID: [^\n]*Engsalen[^\n]*\n {2}Tidspunkt: .+ → 21:00/);
+  assert.doesNotMatch(mailA.Text, /NY DATO:/);
   const mine = (await myShows(freelancers.a)).find((s) => s.id === engsalen);
   assert.deepEqual([mine.state, mine.changes.map((c) => [c.field, c.label, c.to])], ['awaiting', [['time_text', 'Tidspunkt', '21:00']]]);
+  assert.deepEqual(mine.tags, [{ key: 'time', label: 'Ændret tid' }]);
 });
 
 test('afvisninger for to artister i ét svar giver én mail til hver artists produktionsansvarlige', async () => {

@@ -1976,12 +1976,19 @@ components:
         step:
           type: string
           enum: [coordinator, ready, sent, checked]
-          description: 'ready = godkendt af koordinator, ikke sendt til agent. checked = godkendt af agenten i en åben runde, hvor artisten ikke er sendt videre; agenten kan stadig rette, og showets state og badges tæller den ikke med.'
+          description: 'ready = godkendt af koordinator, ikke sendt til agent. checked = godkendt af agenten i en åben runde, hvor artisten ikke er sendt videre; agenten kan stadig rette, og showets state og tags tæller den ikke med.'
         agentApprovedAt: { type: string, format: date-time, nullable: true, description: Kun for checked }
         agentApprovedBy: { $ref: '#/components/schemas/UserRef' }
+    Tag:
+      type: object
+      description: 'Et mærke afledt af ændringer (shows/changeTags.js, 006 FR-005); label er dansk tekst til visning'
+      required: [key, label]
+      properties:
+        key: { type: string, enum: [new, day, timeConfirmed, time, changed, missing, returned] }
+        label: { type: string }
     ShowListItem:
       type: object
-      required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, badges, notes, stage, changes, freelancersEdited, sendExcludedAt]
+      required: [id, artistId, artistName, setupName, systemoneName, startDate, endDate, timeText, venue, city, setupText, setLength, systemoneStatus, fee, presence, state, tags, notes, stage, changes, freelancersEdited, sendExcludedAt]
       properties:
         id: { type: integer, format: int64 }
         sendExcludedAt: { type: string, format: date-time, nullable: true, description: 'Taget ud af runden ved import: ændringerne gennemgås og sendes ikke, og showet sendes ikke ud' }
@@ -2001,9 +2008,10 @@ components:
         fee: { type: string, description: 'Beløb som tekst, fx "42500.00"' }
         presence: { type: string, enum: [present, missing, cancelled] }
         state: { type: string, enum: [pending, approved, cancelled] }
-        badges:
+        tags:
           type: array
-          items: { type: string, enum: [new, changed, missing, returned] }
+          description: 'Mærker afledt af de ventende ændringer (006 FR-005)'
+          items: { $ref: '#/components/schemas/Tag' }
         notes: { type: string, nullable: true }
         stage: { type: string, nullable: true }
         changes:
@@ -2292,7 +2300,7 @@ components:
     MyShow:
       type: object
       description: 'Et show set af freelanceren. Har aldrig honorar eller breakeven (constitution I)'
-      required: [id, artist, setupName, startDate, endDate, timeText, venue, city, setLength, stage, notes, relation, cancelled, state, reason, answeredAt, dueAt, changes]
+      required: [id, artist, setupName, startDate, endDate, timeText, venue, city, setLength, stage, notes, relation, cancelled, state, reason, answeredAt, dueAt, changes, tags]
       properties:
         id: { type: integer, format: int64 }
         artist:
@@ -2328,6 +2336,10 @@ components:
               label: { type: string }
               from: { type: string, nullable: true }
               to: { type: string, nullable: true }
+        tags:
+          type: array
+          description: 'Det, der er nyt for freelanceren siden sidst: Ny dato for et nyt show, ellers de ændrede felters mærker (mindst Ændret)'
+          items: { $ref: '#/components/schemas/Tag' }
     ShowIds:
       type: array
       maxItems: 10000

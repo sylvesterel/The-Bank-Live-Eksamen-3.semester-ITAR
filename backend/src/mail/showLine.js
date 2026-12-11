@@ -1,3 +1,4 @@
+import { toldTags } from '../shows/changeTags.js';
 import { FIELDS } from '../shows/fields.js';
 import { C, cell, esc, LABEL, muted, table } from './layout.js';
 
@@ -9,20 +10,22 @@ function showFields({ startDate, endDate, timeText, venue, city, relation }) {
 }
 
 // marked: the shows a freelancer is asked about, each new to them (changes null) or asked again because it changed,
-// with one short line per changed field (shows/fields.js changeLines)
+// with its first mark (shows/changeTags.js) and one short line per changed field (shows/fields.js changeLines)
 const EMPTY = '–';
-const markOf = (show) => (show.changes ? 'Ændret' : 'Ny');
+const markOf = (show) => toldTags(show.changes)[0];
 
 export function showLine(show, marked = false) {
   const { date, time, venue, city, relation } = showFields(show);
-  const line = `- ${marked ? `${markOf(show).toUpperCase()}: ` : ''}${[date, time, venue, city].filter(Boolean).join(', ')}${relation ? ` (${relation})` : ''}`;
+  const line = `- ${marked ? `${markOf(show).label.toUpperCase()}: ` : ''}${[date, time, venue, city].filter(Boolean).join(', ')}${relation ? ` (${relation})` : ''}`;
   const changes = (marked && show.changes) || [];
   return [line, ...changes.map(({ label, from, to }) => `  ${label}: ${from ?? EMPTY} → ${to ?? EMPTY}`)].join('\n');
 }
 
 // Changed stands out in ink, new is quiet in mint, as the app's marks; text, not only colour
-const MARK = { Ny: `background:${C.mint};color:${C.ink}`, Ændret: `background:${C.ink};color:${C.paper}` };
-const mark = (text) => `<br><span style="${LABEL};${MARK[text]};display:inline-block;margin-top:6px;padding:2px 5px;letter-spacing:.06em">${text}</span>`;
+const NEW = `background:${C.mint};color:${C.ink}`;
+const CHANGED = `background:${C.ink};color:${C.paper}`;
+const mark = ({ key, label }) =>
+  `<br><span style="${LABEL};${key === 'new' ? NEW : CHANGED};display:inline-block;margin-top:6px;padding:2px 5px;letter-spacing:.06em">${esc(label)}</span>`;
 const changeHtml = ({ label, from, to }) =>
   `<br>${muted(`${esc(label)}: <s>${esc(from ?? EMPTY)}</s>`)} &rarr; <strong>${esc(to ?? EMPTY)}</strong>`;
 

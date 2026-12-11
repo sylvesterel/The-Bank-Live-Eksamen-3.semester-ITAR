@@ -8,10 +8,9 @@ import * as securityEvents from '../repositories/securityEvents.js';
 import * as shows from '../repositories/shows.js';
 import { reviewAgain } from '../rounds/rounds.service.js';
 import { forShow, member } from '../staffing/staffing.service.js';
+import { changeTags } from './changeTags.js';
 import { toCorrection } from './corrections.service.js';
 import { FIELDS } from './fields.js';
-
-const KINDS = ['new', 'changed', 'missing', 'returned'];
 
 // Change values are already display text; label is null for kinds that cover the whole show
 const toChange = (c) => ({ ...c, label: FIELDS[c.field]?.label ?? null });
@@ -22,8 +21,8 @@ function toShow(row) {
   const changes = row.changes.map(toChange);
   const waiting = changes.filter((c) => c.step !== 'checked');
   const state = row.presence === 'cancelled' ? 'cancelled' : waiting.length ? 'pending' : 'approved';
-  const badges = KINDS.filter((kind) => waiting.some((c) => c.kind === kind));
-  return { ...row, changes, state, badges };
+  const tags = changeTags(waiting.map(({ kind, field, oldValue, newValue }) => ({ kind, field, from: oldValue, to: newValue })));
+  return { ...row, changes, state, tags };
 }
 
 // FR-008: a period as the dates it covers, from today in Copenhagen; past runs newest first
