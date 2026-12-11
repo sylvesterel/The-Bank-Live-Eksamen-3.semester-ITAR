@@ -14,16 +14,19 @@ const LABELS = {
 const CLOCK = /\b([01]?\d|2[0-3])[:.][0-5]\d\b/;
 const isClock = (text) => CLOCK.test(text ?? '');
 
-function keyOf({ kind = 'changed', field, from, to }) {
+// moved: the start date changed too, so an end date that moves with it is part of the changed day, not a change of
+// its own
+function keyOf({ kind = 'changed', field, from, to }, moved) {
   if (kind !== 'changed') return kind;
-  if (field === 'start_date') return 'day';
+  if (field === 'start_date' || (field === 'end_date' && moved)) return 'day';
   if (field === 'time_text') return isClock(to) && !isClock(from) ? 'timeConfirmed' : 'time';
   return 'changed';
 }
 
 // changes: null for a show new to the reader (show_freelancer.changes), else [{ kind?, field, from, to }]
 export function changeTags(changes) {
-  const keys = new Set(changes ? changes.map(keyOf) : ['new']);
+  const moved = changes?.some((c) => (c.kind ?? 'changed') === 'changed' && c.field === 'start_date');
+  const keys = new Set(changes ? changes.map((c) => keyOf(c, moved)) : ['new']);
   return Object.keys(LABELS).filter((key) => keys.has(key)).map((key) => ({ key, label: LABELS[key] }));
 }
 

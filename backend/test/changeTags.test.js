@@ -16,6 +16,8 @@ test('mærkerne afledes af ændringerne', () => {
   assert.deepEqual(changeTags(time('19:00', '20:00')), [{ key: 'time', label: 'Ændret tid' }]);
   assert.deepEqual(keys([{ kind: 'changed', field: 'venue', from: 'A', to: 'B' }]), ['changed']);
   assert.deepEqual(keys([{ field: 'end_date', from: '2027-06-01', to: '2027-06-02' }]), ['changed']);
+  // A show moved a day has both dates changed; the end date is part of the changed day
+  assert.deepEqual(keys([{ field: 'start_date', from: '2027-06-01', to: '2027-06-02' }, { field: 'end_date', from: '2027-06-01', to: '2027-06-02' }]), ['day']);
   assert.deepEqual(changeTags([{ kind: 'missing', field: null }]), [{ key: 'missing', label: 'Mangler' }]);
   assert.deepEqual(changeTags([{ kind: 'returned', field: null }]), [{ key: 'returned', label: 'Tilbage' }]);
 });
