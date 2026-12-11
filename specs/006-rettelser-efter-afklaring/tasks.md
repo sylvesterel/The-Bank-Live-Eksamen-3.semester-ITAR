@@ -113,3 +113,9 @@ Agent C (frontend): T032 (når T031 er inde) → T041 → T051
 ## Implementation Strategy
 
 MVP er US1 (kun frontend). Derefter US2 og US3 (P1), så US4 og US5 (P2). Hver story kan afprøves for sig med quickstart.
+
+---
+
+## Phase 9: Convergence
+
+- [ ] T062 Del `backend/src/repositories/staffing.js` (240 linjer) efter ansvar, fx overdragelse og godkendelse for sig og afsendelse, "Set" og opgaver for sig, eller begrund størrelsen i planen; ret alle importer og kør de berørte tests per Constitution IV (contradicts)
