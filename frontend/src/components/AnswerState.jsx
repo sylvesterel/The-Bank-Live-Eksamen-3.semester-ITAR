@@ -13,6 +13,9 @@ const states = {
 // Svarenes navne står kun her, så filtre og mærker siger det samme
 export const answerLabel = (state) => states[state].label;
 
+// "Mangler svar" samler afventer og ledig uden svar, både i svar-matrixens filter og på bemandingens rækker (004)
+export const missingAnswer = { label: 'Mangler svar', states: new Set(['awaiting', 'assumed']) };
+
 export default function AnswerState({ state, quiet = false }) {
   const { label, look } = states[state];
   if (quiet && state === 'declined') return <Tag look="ready" glyph="✕">{label}</Tag>;
