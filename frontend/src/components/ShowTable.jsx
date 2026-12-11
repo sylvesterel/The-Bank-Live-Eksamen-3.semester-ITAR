@@ -1,23 +1,22 @@
 import { Fragment } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { monthText, shortDate } from '../format.js';
-import { changeKinds } from '../showFields.js';
 import Table from './Table.jsx';
 
-// Form og tekst, ikke kun farve. Ingen badge er rød, fordi en ændring venter på godkendelse og ikke er en fejl.
-const badgeStyles = {
-  new: { label: changeKinds.new.badge, className: 'bg-mint' },
-  changed: { label: changeKinds.changed.badge, className: 'border border-ink' },
-  missing: { label: changeKinds.missing.badge, className: 'border border-dashed border-ink' },
-  returned: { label: changeKinds.returned.badge, className: 'border border-ink' },
-  cancelled: { label: 'Aflyst', className: 'border border-dashed border-muted text-muted' },
+// Form og tekst, ikke kun farve. Intet mærke er rødt, fordi en ændring venter på godkendelse og ikke er en fejl.
+// Teksten kommer fra API'et (backend/src/shows/changeTags.js), så mærket siger det samme her og i mails.
+const tagStyles = {
+  new: 'bg-mint',
+  missing: 'border border-dashed border-ink',
+  cancelled: 'border border-dashed border-muted text-muted',
 };
+const cancelled = { key: 'cancelled', label: 'Aflyst' };
 
 export function Badges({ show }) {
-  const keys = show.state === 'cancelled' ? [...show.badges, 'cancelled'] : show.badges;
-  return keys.map((key) => (
-    <span key={key} className={`px-1.5 py-0.5 text-label leading-none whitespace-nowrap uppercase ${badgeStyles[key].className}`}>
-      {badgeStyles[key].label}
+  const tags = show.state === 'cancelled' ? [...show.tags, cancelled] : show.tags;
+  return tags.map(({ key, label }) => (
+    <span key={key} className={`px-1.5 py-0.5 text-label leading-none whitespace-nowrap uppercase ${tagStyles[key] ?? 'border border-ink'}`}>
+      {label}
     </span>
   ));
 }
@@ -89,7 +88,7 @@ export default function ShowTable({ label, shows, extra = null }) {
                   <div className="flex items-center gap-1.5">
                     {s.systemoneStatus && <span className="text-muted">{s.systemoneStatus}</span>}
                     {/* Et show taget ud af runden får ikke sine ændringer gennemgået, så de står ikke som mærker. */}
-                    <Badges show={s.sendExcludedAt ? { ...s, badges: [] } : s} />
+                    <Badges show={s.sendExcludedAt ? { ...s, tags: [] } : s} />
                     {s.sendExcludedAt && <Mark title="Showet er taget ud af ugens runde">Sendes ikke ud</Mark>}
                     {s.freelancersEdited && <Mark title="Freelancerne er ændret manuelt på showet">Ændret manuelt</Mark>}
                   </div>

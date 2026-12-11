@@ -22,11 +22,12 @@ const fullDate = (show) => `${shortDate(show.startDate, show.endDate)} ${show.st
 function WhatChanged({ show, corrections }) {
   const fields = show.changes.filter((c) => c.kind === 'changed');
   const text = fields.map((c) => `${c.label}: ${c.oldValue || '–'} → ${c.newValue || '–'}`).join(' · ');
-  // Gruppelinjen er showets slags; et mærke står kun ved det, gruppen ikke siger (fx et nyt show, der også er ændret).
-  const extra = { ...show, badges: kindsOf(show).slice(1) };
+  // Gruppelinjen er showets slags; et mærke står kun ved det, gruppen ikke siger (fx "Ændret dag" i "Ændrede shows").
+  const group = kindsOf(show)[0] ?? 'new';
+  const extra = { ...show, tags: show.tags.filter((t) => t.key !== group) };
   return (
     <div className="flex min-w-0 items-baseline gap-3">
-      {(extra.badges.length > 0 || show.state === 'cancelled') && (
+      {(extra.tags.length > 0 || show.state === 'cancelled') && (
         <span className="flex shrink-0 gap-1.5">
           <Badges show={extra} />
         </span>

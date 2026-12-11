@@ -20,15 +20,23 @@ function Due({ show, dueAbove }) {
   return null;
 }
 
-// Ubesvaret er et show enten nyt for freelanceren eller spurgt igen, fordi det er ændret (003 FR-012); så står det,
-// og hvad der er ændret siden sidst, så "Kan ikke" kan gives på grund af ændringen.
+// Ubesvaret er et show enten nyt for freelanceren eller spurgt igen, fordi det er ændret (003 FR-012); så står det
+// som mærker fra API'et (fx "Ny dato", "Ændret dag"), og hvad der er ændret siden sidst, så "Kan ikke" kan gives på
+// grund af ændringen.
 function News({ show }) {
   if (!needsAnswer(show)) return null;
-  if (!show.changes) return <span className="self-start"><Tag look="waiting" glyph="+">Nyt show</Tag></span>;
+  const isNew = !show.changes;
   return (
     <div className="flex flex-col items-start gap-1">
-      <Tag look="ready" glyph="!">Ændret – svar igen</Tag>
-      {show.changes.map((c) => (
+      <span className="flex flex-wrap gap-1.5">
+        {show.tags.map((t) => (
+          <Tag key={t.key} look={isNew ? 'waiting' : 'ready'} glyph={isNew ? '+' : '!'}>
+            {t.label}
+          </Tag>
+        ))}
+        {!isNew && <span className="text-label text-muted uppercase">Svar igen</span>}
+      </span>
+      {show.changes?.map((c) => (
         <span key={c.field}>
           {c.label}: <s className="text-muted">{c.from ?? '–'}</s> <span aria-hidden="true">→</span>
           <span className="sr-only">ændret til</span> <span className="font-medium">{c.to ?? '–'}</span>

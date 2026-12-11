@@ -3,7 +3,6 @@ import { useParams } from 'react-router';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { dateText, feeText, weekday } from '../format.js';
-import { changeKinds } from '../showFields.js';
 import useList from '../useList.js';
 
 // Sidefoden fra tourplan-PDF'en
@@ -48,10 +47,10 @@ function changedFields(show) {
 
 function Row({ show }) {
   const changed = changedFields(show);
-  const mark = show.badges[0];
+  const mark = show.tags[0];
   return (
     <tr className="break-inside-avoid">
-      <td className={`px-1 ${mark === 'new' ? 'bg-mint' : mark ? 'border border-ink' : ''}`}>{mark && changeKinds[mark].badge}</td>
+      <td className={`px-1 whitespace-nowrap ${mark?.key === 'new' ? 'bg-mint' : mark ? 'border border-ink' : ''}`}>{mark?.label}</td>
       {columns.map(({ label, fields = [], cell, className = '' }) => (
         <td key={label} className={`bg-soft px-2 py-1 ${className} ${fields.some((f) => changed.has(f)) ? 'font-bold underline' : ''}`}>
           {cell(show)}
