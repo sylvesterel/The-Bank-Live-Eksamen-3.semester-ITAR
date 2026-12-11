@@ -10,8 +10,8 @@ export const kinds = [
   { key: 'newSetups', label: 'Nye setups' },
 ];
 
-// Én form for alle fire slags, så de kan stå i samme tabel per artist.
-const flatten = (changes) => [
+// Én form for alle fire slags, så de kan stå i samme tabel per artist og filtreres på startdato.
+export const changeItems = (changes) => [
   ...changes.new.map((r) => ({ key: 'new', row: r.row, show: r })),
   ...changes.changed.map((c) => ({ key: 'changed', row: c.row, show: c.show, fields: c.fields })),
   ...changes.missing.map((s) => ({ key: 'missing', show: s })),
@@ -102,8 +102,8 @@ function ArtistChanges({ name, items, excluded, onToggle }) {
 
 // Sammenfoldet per artist, så en stor import kan læses artist for artist. Et show taget ud af runden importeres
 // stadig, men dets ændringer gennemgås og sendes ikke.
-export function ChangesPerArtist({ changes, excluded, onToggle }) {
-  const byArtist = Map.groupBy(flatten(changes), (i) => i.show.artistName);
+export function ChangesPerArtist({ items, excluded, onToggle }) {
+  const byArtist = Map.groupBy(items, (i) => i.show.artistName);
   if (byArtist.size === 0) return null;
   return (
     <div className="flex flex-col">

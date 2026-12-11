@@ -1,71 +1,16 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { uploadFile } from '../api.js';
 import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
-import Field from '../components/Field.jsx';
 import FileField from '../components/FileField.jsx';
-import { ChangesPerArtist, Counters, exclusionKey } from '../components/ImportChanges.jsx';
+import { ChangesPerArtist, changeItems, Counters, exclusionKey } from '../components/ImportChanges.jsx';
+import ImportFilter from '../components/ImportFilter.jsx';
+import PossibleMatches, { matchItem } from '../components/ImportMatches.jsx';
 import ImportRoundChoice from '../components/ImportRoundChoice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
-import { dateText, place, weekday } from '../format.js';
-
-// Row og ShowRef har samme felter, så én tekst beskriver både en række i filen og et eksisterende show.
-const showText = (s) =>
-  [`${weekday(s.startDate, s.endDate)} ${dateText(s.startDate, s.endDate)}`, s.timeText, place(s), s.systemoneName]
-    .filter(Boolean)
-    .join(' · ');
-
-// Et afgjort match kan tages ud af runden som enhver anden række: som nyt show med rækkenummeret, som eksisterende
-// show med dets id. Før valget findes der intet at tage ud.
-function matchItem(p, choice) {
-  if (choice === 'new') return { key: 'new', row: p.row };
-  const show = p.candidates.find((c) => String(c.id) === choice);
-  return show && { key: 'match', show };
-}
-
-function MatchInRound({ item, excluded, onToggle }) {
-  if (!item) return null;
-  if (item.show?.sendExcluded) return <span className="py-2.5 text-label text-muted">Sendes ikke ud</span>;
-  const key = exclusionKey(item);
-  return (
-    <label className="flex items-center gap-2 py-2.5 text-label">
-      <input type="checkbox" checked={!excluded.has(key)} onChange={() => onToggle(key)} />
-      Med i runden
-    </label>
-  );
-}
-
-function PossibleMatches({ possible, choices, onChoose, excluded, onToggle }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <h3 className="border-b border-ink pb-2 text-label text-muted">Mulige match – vælg det eksisterende show eller nyt show</h3>
-      {possible.map((p) => (
-        <div key={p.row} className="flex flex-wrap items-end gap-5">
-          <Field
-            as="select"
-            label={`Række ${p.row}: ${showText(p)}`}
-            className="min-w-72 flex-1 [&_label]:normal-case"
-            value={choices[p.row] ?? ''}
-            onChange={(event) => onChoose(p, event.target.value)}
-          >
-            <option value="" disabled>
-              Vælg …
-            </option>
-            {p.candidates.map((c) => (
-              <option key={c.id} value={c.id}>
-                {showText(c)}
-              </option>
-            ))}
-            <option value="new">Nyt show</option>
-          </Field>
-          <MatchInRound item={matchItem(p, choices[p.row])} excluded={excluded} onToggle={onToggle} />
-        </div>
-      ))}
-    </div>
-  );
-}
+import { inRange } from '../periods.js';
 
 export default function ShowImportPage() {
   const navigate = useNavigate();
@@ -75,6 +20,12 @@ export default function ShowImportPage() {
   const [mode, setMode] = useState('');
   const [excluded, setExcluded] = useState(new Set());
   const [error, setError] = useState('');
+  // Perioden står i URL'en som i de andre lister; forhåndsvisningen er hentet, så rækkerne filtreres her
+  const [params, setParams] = useSearchParams();
+  const period = { from: params.get('fra') ?? '', to: params.get('til') ?? '' };
+  const inPeriod = (s) => inRange(s.startDate, period.from, period.to);
+  const possible = preview?.possible.filter(inPeriod) ?? [];
+  const items = preview ? changeItems(preview.changes).filter((i) => inPeriod(i.show)) : [];
 
   async function upload(event) {
     event.preventDefault();
@@ -174,9 +125,16 @@ export default function ShowImportPage() {
               Række {e.row}: {e.message}
             </ErrorText>
           ))}
-          {preview.possible.length > 0 && (
+          <ImportFilter
+            period={period}
+            onPeriod={({ from, to }) => setParams(Object.fromEntries(Object.entries({ fra: from, til: to }).filter(([, v]) => v)), { replace: true })}
+            items={[...possible.map((p) => matchItem(p, choices[p.row])).filter(Boolean), ...items]}
+            excluded={excluded}
+            onExcluded={setExcluded}
+          />
+          {possible.length > 0 && (
             <PossibleMatches
-              possible={preview.possible}
+              possible={possible}
               choices={choices}
               onChoose={choose}
               excluded={excluded}
@@ -189,7 +147,7 @@ export default function ShowImportPage() {
               {preview.changes.newSetups.join(', ')}
             </p>
           )}
-          <ChangesPerArtist changes={preview.changes} excluded={excluded} onToggle={toggleExcluded} />
+          <ChangesPerArtist items={items} excluded={excluded} onToggle={toggleExcluded} />
         </Section>
       )}
     </>
