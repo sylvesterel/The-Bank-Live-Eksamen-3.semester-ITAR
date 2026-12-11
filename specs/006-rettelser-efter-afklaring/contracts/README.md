@@ -6,7 +6,8 @@ Kontrakten står i `backend/openapi.yaml`, som er eneste kilde til validering. H
 |---------------|---------|------|------|
 | `GET /shows` | Nye valgfri `from` og `to` (date), som indsnævrer `period` | Hvert show har `tags: Tag[]` i stedet for `badges` | FR-003, FR-005 |
 | `GET /shows/{id}` | | `tags: Tag[]` i stedet for `badges` | FR-005 |
-| `GET /freelancers/{id}/shows`, `GET /my/shows`, `GET /answer-links/{token}` | | Hvert show har `tags: Tag[]` (det, der er nyt for freelanceren) | FR-005 |
+| `GET /freelancers/{id}/shows` | | Showets interne `tags: Tag[]` i stedet for `badges` (som `GET /shows`) | FR-005 |
+| `GET /my/shows`, `GET /answer-links/{token}` | | Hvert show har `tags: Tag[]`: det, der er nyt for freelanceren siden sidst | FR-005 |
 | `GET /staffing/shows` | `q` finder også navnet på en aktiv freelancer på showet | Hver freelancer har `alsoOn: string[]` | FR-008 |
 | `GET /artists/{id}/staffing` | | Hver freelancer har `alsoOn: string[]` | FR-008 |
 | `GET /missing-shows` | Ny valgfri `artistId` | Uændret | FR-007 |

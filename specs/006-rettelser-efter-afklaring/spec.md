@@ -24,7 +24,7 @@ Valgt under planlægningen ud fra koden og constitution (research.md):
 
 - Q: Skal agentens show oprettes som et rigtigt show i Back Office? → A: Nej. Agenten melder showet som et "Manglende show" (findes fra runde-og-ui), som koordinatoren allerede har som opgave, og som importen lukker. Et show, der ikke findes i SystemOne, ville ellers blive meldt "Mangler i SystemOne" af næste import og skulle undtages i matching, runde og bemanding. Meldingen står i artistens tourplan som "Ikke i SystemOne endnu" (research §1).
 - Q: Hvad er "Vinter"? → A: Oktober til april hen over nytår, fx "Vinter 2027/28". Så er hver periode et sammenhængende datointerval, som listerne allerede kan filtrere på med "Fra" og "Til" (research §2).
-- Q: Hvordan søges en freelancer? → A: Svar-matrixens søgefelt finder også freelancernes navne. Dobbeltbookinger markeres ved freelanceren både i matrixen og på artistens bemanding, fordi det er dér, man vælger folk (research §4).
+- Q: Hvordan søges en freelancer? → A: Svar-matrixens søgefelt finder også freelancernes navne og følger "Mine/Alle" som de andre filtre (analyse I1). Dobbeltbookinger markeres ved freelanceren både i matrixen og på artistens bemanding, fordi det er dér, man vælger folk (research §4).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -102,7 +102,7 @@ Agenten melder showet som et "Manglende show" (constitution I: Back Office opret
 
 **Acceptance Scenarios**:
 
-1. **Given** svar-matrixen, **When** brugeren søger på en freelancers navn, **Then** vises kun shows, hvor freelanceren er på, på tværs af alle artister og uanset "Mine".
+1. **Given** svar-matrixen under "Alle", **When** brugeren søger på en freelancers navn, **Then** vises kun shows, hvor freelanceren er på, på tværs af alle artister. Under "Mine" følger søgningen fanen som de andre filtre.
 2. **Given** en søgning, **When** resultatet vises, **Then** står freelancerens svar på hvert show fremhævet.
 3. **Given** to shows med overlappende datoer for samme freelancer, som ikke har sagt nej til nogen af dem, **When** de vises i matrixen eller på bemandingen, **Then** er freelanceren markeret "Dobbeltbooket" med den anden artist.
 
