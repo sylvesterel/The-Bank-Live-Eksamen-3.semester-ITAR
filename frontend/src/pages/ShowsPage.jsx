@@ -56,7 +56,7 @@ export default function ShowsPage() {
       <ErrorText>{shows.error || artistsError}</ErrorText>
 
       <div className="flex flex-col gap-5">
-        <Tabs label="Periode" value={period.id} onChange={(id) => shows.setFilter('periode', id === 'coming' ? '' : id)} tabs={periods} />
+        <Tabs label="Kommende eller tidligere" value={period.id} onChange={(id) => shows.setFilter('periode', id === 'coming' ? '' : id)} tabs={periods} />
         <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
           <SearchField
             label="Søg"
