@@ -6,12 +6,15 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import Notice, { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
+import PeriodSelect from '../components/PeriodSelect.jsx';
 import StaffingDeclines from '../components/StaffingDeclines.jsx';
 import StaffingSend, { recipients } from '../components/StaffingSend.jsx';
 import StaffingSetups from '../components/StaffingSetups.jsx';
+import { StaffingRows } from '../components/StaffingRow.jsx';
 import StaffingShow, { showAnchor } from '../components/StaffingShow.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { plural } from '../format.js';
+import { inRange } from '../periods.js';
 import useList from '../useList.js';
 
 // "Kræver handling" er det, der venter på den produktionsansvarlige, med afløserne først, fordi en freelancer har sagt
@@ -23,8 +26,8 @@ const views = [
   { id: 'alle', label: 'Alle', shows: () => true },
 ];
 
-// Showene vises i bidder, fordi mange kort gør siden tung; alle er hentet, så "Godkend alle" og modtagerne stadig regner
-// på dem alle (004 FR-012, research §5).
+// Showene vises i bidder, fordi mange shows med bemanding gør siden tung; alle er hentet, så "Godkend alle" stadig regner
+// på alle i perioden og modtagerne på dem alle (004 FR-012, research §5).
 const CHUNK = 20;
 
 export default function StaffingPage() {
@@ -34,18 +37,36 @@ export default function StaffingPage() {
   const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const shows = data?.shows ?? [];
+  // Perioden står i URL'en som i de andre lister; alle shows er hentet, så de filtreres her (006 research §2).
+  // Afsendelsen gælder stadig alle artistens godkendte shows, fordi mailen går til freelanceren for dem alle.
+  const fra = params.get('fra') ?? '';
+  const til = params.get('til') ?? '';
+  const inPeriod = shows.filter((s) => inRange(s.startDate, fra, til));
   // Et link til et bestemt show (fx et sendt show fra svar-matrixen eller historikken) åbner uden valgt visning den
   // første, der har showet, så linket altid lander på showet og ikke på en visning, det ikke er i
-  const linkedShow = shows.find((s) => `#${showAnchor(s.id)}` === hash);
+  const linkedShow = inPeriod.find((s) => `#${showAnchor(s.id)}` === hash);
   const view =
     views.find((v) => v.id === params.get('vis')) ?? (linkedShow && views.find((v) => v.shows(linkedShow))) ?? views[0];
-  const shown = shows.filter(view.shows).sort((a, b) => (view.id === 'handling' ? order[a.state] - order[b.state] : 0));
-  const toApprove = shows.filter((s) => s.state === 'approve');
+  const shown = inPeriod.filter(view.shows).sort((a, b) => (view.id === 'handling' ? order[a.state] - order[b.state] : 0));
+  const toApprove = inPeriod.filter((s) => s.state === 'approve');
   const [count, setCount] = useState(CHUNK);
   // Et link til et show længere nede viser showene til og med det, så der er noget at rulle til
   const linked = hash ? shown.findIndex((s) => `#${showAnchor(s.id)}` === hash) + 1 : 0;
   const visible = shown.slice(0, Math.max(count, linked));
   const name = data?.artist.name ?? 'Artist';
+
+  // Et nyt filter eller en ny fane starter forfra med den første bid. Alle ændres i ét kald, fordi to kald efter
+  // hinanden ville tage udgangspunkt i samme URL.
+  function setFilters(values) {
+    setCount(CHUNK);
+    setParams((p) => {
+      for (const [param, value] of Object.entries(values)) {
+        if (value) p.set(param, value);
+        else p.delete(param);
+      }
+      return p;
+    });
+  }
 
   // Et link til et bestemt show (fra showsiden eller en afvisning) ruller dertil, når showene er hentet
   const loaded = Boolean(data);
@@ -117,34 +138,48 @@ export default function StaffingPage() {
       <ErrorText>{error}</ErrorText>
       {!data && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {data && <StaffingDeclines declines={data.declines} onSeen={seen} />}
-      {data && shows.length > 0 && (
-        <Tabs
-          label="Shows"
-          value={view.id}
-          onChange={(id) => {
-            // En ny fane starter forfra med den første bid
-            setCount(CHUNK);
-            setParams(id === 'handling' ? {} : { vis: id });
-          }}
-          tabs={views.map((v) => ({ id: v.id, label: `${v.label} (${shows.filter(v.shows).length})` }))}
-        />
-      )}
       {data && shows.length === 0 && (
         <EmptyState>
           {name} har ingen kommende shows til bemanding. Shows kommer hertil, når koordinatoren sender artisten til
           produktion i ugens runde.
         </EmptyState>
       )}
-      {data && shows.length > 0 && shown.length === 0 && (
-        <EmptyState>{view.id === 'handling' ? `Alt for ${name} er sendt til freelancerne. Svarene står under "Sendt".` : 'Ingen shows her.'}</EmptyState>
-      )}
-      {visible.map((show) => (
-        <StaffingShow key={show.id} artistId={artistId} show={show} reload={load} from={name} />
-      ))}
-      {visible.length < shown.length && (
-        <Button variant="ghost" className="self-start" onClick={() => setCount(visible.length + CHUNK)}>
-          Vis flere ({visible.length} af {shown.length}) <span aria-hidden="true">↓</span>
-        </Button>
+      {data && shows.length > 0 && (
+        <div className="flex flex-col gap-5">
+          <PeriodSelect
+            from={fra}
+            to={til}
+            className="max-w-xs"
+            onChange={({ from, to }) => setFilters({ fra: from, til: to })}
+          />
+          <Tabs
+            label="Shows"
+            value={view.id}
+            onChange={(id) => setFilters({ vis: id === 'handling' ? '' : id })}
+            tabs={views.map((v) => ({ id: v.id, label: `${v.label} (${inPeriod.filter(v.shows).length})` }))}
+          />
+          {shown.length === 0 && (
+            <EmptyState>
+              {inPeriod.length === 0
+                ? 'Ingen shows i den valgte periode.'
+                : view.id === 'handling'
+                  ? `Alt for ${name} er sendt til freelancerne. Svarene står under "Sendt".`
+                  : 'Ingen shows her.'}
+            </EmptyState>
+          )}
+          {visible.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <StaffingRows shows={visible} linked={linkedShow?.id}>
+                {(show) => <StaffingShow artistId={artistId} show={show} reload={load} from={name} />}
+              </StaffingRows>
+              {visible.length < shown.length && (
+                <Button variant="ghost" className="self-start" onClick={() => setCount(visible.length + CHUNK)}>
+                  Vis flere ({visible.length} af {shown.length}) <span aria-hidden="true">↓</span>
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
       )}
       {data && <StaffingSetups artistId={artistId} onChanged={load} staffing={data} />}
       {data && <StaffingSend

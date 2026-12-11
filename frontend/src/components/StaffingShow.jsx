@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api.js';
-import { dateText, dueText, place, weekday, who } from '../format.js';
 import { useRun } from '../useList.js';
-import Button from './Button.jsx';
+import Button, { quietLink } from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
 import Notice from './Notice.jsx';
 import ShowMembers from './ShowMembers.jsx';
@@ -24,7 +23,7 @@ export function StaffingState({ state }) {
 }
 
 // Det, den produktionsansvarlige skal vide om showet for at vælge folk (FR-024); honoraret hører ikke til her. Det, der
-// allerede står på linjen over (setup-tekst lig setuppet, noter lig venue), gentages ikke.
+// allerede står på rækken eller her (setup-tekst lig setuppet, noter lig venue), gentages ikke.
 const details = (show) => {
   const said = new Set([show.setupName, show.venue, show.city]);
   return [show.setLength, show.stage, show.setupText, show.systemoneStatus, show.notes].filter((v) => v && !said.has(v)).join(' · ');
@@ -32,13 +31,13 @@ const details = (show) => {
 
 export const showAnchor = (id) => `show-${id}`;
 
-// Et show med sine freelancere. Fejl og kvittering står på kortet, ved den handling der gav dem.
+// Et udfoldet shows bemanding (StaffingRow er rækken om det). Fejl og kvittering står her, ved den handling der gav
+// dem, og rækken forbliver foldet ud, fordi siden styrer den.
 export default function StaffingShow({ artistId, show, reload, from }) {
   const [notice, setNotice] = useState('');
   const { run, error } = useRun(reload);
   const { pathname } = useLocation();
   const done = (text) => setNotice(text);
-  const approved = show.approvedAt ? `Godkendt ${dueText(show.approvedAt)} af ${who(show.approvedBy)}` : undefined;
 
   async function approve() {
     setNotice('');
@@ -47,33 +46,21 @@ export default function StaffingShow({ artistId, show, reload, from }) {
   }
 
   return (
-    <section
-      id={showAnchor(show.id)}
-      aria-label={`${dateText(show.startDate, show.endDate)} ${place(show)}`}
-      className="flex scroll-mt-5 flex-col gap-4 border border-ink bg-paper p-5"
-    >
+    <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1 normal-case">
+          <span className="max-w-prose">{[show.setupName, details(show)].filter(Boolean).join(' · ')}</span>
           {/* Brødkrummen på showet fører tilbage hertil, ikke til showlisten */}
-          <Link to={`/shows/${show.id}`} state={{ from: [pathname, from] }} className="self-start font-display text-lg font-semibold hover:bg-mint">
-            {weekday(show.startDate, show.endDate)} {dateText(show.startDate, show.endDate)}
+          <Link to={`/shows/${show.id}`} state={{ from: [pathname, from] }} className={`self-start ${quietLink}`}>
+            Showside <span aria-hidden="true">→</span>
           </Link>
-          <span>{[show.timeText, place(show), show.setupName].filter(Boolean).join(' · ')}</span>
-          {details(show) && <span className="max-w-prose text-muted">{details(show)}</span>}
         </div>
-        <div className="flex flex-col items-end gap-2">
-          {/* Hvem der godkendte, er historik, ikke noget at handle på, så det ligger på mærket frem for på hvert kort */}
-          <span title={approved}>
-            <StaffingState state={show.state} />
-            {approved && <span className="sr-only">, {approved}</span>}
-          </span>
-          {show.state === 'approve' && (
-            // Sekundær, så "Godkend alle" øverst er sidens eneste primære handling
-            <Button variant="ghost" size="sm" onClick={approve}>
-              Godkend freelancere <span aria-hidden="true">→</span>
-            </Button>
-          )}
-        </div>
+        {show.state === 'approve' && (
+          // Sekundær, så "Godkend alle" øverst er sidens eneste primære handling
+          <Button variant="ghost" size="sm" onClick={approve}>
+            Godkend freelancere <span aria-hidden="true">→</span>
+          </Button>
+        )}
       </header>
       <ErrorText>{error}</ErrorText>
       <Notice>{notice}</Notice>
@@ -88,6 +75,6 @@ export default function StaffingShow({ artistId, show, reload, from }) {
         }}
         onDone={done}
       />
-    </section>
+    </div>
   );
 }

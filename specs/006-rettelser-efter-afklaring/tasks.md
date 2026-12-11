@@ -38,7 +38,7 @@ Ingen. Ingen migration og ingen nye dependencies (data-model.md).
 **Independent Test**: Spec US1.
 
 - [X] T010 [P] [US1] `frontend/src/components/StaffingRow.jsx` (ny): den sammenfoldede række som `<details>`/`<summary>` (native, tastatur og skærmlæser gratis): ugedag og dato, tid, venue og by, `StaffingState` og antal Kan, Kan ikke og mangler svar (Afventer svar + Ledig (intet svar)) talt fra `show.members` med `state` som i `AnswersTable` (kun aktive). Indholdet er `StaffingShow`'s nuværende krop.
-- [ ] T011 [US1] `frontend/src/components/StaffingShow.jsx`: kortet bliver rækkens indhold, så fejl, kvittering og handlinger står i det udfoldede show. `frontend/src/pages/StaffingPage.jsx`: "Fold alle ud"/"Fold alle sammen" for de viste; et link med `#show-id` åbner netop det show (`open`); bidder og faner som i dag. `PeriodSelect` filtrerer de viste shows på `fra`/`til` i URL'en (T001).
+- [X] T011 [US1] `frontend/src/components/StaffingShow.jsx`: kortet bliver rækkens indhold, så fejl, kvittering og handlinger står i det udfoldede show. `frontend/src/pages/StaffingPage.jsx`: "Fold alle ud"/"Fold alle sammen" for de viste; et link med `#show-id` åbner netop det show (`open`); bidder og faner som i dag. `PeriodSelect` filtrerer de viste shows på `fra`/`til` i URL'en (T001).
 
 ---
 
