@@ -64,6 +64,12 @@
 
 - Q: Skal den produktionsansvarlige kunne opdatere freelancerne til setuppet, mens de godkender? → A: Ja. Masseopdateringen står synligt over listen, og hvert show, der afviger fra setuppet, viser forskellen og kan opdateres alene, som på showsiden. Et manuelt ændret show springes over af masseopdateringen og får en notits med hvem og hvornår, og det kan overrules med en bekræftelse (FR-030).
 
+### Session 2026-12-11: Efterdokumentation
+
+Byggedes 08.12 (`af83104`) uden at spec'en blev opdateret først; skrevet ind her bagefter ud fra koden.
+
+- Q: Hvis logo skal mails til freelancere have? → A: The Bank Live's, fordi de er firmaets mails til sine folk. Interne mails beholder The Back Office's (FR-031).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Artisten har en produktionsansvarlig, og sendte artister går til produktionen (Priority: P1)
@@ -228,6 +234,7 @@ Afviser en freelancer et eller flere shows i ét svar, får artistens produktion
 - **FR-006**: Freelancerne på et show MUST kunne ændres som i 002 FR-054 og for hele setuppet som i 002 FR-048, begge direkte på bemandingssiden. En freelancer, der tilføjes et godkendt show, MUST stå som "Ikke sendt". En opdatering til setuppets freelancere MUST bevare svar og afsendelse for freelancere, der bliver på showet med samme relation.
 - **FR-007**: "Send mail" MUST for én artist spørge alle aktive freelancere på artistens godkendte shows, der skal bemandes, og som ikke er spurgt, siden showet sidst blev sendt til produktionen. Hver freelancer MUST få præcis én mail per afsendelse med sine shows for artisten (dato, tid, venue, by, relation), svarfristen, den produktionsansvarliges valgfrie personlige tekst (højst 2000 tegn) og et link til "Mine shows" filtreret på artisten. Mailen MUST ikke indeholde honorar, breakeven eller login-oplysninger. Er der ingen at spørge, MUST "Send mail" afvises med 409. Afsendelsen MUST logges.
 - **FR-008**: Mails MUST sendes efter, at afsendelsen er gemt, så en fejlet mail aldrig ruller arbejdet tilbage (som 002).
+- **FR-031**: Mails til freelancere MUST bære The Bank Live's logo, og interne mails The Back Office's. Logoet MUST ligge i mailen som vedhæftet billede (ikke et link), så det vises i Outlook og offline, og hver mail vedhæfter kun sit eget logo.
 - **FR-020**: En spurgt freelancer, der fjernes fra et kommende show, der ikke er aflyst, MUST få besked med næste "Send mail" for artisten, i samme mail som eventuelle nye shows. Fjernelser, der venter, MUST vises på showet og holde opgaven "Bemanding" åben. Tilføjes freelanceren igen før afsendelsen, MUST fjernelsen bortfalde.
 
 **Freelancerens svar**
