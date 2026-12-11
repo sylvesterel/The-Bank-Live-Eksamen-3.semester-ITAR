@@ -45,7 +45,7 @@ export const fieldGroups = [
   },
 ];
 
-// Ændringernes slags (show_change.kind, importens grupper) og alle de tekster, de vises med: mærket, gruppens
+// Ændringernes slags (show_change.kind, importens grupper) og teksterne til grupperne: gruppens
 // titel, antallet ("1 ny", "2 nye") og, for dem der gælder hele showet, sætningen.
 export const changeKinds = {
   new: { title: 'Nye shows', one: 'ny', many: 'nye', text: 'Nyt show i SystemOne' },

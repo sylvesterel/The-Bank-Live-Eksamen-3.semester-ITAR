@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-11
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Rettelser efter afklaringsmøde med kunden. Ønsker: 1) Kompakt dato-overblik med status og mulighed for at folde ud, evt. tur-/sommerperspektiv. 2) Filtrering på år, sæson eller tour, og checkbox til at fravælge shows (fx 2028). 3) Mulighed for at agenten kan tilføje et nyt show. 4) Søgning på freelancer på tværs af artister. 5) Tags som "bekræftet tid", "ny dato" og "ændret dag". 6) Notifikationsindstillinger (mail/telefon) og evt. SMS med link. Bekymring: shows kan hobe sig op, hvis nogen ikke handler; svaret var, at forhåndsgodkendte rettelser minimerer arbejdet i næste runde. Ønsket om at synliggøre shows i SystemOne direkte kræver en ny aftale med freelancerne om, at man først er hyret ved besked; SystemOne får segmentering i 2027. Gruppen vil brugerteste for at validere løsningen."
 

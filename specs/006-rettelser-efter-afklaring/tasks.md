@@ -90,8 +90,8 @@ Ingen. Ingen migration og ingen nye dependencies (data-model.md).
 
 ## Phase 8: Polish
 
-- [ ] T060 `make test`, `make lint` og frontend-build grønne. Quickstart punkt 1–5 gennemgås i browseren.
-- [ ] T061 Spec-status "Implemented" og opgaverne krydset af.
+- [X] T060 `make test`, `make lint` og frontend-build grønne. Quickstart punkt 1–5 gennemgås i browseren. (402/402 tests. Punkt 1, 2, 4 og 5 klikket igennem; punkt 3 set i importens forhåndsvisning og i mailen, fordi dev-databasen ikke blev importeret i.)
+- [X] T061 Spec-status "Implemented" og opgaverne krydset af.
 
 ---
 
