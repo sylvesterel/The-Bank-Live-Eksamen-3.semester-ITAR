@@ -18,6 +18,14 @@
 - Q: Hvor kommer en tour fra? → A: Tour er en helt ny funktion og tages ikke med nu. Filtreringen er på år og sæson.
 - Q: Skal der sendes SMS, og skal freelancere have notifikationsindstillinger? → A: Nej, ingen af delene tages med nu.
 
+### Session 2026-12-11 (2): Plan
+
+Valgt under planlægningen ud fra koden og constitution (research.md):
+
+- Q: Skal agentens show oprettes som et rigtigt show i Back Office? → A: Nej. Agenten melder showet som et "Manglende show" (findes fra runde-og-ui), som koordinatoren allerede har som opgave, og som importen lukker. Et show, der ikke findes i SystemOne, ville ellers blive meldt "Mangler i SystemOne" af næste import og skulle undtages i matching, runde og bemanding. Meldingen står i artistens tourplan som "Ikke i SystemOne endnu" (research §1).
+- Q: Hvad er "Vinter"? → A: Oktober til april hen over nytår, fx "Vinter 2027/28". Så er hver periode et sammenhængende datointerval, som listerne allerede kan filtrere på med "Fra" og "Til" (research §2).
+- Q: Hvordan søges en freelancer? → A: Svar-matrixens søgefelt finder også freelancernes navne. Dobbeltbookinger markeres ved freelanceren både i matrixen og på artistens bemanding, fordi det er dér, man vælger folk (research §4).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Bemandingens shows som rækker, der kan foldes ud (Priority: P1)
@@ -48,7 +56,7 @@
 1. **Given** importens forhåndsvisning, showlisten, svar-matrixen eller en artists bemanding, **When** brugeren vælger et år eller en sæson, **Then** vises kun de shows, der passer, og filtret står i URL'en.
 2. **Given** et filter i importens forhåndsvisning, **When** koordinatoren fjerner fluebenet for alle viste, **Then** tages netop de viste shows ud af runden ("Sendes ikke ud", 002) og ingen andre.
 3. **Given** et show taget ud af runden, **When** det senere skal med, **Then** kan det tages med igen på showsiden som i dag.
-4. **Given** sæsonen "Sommer", **When** der filtreres, **Then** vises shows med startdato i maj til september (begge inkl.); "Vinter" er resten af året.
+4. **Given** "Sommer 2027", **When** der filtreres, **Then** vises shows med startdato 1.5.–30.9.2027. "Vinter 2027/28" er 1.10.2027–30.4.2028.
 
 ---
 
@@ -70,19 +78,19 @@
 
 ### User Story 4 - Agenten tilføjer et nyt show (Priority: P2)
 
-**Som** agent **vil jeg** kunne tilføje et show, jeg har aftalt, men som ikke er i SystemOne endnu, **så** det kommer med i tourplanen uden at vente på næste import.
+**Som** agent **vil jeg** kunne tilføje et show, jeg har aftalt, men som ikke er i SystemOne endnu, **så** koordinatoren opretter det i SystemOne, og det kommer med i næste import.
 
-Et show fra agenten er en rettelse af typen "nyt show" (constitution I: Back Office ændrer kun sin kopi gennem import eller rettelse). Showet står i Back Office med det samme, markeret "Ikke i SystemOne endnu", og den ansvarlige koordinator får det i "Ret i SystemOne" for at oprette det dér. Når en import indeholder et show, der matcher, lukkes rettelsen stille, og showet er SystemOnes.
+Agenten melder showet som et "Manglende show" (constitution I: Back Office opretter aldrig shows selv). Meldingen står med det samme i artistens tourplan, markeret "Ikke i SystemOne endnu", og hos den ansvarlige koordinator under "Ret i SystemOne" som i dag. Når en import indeholder et nyt show for artisten på datoen, lukkes meldingen, og showet er SystemOnes.
 
-**Independent Test**: Log ind som agent for "Ella August". Tilføj et show (dato, by, venue, setup, tid). Bekræft, at showet står i artistens tourplan markeret "Ikke i SystemOne endnu", og at koordinatorens "Ret i SystemOne" har det. Importér en tourplan med showet: rettelsen er lukket, og der er ingen dublet og ingen ny ændring at godkende.
+**Independent Test**: Log ind som agent for "Ella August". Meld et show (dato, venue, by og en note med tid og setup) fra artistsiden. Bekræft, at meldingen står på artistsiden og i tjek-up'en markeret "Ikke i SystemOne endnu", og at koordinatorens "Ret i SystemOne" har den. Importér en tourplan med showet: meldingen er lukket, og showet står én gang.
 
 **Acceptance Scenarios**:
 
-1. **Given** en agent på en artist, **When** agenten tilføjer et show med mindst setup, startdato og by, **Then** oprettes showet i Back Office, markeret "Ikke i SystemOne endnu", og hændelsen logges med hvem og hvornår.
-2. **Given** et tilføjet show, **When** koordinatoren åbner "Ret i SystemOne", **Then** står det som "Opret show" med alle felter.
-3. **Given** et tilføjet show, **When** en import indeholder et show, der matcher det, **Then** lukkes rettelsen, og der oprettes ingen dublet og ingen ændring at godkende.
-4. **Given** et tilføjet show, **When** koordinatoren afviser det, **Then** fjernes showet fra Back Office, og agenten kan se afvisningen.
-5. **Given** en medarbejder, der ikke er agent for artisten, ansvarlig koordinator eller administrator, **When** de forsøger at tilføje et show, **Then** afvises det (403).
+1. **Given** en agent på en artist, **When** agenten melder et show med mindst startdato, **Then** står meldingen hos koordinatoren og i artistens tourplan, og hændelsen logges med hvem og hvornår.
+2. **Given** en åben melding, **When** artistsiden eller tjek-up'en vises, **Then** står meldingen i datoorden markeret "Ikke i SystemOne endnu" med dato, venue, by, note og hvem der meldte.
+3. **Given** en åben melding, **When** en import indeholder et nyt show for artisten på datoen, **Then** lukkes meldingen, og der er ingen dublet.
+4. **Given** en åben melding, **When** koordinatoren lukker den, **Then** forsvinder den fra tourplanen.
+5. **Given** en medarbejder, der ikke er agent for artisten, ansvarlig koordinator eller administrator, **When** de forsøger at melde et show for artisten, **Then** afvises det (403).
 
 ---
 
@@ -90,20 +98,19 @@ Et show fra agenten er en rettelse af typen "nyt show" (constitution I: Back Off
 
 **Som** produktionsansvarlig **vil jeg** søge på en freelancer og se alle deres shows og svar på tværs af artister, **så** jeg kan se, om de allerede er booket den dag, før jeg spørger dem til en anden artist.
 
-**Independent Test**: Sæt freelanceren "Anna" på shows hos to artister. Søg "Anna" i svar-matrixen. Bekræft, at kun shows med Anna vises, fra begge artister, med Annas svar fremhævet.
+**Independent Test**: Sæt freelanceren "Anna" på shows hos to artister, to af dem samme dag. Søg "Anna" i svar-matrixen. Bekræft, at kun shows med Anna vises, fra begge artister, med Anna fremhævet og markeret dobbeltbooket på de to shows samme dag. Åbn den ene artists bemanding: Anna er også markeret der.
 
 **Acceptance Scenarios**:
 
 1. **Given** svar-matrixen, **When** brugeren søger på en freelancers navn, **Then** vises kun shows, hvor freelanceren er på, på tværs af alle artister og uanset "Mine".
 2. **Given** en søgning, **When** resultatet vises, **Then** står freelancerens svar på hvert show fremhævet.
-3. **Given** to shows samme dag for samme freelancer hos forskellige artister, **When** de vises, **Then** er de markeret som en dobbeltbooking.
+3. **Given** to shows med overlappende datoer for samme freelancer, som ikke har sagt nej til nogen af dem, **When** de vises i matrixen eller på bemandingen, **Then** er freelanceren markeret "Dobbeltbooket" med den anden artist.
 
 ### Edge Cases
 
 - En artist med mange shows i bemandingen. Rækkerne vises stadig i bidder som i dag (004), og "Fold alle ud" gælder kun de viste.
 - En handling i et udfoldet show fejler. Fejlen står i det udfoldede show, og det forbliver foldet ud.
-- Et agent-tilføjet show matcher to shows i en import. Koordinatoren vælger det rigtige, som ved mulige match i dag (002).
-- Et agent-tilføjet show, som en runde ikke nåede at behandle. Det kommer med i næste runde som "Ikke løst" (003 FR-023).
+- En melding fra agenten, mens ugens runde er låst. Den åbner "Opdatér ugens runde" som en melding fra koordinatoren (runde-og-ui).
 - Et show med både ny dato og ny tid. Det har begge mærker.
 - Et filter, der ikke rammer noget show. Listen siger det tydeligt, og fluebenet til at fravælge alle er slået fra.
 - Et show over nytår (start 31.12, slut 01.01). Det hører til året og sæsonen for startdatoen.
@@ -114,12 +121,12 @@ Et show fra agenten er en rettelse af typen "nyt show" (constitution I: Back Off
 
 - **FR-001**: En artists bemanding MUST vise hvert show som én række, der er sammenfoldet som standard, med dato, ugedag, tid, by, venue, bemandingsstatus og antal svar (Kan, Kan ikke, mangler svar). En udfoldet række MUST have alle bemandingens handlinger fra i dag.
 - **FR-002**: Rækkerne MUST kunne foldes ud og sammen én ad gangen og alle på én gang. Et link til et bestemt show MUST åbne siden med det show foldet ud.
-- **FR-003**: Importens forhåndsvisning, showlisten, svar-matrixen og en artists bemanding MUST kunne filtreres på år og sæson (Sommer = startdato maj–september, Vinter = resten). Filtre MUST stå i URL'en.
+- **FR-003**: Importens forhåndsvisning, showlisten, svar-matrixen og en artists bemanding MUST kunne filtreres på år og sæson (Sommer = startdato 1.5.–30.9., Vinter = 1.10.–30.4. hen over nytår). Filtre MUST stå i URL'en.
 - **FR-004**: Importens forhåndsvisning MUST kunne tage alle viste shows ud af runden med ét flueben. Kun de viste shows påvirkes.
 - **FR-005**: Shows MUST vise mærkerne "Ny dato" (nyt show), "Ændret dag" (startdato ændret), "Bekræftet tid" (tid fra tom eller ikke-klokkeslæt til klokkeslæt) og "Ændret tid" (klokkeslæt til andet klokkeslæt) overalt, hvor ændringsmærker vises i dag, også i mails og print. Mærkerne afledes af ændringerne; ingen sætter dem i hånden.
-- **FR-006**: Agenten for en artist, den ansvarlige koordinator og administratorer MUST kunne tilføje et show som en rettelse af typen "nyt show". Showet MUST stå i Back Office med det samme, markeret "Ikke i SystemOne endnu", og i den ansvarlige koordinators "Ret i SystemOne". Back Office MUST aldrig oprette showet i SystemOne.
-- **FR-007**: En import, der indeholder et show, som matcher et agent-tilføjet show, MUST lukke rettelsen uden dublet og uden ny ændring at godkende. En afvist "nyt show"-rettelse MUST fjerne showet.
-- **FR-008**: Svar-matrixen MUST kunne søge på en freelancer og vise deres shows på tværs af artister med deres svar fremhævet og dobbeltbookinger markeret.
+- **FR-006**: Agenten for en artist MUST kunne melde et manglende show for artisten, som den ansvarlige koordinator og administratorer kan i dag. Back Office MUST aldrig oprette showet selv; det kommer ind med importen, som lukker meldingen.
+- **FR-007**: Åbne meldinger MUST stå i artistens tourplan på artistsiden og i tjek-up'en, markeret "Ikke i SystemOne endnu".
+- **FR-008**: Svar-matrixens søgning MUST også finde freelancernes navne, så en freelancers shows kan ses på tværs af artister med freelanceren fremhævet. En freelancer på to shows med overlappende datoer, som de ikke har sagt nej til, MUST markeres "Dobbeltbooket" med den anden artist i matrixen og på bemandingen.
 
 ### Rettigheder
 
@@ -127,13 +134,12 @@ Et show fra agenten er en rettelse af typen "nyt show" (constitution I: Back Off
 |----------|---------------|-----------------------|--------------------|-------------|------------|
 | Folde bemandingens shows ud og filtrere | Ja | Ja | Ja | Ja | Nej |
 | Tage filtrerede shows ud af runden | Ja | Ja | Nej | Ja | Nej |
-| Tilføje et nyt show | Ja | Ja | Ja | Nej | Nej |
+| Melde et manglende show | Ja | Ja | Ja | Nej | Nej |
 | Søge på freelancer på tværs af artister | Ja | Ja | Ja | Ja | Nej |
 
 ### Key Entities
 
-- **Rettelse** (udvidet): Kan være af typen "nyt show" med alle showets felter. Lukkes af en matchende import eller afvises.
-- **Show** (udvidet): Om det er tilføjet i Back Office og endnu ikke findes i SystemOne.
+Ingen nye eller ændrede entiteter. Agentens show er et **Manglende show** (findes), mærkerne og dobbeltbookinger afledes af data, der findes.
 
 ## Success Criteria *(mandatory)*
 
@@ -141,9 +147,9 @@ Et show fra agenten er en rettelse af typen "nyt show" (constitution I: Back Off
 
 - **SC-001**: En produktionsansvarlig kan se status og antal ja og nej for 20 shows på én skærm uden at scrolle.
 - **SC-002**: Koordinatoren kan tage alle shows i et givent år ud af runden med højst 3 klik.
-- **SC-003**: En agent kan tilføje et show på under 1 minut, og det står i koordinatorens "Ret i SystemOne" med det samme.
+- **SC-003**: En agent kan melde et show på under 1 minut, og det står i koordinatorens "Ret i SystemOne" med det samme.
 - **SC-004**: En produktionsansvarlig kan se, om en freelancer allerede er booket en given dag, på under 10 sekunder.
-- **SC-005**: 0 agent-tilføjede shows bliver til dubletter efter næste import.
+- **SC-005**: 0 shows meldt af en agent bliver til dubletter efter næste import.
 - **SC-006**: I brugertesten forstår mindst 4 ud af 5 testpersoner mærkerne "Ny dato", "Ændret dag" og "Bekræftet tid" uden forklaring.
 
 ## Assumptions
@@ -155,4 +161,4 @@ Et show fra agenten er en rettelse af typen "nyt show" (constitution I: Back Off
   - Synlighed i SystemOne. Det kræver en ny aftale med freelancerne om, at man først er hyret ved besked, og constitution I forbyder Back Office at gøre shows offentlige. Genbesøges, når SystemOne får segmentering i 2027.
 - **Brugertest** udføres af gruppen på den færdige feature med kunden; resultatet bruges til SC-006 og eventuelle rettelser. Det er ikke en del af koden.
 - "Mangler svar" på rækken samler "Afventer svar" og "Ledig (intet svar)", som svar-matrixen gør (004).
-- Sæson er afledt af startdatoen (Sommer = maj–september), fordi SystemOne ikke har et sæsonfelt.
+- Sæson er afledt af startdatoen, fordi SystemOne ikke har et sæsonfelt.
