@@ -1,6 +1,17 @@
 .PHONY: up down reset clear-db baseline logs migrate test lint
 
-up:
+# Lokale udviklingsværdier, skrives kun hvis .env mangler, så en klon starter med `make up` alene
+.env:
+	@printf '%s\n' \
+	  'POSTGRES_USER=backoffice' \
+	  'POSTGRES_PASSWORD=backoffice' \
+	  'POSTGRES_DB=backoffice' \
+	  "LOGIN_CODE_SECRET=$$(openssl rand -hex 32)" \
+	  'INITIAL_ADMIN_EMAIL=admin@thebackoffice.local' \
+	  'INITIAL_ADMIN_NAME=Admin' > $@
+	@echo "Skrev .env med lokale udviklingsværdier"
+
+up: .env
 	docker compose up -d --build --wait
 
 down:

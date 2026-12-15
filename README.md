@@ -7,8 +7,9 @@ Internt back office for The Bank: login for medarbejdere og freelancere, brugere
 Kræver Docker og `make`.
 
 ```bash
-cp .env.example .env   # udfyld alle nøgler
 make up
 ```
+
+Findes der ingen `.env`, opretter `make up` den med lokale udviklingsværdier og en tilfældig `LOGIN_CODE_SECRET`. Log ind som medarbejder med `admin@thebackoffice.local`. Vil du bruge egne værdier, så kopiér `.env.example` til `.env` og udfyld den før `make up`.
 
 Appen kører på http://localhost:5173, API-dokumentation på http://localhost:8080 og opfangede mails på http://localhost:8025.

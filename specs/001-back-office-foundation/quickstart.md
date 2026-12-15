@@ -6,7 +6,7 @@ Bruges til at kontrollere, at featuren virker fra ende til anden. Endpoints er b
 ## Forudsætninger
 
 - Docker Desktop (eller Docker Engine med Compose v2) og `make`
-- `cp .env.example .env`, og udfyld derefter **alle** nøgler i `.env`: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `LOGIN_CODE_SECRET` (mindst 32 tegn, fx `openssl rand -hex 32`), `INITIAL_ADMIN_EMAIL` og `INITIAL_ADMIN_NAME`. Resten (database-URL, SMTP, origin) er faste udviklingsværdier i `docker-compose.yml`.
+- `make up` opretter `.env` med lokale udviklingsværdier, hvis den mangler. Vil du selv vælge værdierne: `cp .env.example .env`, og udfyld derefter **alle** nøgler i `.env`: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `LOGIN_CODE_SECRET` (mindst 32 tegn, fx `openssl rand -hex 32`), `INITIAL_ADMIN_EMAIL` og `INITIAL_ADMIN_NAME`. Resten (database-URL, SMTP, origin) er faste udviklingsværdier i `docker-compose.yml`.
 
 ## Start (SC-001, FR-001)
 
