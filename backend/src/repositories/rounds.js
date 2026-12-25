@@ -16,7 +16,7 @@ const COLUMNS = {
 const STEP_COLUMNS = Object.values(COLUMNS).flatMap((col) => [`r.${col}_at`, `r.${col}_by`]).join(', ');
 const BY = ['r.opened_by', ...Object.values(COLUMNS).map((col) => `r.${col}_by`)].join(', ');
 const select = (extra = '') => `
-  SELECT r.id, r.week_start::text AS week, r.opened_at, r.opened_by, r.outcome, r.closed_note, ${STEP_COLUMNS} ${extra},
+  SELECT r.id, r.week_start::text AS week, r.opened_at, r.opened_by, r.outcome, r.closed_note, r.automatic, ${STEP_COLUMNS} ${extra},
          (SELECT json_object_agg(u.id, u.name) FROM app_user u WHERE u.id IN (${BY})) AS names
   FROM review_round r`;
 const SELECT = select();
@@ -39,32 +39,56 @@ function toRound(row) {
     closedAt: row.closed_at,
     closedBy: by(row.closed_by),
     note: row.closed_note,
+    automatic: row.automatic,
     summary: row.summary ?? null,
     approvals,
   };
 }
 
 const WEEK = `SELECT date_trunc('week', $1::timestamptz AT TIME ZONE $2)::date AS week_start,
-                     $1::timestamptz AT TIME ZONE $2 AS local`;
+                     $1::timestamptz AT TIME ZONE $2 AS local, automatic,
+                     CASE WHEN automatic THEN round_interval_weeks ELSE 1 END AS weeks
+              FROM app_setting`;
 
-// The Monday timer, without a scheduler: from openHour on Monday, unless the week already had a round.
+// The Monday whose round is the next one due: the interval after the last round, but never an earlier week than w's.
+// Manual rounds are weekly.
+const NEXT_MONDAY = `GREATEST(w.week_start,
+  (SELECT max(r.week_start) + 7 * w.weeks FROM review_round r WHERE r.week_start <= w.week_start))`;
+const DUE = `w.local >= ${NEXT_MONDAY} + make_interval(hours => $3)`;
+const NO_ACTIVE = 'NOT EXISTS (SELECT 1 FROM review_round r WHERE r.outcome IS NULL AND r.sent_at IS NULL)';
+
+// The Monday timer: from openHour on Monday, unless the week (or, automatic, the interval) already had a round.
 // ON CONFLICT is the one-active index, so an active round from an earlier week continues (FR-031).
 export async function openWeekly(client, now, timeZone, openHour) {
-  await client.query(
-    `INSERT INTO review_round (week_start, opened_at)
-     SELECT week_start, $1 FROM (${WEEK}) w
-     WHERE local >= week_start + make_interval(hours => $3)
-       AND NOT EXISTS (SELECT 1 FROM review_round r WHERE r.week_start = w.week_start)
+  const { rowCount } = await client.query(
+    `INSERT INTO review_round (week_start, opened_at, automatic)
+     SELECT week_start, $1, automatic FROM (${WEEK}) w WHERE ${DUE}
      ON CONFLICT DO NOTHING`,
     [now, timeZone, openHour],
   );
+  return rowCount === 1;
+}
+
+// Whether the timer has an automatic round to open
+export async function automaticDue(client, now, timeZone, openHour) {
+  const { rows } = await client.query(`SELECT w.automatic AND ${DUE} AND ${NO_ACTIVE} AS due FROM (${WEEK}) w`, [now, timeZone, openHour]);
+  return rows[0].due;
+}
+
+// null while a round awaits the coordinator. One already due opens as soon as SystemOne answers, so its date is today.
+export async function nextOpening(client, now, timeZone) {
+  const { rows } = await client.query(
+    `SELECT CASE WHEN ${NO_ACTIVE} THEN GREATEST(${NEXT_MONDAY}, w.local::date)::text END AS next FROM (${WEEK}) w`,
+    [now, timeZone],
+  );
+  return rows[0].next;
 }
 
 // An import opens a round whenever none is active (FR-031)
 export async function openNow(client, now, timeZone, actorUserId) {
   await client.query(
-    `INSERT INTO review_round (week_start, opened_at, opened_by)
-     SELECT week_start, $1, $3 FROM (${WEEK}) w
+    `INSERT INTO review_round (week_start, opened_at, opened_by, automatic)
+     SELECT week_start, $1, $3, automatic FROM (${WEEK}) w
      ON CONFLICT DO NOTHING`,
     [now, timeZone, actorUserId],
   );
@@ -104,6 +128,11 @@ export async function findById(client, id) {
 export async function findOpen(client, id) {
   const { rows } = await client.query(`${SELECT} WHERE r.id = $1 AND r.outcome IS NULL FOR UPDATE OF r`, [id]);
   return toRound(rows[0]);
+}
+
+// The open rounds follow the setting; a closed one keeps the steps it had
+export async function setAutomatic(client, automatic) {
+  await client.query('UPDATE review_round SET automatic = $1 WHERE outcome IS NULL', [automatic]);
 }
 
 export async function setStep(client, id, key, actorUserId) {
@@ -216,11 +245,13 @@ export async function openAgentCorrections(client, roundId) {
 // Analyse C1: nothing waits for the coordinator (not reviewed, approved but not sent, or an open
 // coordinator correction), and the round holds nothing moved in from an unresolved or skipped round (004 FR-002):
 // checked changes, artists sent on or open agent corrections, which would otherwise close with it and be lost.
+// In an automatic round the open corrections outside it are the administrators', so they hold no coordinator.
 export async function quiet(client, roundId) {
   const { rows } = await client.query(
     `SELECT NOT EXISTS (SELECT 1 FROM show_change c JOIN show s ON s.id = c.show_id
                         WHERE c.sent_to_agent_at IS NULL AND ${inRound('c', 's')})
-        AND NOT EXISTS (SELECT 1 FROM correction WHERE resolution IS NULL AND (round_id IS NULL OR round_id = $1))
+        AND NOT EXISTS (SELECT 1 FROM correction WHERE resolution IS NULL
+                          AND (round_id = $1 OR (round_id IS NULL AND NOT (SELECT automatic FROM review_round WHERE id = $1))))
         AND NOT EXISTS (SELECT 1 FROM show_change WHERE round_id = $1)
         AND NOT EXISTS (SELECT 1 FROM round_artist WHERE round_id = $1) AS quiet`,
     [roundId],

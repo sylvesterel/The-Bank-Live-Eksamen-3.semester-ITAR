@@ -3,7 +3,7 @@ import { CHECKUP_WORKDAYS, CORRECTIONS_WORKDAYS, dueAfter, ROUND_WORKDAYS } from
 // The steps of BPMN TO-BE in their fixed order (FR-032; step 7 from 003 FR-021). Pure: everything comes from counts the
 // repositories read, so the rules are in one place and stored only as who approved what and when.
 // byButton: approved with "Godkend trin"; steps 1 and 4 are approved by the import and "Send til agenter".
-export const STEPS = [
+const STEPS = [
   { key: 'upload', label: 'Upload udtræk', next: 'Upload ugens udtræk fra SystemOne', byButton: false },
   { key: 'review', label: 'Gennemgå ændringer', next: 'Gennemgå ændringerne artist for artist', byButton: true },
   { key: 'corrections', label: 'Ret i SystemOne', next: 'Ret rettelserne i SystemOne', byButton: true },
@@ -13,11 +13,22 @@ export const STEPS = [
   { key: 'production', label: 'Send til produktion', next: 'Send artisterne til de produktionsansvarlige', byButton: true },
 ];
 
+// With SystemOne's API only the decisions are people's: the coordinator's one approval, the agents' and the
+// administrators'. auto: the system does the step itself. The keys are the manual ones, so both are stored alike.
+const AUTOMATIC_STEPS = [
+  { key: 'upload', label: 'Hentet fra SystemOne', next: 'Shows hentes fra SystemOne', auto: true },
+  { key: 'send', label: 'Koordinator godkender', next: 'Godkend runden, så den sendes til agenterne', auto: false },
+  { key: 'checkups', label: 'Agenter godkender', next: 'Agenterne godkender deres artister', auto: false },
+  { key: 'agentCorrections', label: 'Administrator godkender rettelser', next: 'Administrator godkender agenternes rettelser', auto: false },
+  { key: 'production', label: 'Send til produktion', next: 'Artisterne sendes til produktion', auto: true },
+].map((s) => ({ ...s, byButton: false }));
+
+const stepsOf = (round) => (round.automatic ? AUTOMATIC_STEPS : STEPS);
+const activeIndexOf = (round) => (round.outcome === null ? stepsOf(round).findIndex((s) => !round.approvals[s.key].at) : -1);
+
 // The active step as the short lists show it (tasks, history), so no client repeats the labels
-export function stepRef(key) {
-  const i = STEPS.findIndex((s) => s.key === key);
-  return { key, label: STEPS[i].label, number: i + 1, of: STEPS.length };
-}
+export const stepRef = (steps, i) => ({ key: steps[i].key, label: steps[i].label, number: i + 1, of: steps.length });
+export const activeStep = (round) => stepRef(stepsOf(round), activeIndexOf(round));
 
 // Changes waiting for the agent decide first, then changes not yet sent in the round (in an active round,
 // also when an unresolved round moved checked changes in, 003 FR-023). After the agent, each artist goes on
@@ -46,11 +57,11 @@ export function artistsBlocker(artists, text) {
   return [`${who} ${text}${names}`];
 }
 
-function conditions(artists, agentCorrections, hasCoordinator) {
+function conditions(artists, agentCorrections, hasCoordinator, automatic) {
   const pending = artistsBlocker(artists.filter((a) => a.state === 'pending'), 'mangler gennemgang');
   const unchecked = artistsBlocker(artists.filter((a) => a.state === 'sent'), 'mangler agentens tjek-up');
   const { count } = agentCorrections;
-  const open = count ? [`${count} ${count === 1 ? 'agentrettelse' : 'agentrettelser'} mangler i SystemOne`] : [];
+  const open = count ? [`${count} ${count === 1 ? 'agentrettelse' : 'agentrettelser'} ${automatic ? 'venter på en administrator' : 'mangler i SystemOne'}`] : [];
   return {
     upload: ['Upload et udtræk fra SystemOne'],
     review: pending,
@@ -84,16 +95,18 @@ function deadlines(round, artists, agentCorrections) {
   };
 }
 
-// counts: per artist from rounds.artists; agentCorrections: the round's open ones
-export function evaluate({ round, artists: counts, agentCorrections, assignee, hasCoordinator, now }) {
+// counts: per artist from rounds.artists; agentCorrections: the round's open ones; changesVersion: the newest import
+// among what the automatic round's coordinator is to approve, null in any other round
+export function evaluate({ round, artists: counts, agentCorrections, changesVersion, assignee, hasCoordinator, now }) {
   const open = round.outcome === null;
   const artists = counts.map((a) => {
     const checkupDueAt = a.oldestSentAt ? dueAfter(a.oldestSentAt, CHECKUP_WORKDAYS) : null;
     return { ...a, state: stateOf(a), checkupDueAt };
   });
-  const blockersOf = conditions(artists, agentCorrections, hasCoordinator);
+  const blockersOf = conditions(artists, agentCorrections, hasCoordinator, round.automatic);
   const due = deadlines(round, artists, agentCorrections);
-  const activeIndex = open ? STEPS.findIndex((s) => !round.approvals[s.key].at) : -1;
+  const activeIndex = activeIndexOf(round);
+  const roundSteps = stepsOf(round);
 
   const shown = artists.map((a) => ({
     artistId: a.artistId,
@@ -117,12 +130,12 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
   // SystemOne", which the coordinator confirms first
   const unfixed = artistsBlocker(shown.filter((a) => a.counts.corrections > 0), 'har rettelser, der ikke er rettet i SystemOne');
 
-  const steps = STEPS.map(({ key, label, byButton }, i) => {
+  const steps = roundSteps.map(({ key, label, byButton, auto = false }, i) => {
     const { at, by } = round.approvals[key];
     const status = at ? 'done' : i === activeIndex ? 'active' : 'locked';
     let blockers = [];
     if (status === 'active') blockers = blockersOf[key];
-    else if (status === 'locked' && open) blockers = [`Godkend først "${STEPS[i - 1].label}"`];
+    else if (status === 'locked' && open) blockers = [`Godkend først "${roundSteps[i - 1].label}"`];
     const dueAt = due[key];
     return {
       key,
@@ -131,6 +144,7 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
       approvedBy: by,
       approvedAt: iso(at),
       byButton,
+      auto,
       canApprove: status === 'active' && !blockers.length,
       blockers,
       confirm: status === 'active' && key === 'corrections' ? unfixed : [],
@@ -141,13 +155,15 @@ export function evaluate({ round, artists: counts, agentCorrections, assignee, h
 
   return {
     id: round.id,
+    automatic: round.automatic,
+    changesVersion,
     weekStart: round.weekStart,
     openedAt: iso(round.openedAt),
     outcome: round.outcome,
     closedAt: iso(round.closedAt),
     closedBy: round.closedBy,
     assignee,
-    next: open ? STEPS[activeIndex].next : null,
+    next: open ? roundSteps[activeIndex].next : null,
     steps,
     artists: shown,
   };

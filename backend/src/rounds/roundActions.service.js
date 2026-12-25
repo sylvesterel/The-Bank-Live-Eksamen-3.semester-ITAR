@@ -5,15 +5,16 @@ import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as staffing from '../repositories/staffing.js';
 import { artistsBlocker } from './conditions.js';
-import { assigneeOf, carryOver, closeRound, conflict, notOpen, view } from './rounds.service.js';
+import { assigneeOf, carryOver, closeRound, conflict, notOpen, requireManual, view } from './rounds.service.js';
 
 // What people do to an open round: approve a step, send one artist on or to production, or skip it. Each runs
 // under the import lock and computes the round again, so nothing changes between the check and the write
-// (research.md §12).
+// (research.md §12). In an automatic round only skipping is left; the rest is in automatic.service.js.
 
 export function approveStep(roundId, key, { confirm = false }, actorUserId, now = new Date()) {
   return withTransaction(async (client) => {
     await imports.lock(client);
+    await requireManual(client);
     const round = await rounds.findOpen(client, roundId);
     if (!round) throw notOpen();
     const { steps, artists } = await view(client, round, now, await assigneeOf(client));
@@ -37,8 +38,8 @@ export function approveStep(roundId, key, { confirm = false }, actorUserId, now 
 }
 
 // Sending an artist to production hands the round's shows to its production manager (003 FR-002, BPMN "Send
-// showdata"). One place for the single artist and step 7, so neither forgets the hand-over.
-async function toProduction(client, roundId, artistIds, actorUserId) {
+// showdata"). One place for the single artist, step 7 and the automatic round, so none forgets the hand-over.
+export async function toProduction(client, roundId, artistIds, actorUserId) {
   const handed = await rounds.toProduction(client, roundId, artistIds, actorUserId);
   await staffing.release(client, roundId, handed);
 }
@@ -51,6 +52,7 @@ const NOT_RELEASABLE = { sent: 'mangler agentens tjek-up', corrections: SENT_ON,
 export function releaseArtist(roundId, artistId, actorUserId, now = new Date()) {
   return withTransaction(async (client) => {
     await imports.lock(client);
+    await requireManual(client);
     const round = await rounds.findOpen(client, roundId);
     if (!round) throw notOpen();
     const { artists } = await view(client, round, now, await assigneeOf(client));
@@ -71,6 +73,7 @@ const NOT_TO_PRODUCTION = { sent: 'mangler agentens tjek-up', checked: 'skal sen
 export function sendToProduction(roundId, artistId, { confirm = false }, actorUserId, now = new Date()) {
   return withTransaction(async (client) => {
     await imports.lock(client);
+    await requireManual(client);
     const round = await rounds.findOpen(client, roundId);
     if (!round) throw notOpen();
     const { artists } = await view(client, round, now, await assigneeOf(client));

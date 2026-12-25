@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { requireInternal } from '../http/authorize.js';
+import { requireCoordinator, requireInternal } from '../http/authorize.js';
 import { pageQuery } from '../http/pageQuery.js';
+import * as automatic from './automatic.service.js';
 import * as actions from './roundActions.service.js';
 import * as rounds from './rounds.service.js';
 
@@ -12,6 +13,15 @@ roundsRouter.get('/api/rounds/current', requireInternal, async (req, res) => {
 
 roundsRouter.get('/api/rounds', requireInternal, async (req, res) => {
   res.json(await rounds.list(pageQuery(req.query)));
+});
+
+roundsRouter.post('/api/rounds/open', requireCoordinator, async (req, res) => {
+  res.status(201).json(await automatic.open(req.user.id));
+});
+
+roundsRouter.post('/api/rounds/:id/approve', requireCoordinator, async (req, res) => {
+  await automatic.approve(Number(req.params.id), req.body.changesVersion, req.user.id);
+  res.status(204).end();
 });
 
 roundsRouter.get('/api/rounds/:id', requireInternal, async (req, res) => {

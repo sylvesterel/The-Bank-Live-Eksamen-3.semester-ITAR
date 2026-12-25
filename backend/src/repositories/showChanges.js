@@ -52,6 +52,29 @@ export async function clearUnsentApprovals(client) {
   );
 }
 
+// What the round's coordinator has not approved. version names the newest import among it, so an approval can tell
+// whether a change came after the coordinator looked; null when nothing waits.
+export async function awaitingCoordinator(client) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(array_agg(DISTINCT c.show_id), '{}') AS "showIds", max(c.import_id) AS version
+     FROM show_change c JOIN show s ON s.id = c.show_id
+     WHERE c.coordinator_approved_at IS NULL AND ${inRound('c', 's')}`,
+  );
+  return rows[0];
+}
+
+// What is collected for the next send. urgent: the shows that play before the given date (none without one).
+export async function unsentSummary(client, today, before) {
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS changes, count(DISTINCT s.id)::int AS shows, count(DISTINCT st.artist_id)::int AS artists,
+            count(DISTINCT s.id) FILTER (WHERE s.start_date >= $1::date AND s.start_date < $2::date)::int AS urgent
+     FROM show_change c JOIN show s ON s.id = c.show_id JOIN setup st ON st.id = s.setup_id
+     WHERE c.sent_to_agent_at IS NULL AND ${inRound('c', 's')}`,
+    [today, before],
+  );
+  return rows[0];
+}
+
 // Fixed SQL per stage, never built from input. The agent stage only reaches sent changes, so an
 // agent never approves what the coordinator has not seen (FR-015).
 const STAGES = {

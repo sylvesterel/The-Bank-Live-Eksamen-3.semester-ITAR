@@ -8,12 +8,17 @@ import { stepRef } from '../rounds/conditions.js';
 // Tasks are derived from the data on every read, so they can never drift from it (research.md §7).
 // Who answers for a task is decided in tasks.service.
 
+// Marks a task whose work is one approval, since the system does the rest
+const mark = (automatic) => automatic && { automatic: true };
+
 // One task per open round, at its active step; the round's view holds everything else
 export function round(view) {
-  const step = view.steps.find((s) => s.status === 'active');
+  const i = view.steps.findIndex((s) => s.status === 'active');
+  const step = view.steps[i];
   return {
     type: 'round',
-    round: { id: view.id, activeStep: stepRef(step.key), followUp: view.steps.find((s) => s.key === 'send').status === 'done' },
+    ...mark(view.automatic),
+    round: { id: view.id, activeStep: stepRef(view.steps, i), followUp: view.steps.find((s) => s.key === 'send').status === 'done' },
     dueAt: new Date(step.dueAt),
     overdueCheckups: view.artists
       .filter((a) => a.checkupOverdue)
@@ -23,10 +28,10 @@ export function round(view) {
 }
 
 // Only corrections no round's active step shows, so each stands in one place (FR-020, analyse C3)
-export async function corrections(client, shown) {
+export async function corrections(client, shown, automatic) {
   const { corrections: count, oldestCreatedAt } = await openSummary(client, shown);
   if (!count) return [];
-  return [{ type: 'corrections', dueAt: dueAfter(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { corrections: count } }];
+  return [{ type: 'corrections', ...mark(automatic), dueAt: dueAfter(oldestCreatedAt, CORRECTIONS_WORKDAYS), counts: { corrections: count } }];
 }
 
 // Making the show in SystemOne is the same work as a correction there, so it has the same deadline

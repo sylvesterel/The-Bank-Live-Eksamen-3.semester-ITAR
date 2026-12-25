@@ -1,4 +1,4 @@
-import { ROUND_OPEN_HOUR, TIME_ZONE } from '../config/tasks.js';
+import { localToday, ROUND_OPEN_HOUR, TIME_ZONE } from '../config/tasks.js';
 import { getPool, withTransaction } from '../db/pool.js';
 import { HttpError } from '../http/errors.js';
 import * as imports from '../repositories/imports.js';
@@ -8,14 +8,16 @@ import * as rounds from '../repositories/rounds.js';
 import * as securityEvents from '../repositories/securityEvents.js';
 import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
-import { evaluate, STEPS, stepRef } from './conditions.js';
+import { activeStep, evaluate } from './conditions.js';
 import { history } from './history.js';
 
 // Which open corrections the rounds show, so each stands in one place (FR-020, analyse C3): the
-// coordinator's while the active round is at steps 2-3, and the agents' in the follow-up rounds
-export function correctionsShown({ active, followUp }) {
-  const activeStep = active?.steps.find((s) => s.status === 'active').key;
-  return { coordinator: ['review', 'corrections'].includes(activeStep), roundIds: followUp.map((r) => r.id) };
+// coordinator's while the active round is at steps 2-3, and the agents' in the follow-up rounds. Automatic, the
+// administrators approve every correction in one place, so the rounds show none.
+export function correctionsShown({ active, followUp, automation }) {
+  if (automation) return { coordinator: false, roundIds: [] };
+  const step = active?.steps.find((s) => s.status === 'active').key;
+  return { coordinator: ['review', 'corrections'].includes(step), roundIds: followUp.map((r) => r.id) };
 }
 
 // Nothing may wait without someone answering for it (constitution I, analyse M8)
@@ -23,6 +25,12 @@ export const ADMINS = { kind: 'role', role: 'admin', name: 'Administratorer' };
 
 export const conflict = (message, blockers) => new HttpError(409, 'conflict', message, blockers);
 export const notOpen = () => new HttpError(404, 'not_found', 'Runden findes ikke eller er lukket');
+
+// The steps people click in a manual round happen by themselves in an automatic one, or in its single approval, so a
+// click must not pass that approval or hand on an artist whose corrections wait for an administrator
+export async function requireManual(client) {
+  if ((await settings.get(client)).automatic) throw conflict('Automatisk drift er slået til, så det sker af sig selv', []);
+}
 
 // FR-003: every closing keeps the round's artists and agent corrections as they were, so its history stays the same
 // when what is left moves on. Read as the open round showed them, before anything moves.
@@ -49,9 +57,11 @@ export async function carryOver(client) {
   }
 }
 
-// There is no scheduler, so Monday's round opens when it is first needed (research.md §12). Last week's
-// round is gathered up on the same read; a cheap check first, so most reads take no lock.
-export async function openWeekly(client, now) {
+// Monday's manual round opens when it is first needed (research.md §12). Last week's round is gathered up on the
+// same read; a cheap check first, so most reads take no lock. An automatic round needs a sync first, which no
+// page may wait for, so the timer opens it (automatic.service.js).
+async function openWeekly(client, now, automatic) {
+  if (automatic) return;
   await rounds.openWeekly(client, now, TIME_ZONE, ROUND_OPEN_HOUR);
   const active = await rounds.active(client);
   if (active && (await roundCarryOver.unfinished(client, active)).length) {
@@ -79,28 +89,45 @@ async function contents(client, round) {
       agentCorrections: { ...agentCorrections, oldestCreatedAt: date(agentCorrections.oldestCreatedAt) },
     };
   }
+  const sent = round.outcome !== null || round.approvals.send.at !== null;
   return {
-    artists: await rounds.artists(client, round.id, round.outcome !== null || round.approvals.send.at !== null),
+    artists: await rounds.artists(client, round.id, sent),
     agentCorrections: await rounds.openAgentCorrections(client, round.id),
+    changesVersion: round.automatic && !sent ? (await showChanges.awaitingCoordinator(client)).version : null,
   };
 }
 
 // A closed round is judged at its closing, so what was overdue then stays overdue and nothing more becomes it
-const evaluateAt = (round, { artists, agentCorrections }, now, assignee) =>
-  evaluate({ round, artists, agentCorrections, assignee, hasCoordinator: assignee.kind === 'user', now: round.closedAt ?? now });
+const evaluateAt = (round, { artists, agentCorrections, changesVersion = null }, now, assignee) =>
+  evaluate({ round, artists, agentCorrections, changesVersion, assignee, hasCoordinator: assignee.kind === 'user', now: round.closedAt ?? now });
 
 export async function view(client, round, now, assignee) {
   return round && evaluateAt(round, await contents(client, round), now, assignee);
 }
 
+// What the coordinator sees between the rounds: when the next one opens and what is collected for it. From the
+// database only, so the page is as fast when SystemOne is down.
+async function automationOf(client, now, { automatic, roundIntervalWeeks: intervalWeeks }) {
+  if (!automatic) return null;
+  const nextRoundOn = await rounds.nextOpening(client, now, TIME_ZONE);
+  const waiting = await showChanges.unsentSummary(client, localToday(now), nextRoundOn);
+  return { intervalWeeks, ...(await settings.lastSync(client)), nextRoundOn, waiting };
+}
+
 // client is a parameter, so the tasks can read the rounds in the same connection
 export async function current(now, client = getPool()) {
-  await openWeekly(client, now);
+  const chosen = await settings.get(client);
+  await openWeekly(client, now, chosen.automatic);
   const assignee = await assigneeOf(client);
   const show = (round) => view(client, round, now, assignee);
   const followUp = [];
   for (const round of await rounds.followUp(client)) followUp.push(await show(round));
-  return { active: await show(await rounds.active(client)), followUp, latest: await show(await rounds.latest(client)) };
+  return {
+    active: await show(await rounds.active(client)),
+    followUp,
+    latest: await show(await rounds.latest(client)),
+    automation: await automationOf(client, now, chosen),
+  };
 }
 
 // The history's row per round, a page at a time (FR-005); the full view is one round at a time (byId)
@@ -114,7 +141,7 @@ export async function list(paging, client = getPool()) {
       outcome: r.outcome,
       closedAt: r.closedAt,
       note: r.note,
-      activeStep: r.outcome === null ? stepRef(STEPS.find((s) => !r.approvals[s.key].at).key) : null,
+      activeStep: r.outcome === null ? activeStep(r) : null,
       sentAt: r.approvals.send.at,
     })),
     total,
