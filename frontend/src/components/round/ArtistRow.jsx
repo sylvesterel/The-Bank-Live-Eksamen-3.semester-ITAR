@@ -7,7 +7,7 @@ import TakeOver from './TakeOver.jsx';
 // Artistens række med næste skridt, uanset hvor de andre er (003 FR-021). Handlingen er et tekstlink, ikke en knap:
 // mange rækker med hver sin ramme konkurrerer med trinnets egen knap. Åbne agentrettelser holder ikke artisten
 // tilbage, men "Send til produktion" kræver en bekræftelse. Den står i en række for sig under artisten, så teksten har
-// plads, og tabellen ikke skifter bredde. En lukket runde har ingen handlinger.
+// plads, og tabellen ikke skifter bredde. En lukket runde har ingen handlinger, og i en automatisk går artisten selv videre.
 export default function ArtistRow({ round, artist: a, columns, onDone, onError, children }) {
   const [confirming, setConfirming] = useState(false);
   const open = round.outcome === null;
@@ -28,7 +28,7 @@ export default function ArtistRow({ round, artist: a, columns, onDone, onError, 
   let action = null;
   if (open && a.state === 'sent' && !a.checkupBy) {
     action = <TakeOver round={round} artist={a} onError={onError} />;
-  } else if (open && a.state === 'checked') {
+  } else if (open && !round.automatic && a.state === 'checked') {
     action = (
       <button
         type="button"
@@ -39,7 +39,7 @@ export default function ArtistRow({ round, artist: a, columns, onDone, onError, 
         Send videre <span aria-hidden="true">→</span>
       </button>
     );
-  } else if (open && (a.state === 'ready' || a.state === 'corrections')) {
+  } else if (open && !round.automatic && (a.state === 'ready' || a.state === 'corrections')) {
     action = (
       <button
         type="button"

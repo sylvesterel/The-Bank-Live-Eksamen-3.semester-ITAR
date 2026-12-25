@@ -7,12 +7,16 @@ import SetupSelect from './SetupSelect.jsx';
 // formularen stående med fejlen.
 export default function CorrectionForm({ field, label, defaultValue, onSave, onCancel }) {
   const [value, setValue] = useState(defaultValue);
+  const [busy, setBusy] = useState(false);
   // Uændret er ikke en rettelse, så der kan ikke oprettes en tom opgave til koordinatoren.
   const unchanged = value.trim() === defaultValue;
 
   async function submit(event) {
     event.preventDefault();
-    if (!unchanged) await onSave(value.trim());
+    if (unchanged || busy) return;
+    // Et dobbeltklik må ikke skrive rettelsen to gange
+    setBusy(true);
+    if (!(await onSave(value.trim()))) setBusy(false);
   }
 
   // Escape fortryder feltet; panelet lukker kun, når intet felt er åbent.
@@ -24,7 +28,7 @@ export default function CorrectionForm({ field, label, defaultValue, onSave, onC
 
   const control = { label: `Ret ${label} til`, value, onKeyDown };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
+    <form data-editing onSubmit={submit} className="flex flex-col gap-3">
       {field === 'setup' ? (
         <SetupSelect {...control} onChange={setValue} />
       ) : (

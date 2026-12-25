@@ -49,7 +49,7 @@ function Value({ current, change, correction }) {
 
 // Hele rækken er knappen, så målet er stort, og "Ret" læses med feltets navn (som GOV.UK's summary list).
 // Ændrede og rettede felter har en sort kant i venstre side, så de kan findes uden at læse hvert felt.
-function FieldRow({ field, show, change, correction, editing, saved, onEdit, onSave }) {
+function FieldRow({ field, show, change, correction, editing, saved, direct, readOnly, onEdit, onSave }) {
   const current = field.value(show) ?? change?.newValue;
   const marked = change || correction;
   if (editing) {
@@ -57,6 +57,7 @@ function FieldRow({ field, show, change, correction, editing, saved, onEdit, onS
       <li className="flex flex-col gap-3 border-b border-soft py-3">
         {/* SystemOne-værdien står ved feltet, så man kan se, hvad man retter fra. */}
         <span className="text-muted normal-case">SystemOne: {(correction ? correction.systemoneValue : current) || '–'}</span>
+        {direct && <span className="text-muted normal-case">Rettelsen skrives direkte i SystemOne, når du gemmer.</span>}
         <CorrectionForm
           field={field.key}
           label={field.label}
@@ -67,12 +68,12 @@ function FieldRow({ field, show, change, correction, editing, saved, onEdit, onS
       </li>
     );
   }
+  const Row = readOnly ? 'div' : 'button';
   return (
     <li className={`border-b border-soft ${marked ? 'border-l-2 border-l-ink pl-2' : ''}`}>
-      <button
-        type="button"
-        onClick={() => onEdit(field.key)}
-        className="group grid w-full cursor-pointer grid-cols-[6.5rem_1fr_auto] items-baseline gap-3 py-2 text-left normal-case hover:bg-soft"
+      <Row
+        {...(!readOnly && { type: 'button', onClick: () => onEdit(field.key) })}
+        className={`group grid w-full grid-cols-[6.5rem_1fr_auto] items-baseline gap-3 py-2 text-left normal-case ${readOnly ? '' : 'cursor-pointer hover:bg-soft'}`}
       >
         <span className="text-label text-muted uppercase">{field.label}</span>
         <span className="min-w-0 break-words">
@@ -83,16 +84,18 @@ function FieldRow({ field, show, change, correction, editing, saved, onEdit, onS
           {/* Kvitteringen øverst kan være rullet ud af syne, så det gemte felt markeres også her. */}
           {saved && <span className="bg-mint px-1.5">Gemt</span>}
           {/* Dæmpet, fordi den står ved hvert felt; den bliver sort ved rækken, man peger på. */}
-          <span className="text-muted underline underline-offset-4 group-hover:text-ink group-focus-visible:text-ink">
-            Ret<span className="sr-only"> {field.label}</span>
-          </span>
+          {!readOnly && (
+            <span className="text-muted underline underline-offset-4 group-hover:text-ink group-focus-visible:text-ink">
+              Ret<span className="sr-only"> {field.label}</span>
+            </span>
+          )}
         </span>
-      </button>
+      </Row>
     </li>
   );
 }
 
-export default function CorrectionFields({ show, corrections, checkup, onSaved }) {
+export default function CorrectionFields({ show, corrections, checkup, direct = false, readOnly = false, onSaved }) {
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -112,7 +115,7 @@ export default function CorrectionFields({ show, corrections, checkup, onSaved }
     }
     setEditing(null);
     setSaved(field);
-    setNotice('Rettelsen er gemt.');
+    setNotice(direct ? 'Rettelsen er skrevet til SystemOne.' : 'Rettelsen er gemt.');
     await onSaved?.();
     return true;
   }
@@ -140,6 +143,8 @@ export default function CorrectionFields({ show, corrections, checkup, onSaved }
                   correction={correction}
                   editing={editing === field.key}
                   saved={saved === field.key}
+                  direct={direct}
+                  readOnly={readOnly}
                   onEdit={setEditing}
                   onSave={save}
                 />

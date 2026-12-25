@@ -6,9 +6,9 @@ import useList from './useList.js';
 // alt, de to flader læser, så en artist med mange års shows ikke rammer sidens grænse.
 // ponytail: højst 200 shows med åbne ændringer per artist (API'ets største side); hent flere sider, hvis én uges
 // udtræk nogensinde ændrer flere. Indtil da siges det tydeligt, så ingen tror, at listen er hele sandheden.
-export default function useTourplan(artistId) {
-  const shows = useList(`/api/shows?artistId=${artistId}&period=all&pending=true&limit=200`);
-  const corrections = useList('/api/corrections');
+export default function useTourplan(artistId, { poll = false } = {}) {
+  const shows = useList(`/api/shows?artistId=${artistId}&period=all&pending=true&limit=200`, { poll });
+  const corrections = useList('/api/corrections', { poll });
 
   // En rettelse eller godkendelse kan ændre både showet og rettelserne, så begge hentes igen.
   const load = () => Promise.all([shows.load(), corrections.load()]);
@@ -32,10 +32,10 @@ export default function useTourplan(artistId) {
   };
 }
 
-// Kun ændringerne på ét trin (fx 'coordinator', 'sent', 'checked'); shows uden nogen falder fra.
-export const showsAt = (shows, step) =>
+// Kun ændringerne på de givne trin (fx 'coordinator', 'sent', 'checked'); shows uden nogen falder fra.
+export const showsAt = (shows, ...steps) =>
   shows
-    .map((show) => ({ ...show, changes: show.changes.filter((c) => c.step === step) }))
+    .map((show) => ({ ...show, changes: show.changes.filter((c) => steps.includes(c.step)) }))
     .filter((show) => show.changes.length > 0);
 
 // Det åbne show står i URL'en (?show=), så en genindlæsning eller et delt link åbner samme show. replace, så

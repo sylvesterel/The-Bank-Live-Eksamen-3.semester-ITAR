@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
-import { api } from '../api.js';
 import useLogout from '../auth/useLogout.js';
+import useList from '../useList.js';
+import { roundName } from '../useMode.js';
 import Button from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
 import Logo from './Logo.jsx';
@@ -14,7 +15,7 @@ const groups = [
     items: [
       { to: '/', label: 'Overblik' },
       { to: '/opgaver', label: 'Opgaver', counter: true },
-      { to: '/runde', label: 'Ugens runde' },
+      { to: '/runde', label: roundName },
       { to: '/bemanding', label: 'Bemanding' },
     ],
   },
@@ -48,14 +49,18 @@ export function menuNum(pathname) {
   return i === -1 ? '' : num(i);
 }
 
-// Mine åbne opgaver, hentet igen ved hver navigation, så tælleren følger med, når en opgave løses.
-function useMyTasks() {
+// Driften og mine åbne opgaver, hentet igen ved hver navigation, så menuen følger med, når en opgave løses, eller
+// driften skifter i Indstillinger.
+function useMenuData() {
   const { pathname } = useLocation();
-  const [tasks, setTasks] = useState([]);
+  const { list: settings, load: loadSettings } = useList('/api/settings');
+  const automatic = Boolean(settings?.automatic);
+  const { list: tasks, load: loadTasks } = useList('/api/tasks', { poll: automatic });
   useEffect(() => {
-    api('/api/tasks').then((all) => setTasks(all.filter((t) => t.mine)), () => setTasks([]));
-  }, [pathname]);
-  return tasks;
+    loadSettings();
+    loadTasks();
+  }, [pathname, loadSettings, loadTasks]);
+  return { automatic, tasks: tasks?.filter((t) => t.mine) ?? [] };
 }
 
 // Kun en overskredet opgave kræver handling nu og får derfor alert-farven.
@@ -73,7 +78,7 @@ function Counter({ tasks }) {
 export default function Layout() {
   const me = useOutletContext();
   const { logout, error } = useLogout();
-  const tasks = useMyTasks();
+  const { automatic, tasks } = useMenuData();
 
   return (
     // bg-ink på rammen, så sidebarens sorte flade fortsætter under den sticky sidebar på lange sider.
@@ -102,7 +107,7 @@ export default function Layout() {
                     }
                   >
                     <span className="hidden w-7 text-label opacity-60 lg:inline">{num(menu.indexOf(item))}</span>
-                    {item.label}
+                    {typeof item.label === 'function' ? item.label(automatic) : item.label}
                     {item.counter && <Counter tasks={tasks} />}
                   </NavLink>
                 ))}

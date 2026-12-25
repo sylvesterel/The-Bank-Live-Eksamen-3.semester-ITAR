@@ -15,7 +15,7 @@ const headers = ['Artist', 'Produktionsansvarlig', 'Status', 'Sendt', ''];
 export default function ProductionStep({ round, onChanged }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const from = useRoundFrom();
+  const from = useRoundFrom(round);
   const done = (text) => {
     setNotice(text);
     onChanged();
@@ -29,6 +29,7 @@ export default function ProductionStep({ round, onChanged }) {
     <Section label={round.outcome === null ? 'Send til produktion' : 'Til produktion'}>
       <p className="text-muted normal-case">
         {plural(sent, 'artist', 'artister')} af {round.artists.length} er sendt til produktion.
+        {round.automatic && ' En artist sendes af sig selv, når agenten har godkendt, og agentens rettelser er skrevet i SystemOne.'}
       </p>
       <Notice>{notice}</Notice>
       <ErrorText>{error}</ErrorText>
@@ -40,11 +41,11 @@ export default function ProductionStep({ round, onChanged }) {
                 {a.name}
               </Link>
             </td>
-            <td className="normal-case">{a.production?.name ?? <MissingPerson artistId={a.artistId} role="produktionsansvarlig" />}</td>
+            <td className="normal-case">{a.production?.name ?? <MissingPerson round={round} artistId={a.artistId} role="produktionsansvarlig" />}</td>
             <td>
-              <ArtistState state={a.state} />
+              <ArtistState state={a.state} automatic={round.automatic} />
             </td>
-            <td className="text-muted normal-case">{a.productionAt ? `${who(a.productionBy)}, ${dueText(a.productionAt)}` : '–'}</td>
+            <td className="text-muted normal-case">{a.productionAt ? `${round.automatic ? 'Automatisk' : who(a.productionBy)}, ${dueText(a.productionAt)}` : '–'}</td>
           </ArtistRow>
         ))}
       </Table>

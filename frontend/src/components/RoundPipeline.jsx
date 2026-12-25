@@ -27,7 +27,7 @@ const looks = {
 // Hvem der godkendte, står ved hover og i en lukket rundes tidslinje; i cellen ville det gentage sig ved hvert trin
 // og gøre rækken høj.
 const approvalText = (step) =>
-  `Godkendt${step.approvedBy ? ` af ${step.approvedBy.name}` : ''}${step.approvedAt ? `, ${dueText(step.approvedAt)}` : ''}`;
+  `${step.auto ? 'Udført automatisk' : `Godkendt${step.approvedBy ? ` af ${step.approvedBy.name}` : ''}`}${step.approvedAt ? `, ${dueText(step.approvedAt)}` : ''}`;
 
 function StepLine({ step }) {
   if (step.status === 'done') return <span className="sr-only">{approvalText(step)}</span>;
@@ -37,16 +37,23 @@ function StepLine({ step }) {
   return <span>Frist {dueText(step.dueAt)}</span>;
 }
 
+// Det sidste trin fylder rækken ud i to og fire kolonner, så hullet efter det ikke står sort. En automatisk runde har
+// fem trin, en manuel syv.
+const grids = {
+  5: { list: 'md:grid-cols-5', item: 'last:col-span-2 md:last:col-span-1' },
+  7: { list: 'md:grid-cols-4 lg:grid-cols-7', item: 'last:col-span-2 lg:last:col-span-1' },
+};
+
 // stepHref gør trinene til links, så man på /runde kan åbne et trins arbejdsflade; current er det viste trin.
-// Det sidste trin fylder rækken ud i to og fire kolonner, så hullet efter det ikke står sort.
 export default function RoundPipeline({ round, stepHref, current }) {
+  const grid = grids[round.steps.length] ?? grids[7];
   return (
-    <ol aria-label="Rundens trin" className="grid grid-cols-2 gap-px border border-ink bg-ink md:grid-cols-4 lg:grid-cols-7">
+    <ol aria-label="Rundens trin" className={`grid grid-cols-2 gap-px border border-ink bg-ink ${grid.list}`}>
       {round.steps.map((step, i) => {
         const look = looks[step.status];
         const Cell = stepHref ? Link : 'div';
         return (
-          <li key={step.key} className="flex last:col-span-2 lg:last:col-span-1">
+          <li key={step.key} className={`flex ${grid.item}`}>
             <Cell
               {...(stepHref && { to: stepHref(step.key) })}
               title={step.status === 'done' ? approvalText(step) : undefined}
@@ -54,9 +61,16 @@ export default function RoundPipeline({ round, stepHref, current }) {
               className={`flex flex-1 flex-col gap-1 p-3 ${look.className} ${stepHref ? 'hover:underline' : ''}`}
             >
               <span className="text-label">
-                <span aria-hidden="true">{look.glyph} </span>
-                {String(i + 1).padStart(2, '0')}
-                <span className="sr-only"> ({look.text})</span>
+                <span className="whitespace-nowrap">
+                  <span aria-hidden="true">{look.glyph} </span>
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <span className="sr-only"> ({step.auto && step.status === 'done' ? 'udført' : look.text})</span>
+                {step.auto && (
+                  <span title="Sker af sig selv" className="ml-2 inline-block px-1 outline outline-current">
+                    auto
+                  </span>
+                )}
               </span>
               <span className={`font-medium normal-case hyphens-auto ${current === step.key ? 'underline underline-offset-4' : ''}`}>
                 {step.label}

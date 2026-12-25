@@ -13,6 +13,7 @@ import { PrintLink } from '../components/round/AgentSection.jsx';
 import TourplanTable, { sortForReview } from '../components/TourplanTable.jsx';
 import { dueText } from '../format.js';
 import useList from '../useList.js';
+import { useAutomatic } from '../useMode.js';
 import useTourplan, { showsAt, useOpenShow } from '../useTourplan.js';
 import { taskLink } from './TasksPage.jsx';
 
@@ -27,6 +28,13 @@ async function nextPath(artistId) {
 // Seneste godkendelse blandt de godkendte shows (GET /api/shows: agentApprovedAt/-By på ændringer i step checked).
 function lastApproval(shows) {
   return shows.flatMap((s) => s.changes).reduce((last, c) => (!last || c.agentApprovedAt > last.agentApprovedAt ? c : last), null);
+}
+
+// I automatisk drift er agentens godkendelse det sidste, der holder artisten tilbage, medmindre hendes rettelser venter
+// på en administrator. approved er, om det allerede er sket.
+function afterApproval(name, corrected, approved) {
+  if (corrected) return `${name} går til produktion, når en administrator har godkendt rettelserne til SystemOne.`;
+  return approved ? `${name} er sendt til produktion.` : `Når du godkender, går ${name} direkte til produktion.`;
 }
 
 function Part({ title, children }) {
@@ -53,12 +61,15 @@ function Checkup({ artistId }) {
   // Til agentens meldinger om shows, der mangler i SystemOne, under tourplanen (006 FR-007)
   const { list: artist } = useList(`/api/artists/${artistId}`);
   const loaded = shows && corrections;
-  // Sendte ændringer venter på agenten; godkendte kan hun stadig rette, indtil koordinatoren sender artisten videre.
+  // Sendte ændringer venter på agenten; godkendte kan hun stadig rette, indtil artisten er sendt
+  // videre. I automatisk drift sker det, så snart alt for artisten er godkendt.
   const pending = loaded ? sortForReview(showsAt(shows, 'sent')) : [];
   const checked = loaded ? sortForReview(showsAt(shows, 'checked')) : [];
   const all = [...pending, ...checked];
   const open = all.find((s) => s.id === openId) ?? null;
-  const artistName = shows?.[0]?.artistName ?? 'Artist';
+  const artistName = shows?.[0]?.artistName ?? artist?.name ?? 'Artist';
+  const automatic = useAutomatic();
+  const corrected = corrections?.some((c) => c.kind === 'agent' && String(c.artist?.id) === artistId) ?? false;
   const approval = lastApproval(checked);
   const approver = approval?.agentApprovedBy;
 
@@ -70,7 +81,7 @@ function Checkup({ artistId }) {
   async function approve() {
     const body = { stage: 'agent', artistId: Number(artistId), showIds: pending.map((s) => s.id) };
     if (!(await run(() => api('/api/show-changes/approve', { method: 'POST', body })))) return;
-    const notice = `Tjek-up for ${artistName} er godkendt.`;
+    const notice = `Tjek-up for ${artistName} er godkendt.${automatic ? ` ${afterApproval(artistName, corrected, true)}` : ''}`;
     navigate((await nextPath(artistId)) ?? pathname, { replace: true, state: { notice } });
   }
 
@@ -102,6 +113,9 @@ function Checkup({ artistId }) {
       {!loaded && !error && <p className="text-muted normal-case">Henter shows …</p>}
       {loaded && all.length === 0 && <EmptyState>Ingen shows venter på tjek-up for {artistName}.</EmptyState>}
 
+      {automatic && loaded && (pending.length > 0 || corrected) && (
+        <p className="max-w-prose leading-relaxed normal-case">{afterApproval(artistName, corrected, false)}</p>
+      )}
       {all.length > 0 && (
         <section aria-label={`Tjek-up for ${artistName}`} className={`grid border border-ink bg-paper ${open ? splitColumns : ''}`}>
           <div className="flex min-w-0 flex-col gap-9 p-7">

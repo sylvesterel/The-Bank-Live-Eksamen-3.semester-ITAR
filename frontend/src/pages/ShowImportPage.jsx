@@ -10,9 +10,24 @@ import PossibleMatches, { matchItem } from '../components/ImportMatches.jsx';
 import ImportRoundChoice from '../components/ImportRoundChoice.jsx';
 import PageHead from '../components/PageHead.jsx';
 import Section from '../components/Section.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 import { inRange } from '../periods.js';
+import { useAutomatic } from '../useMode.js';
 
+// I automatisk drift er der intet at uploade; et gammelt link hertil siger det i stedet for at vise en formular, der
+// ville konkurrere med hentningen.
 export default function ShowImportPage() {
+  const automatic = useAutomatic();
+  if (automatic === false) return <ShowImport />;
+  return (
+    <>
+      <PageHead crumbs={[['/shows', 'Shows']]} title="Importér shows" />
+      {automatic && <EmptyState>Shows hentes automatisk fra SystemOne, så der er ikke noget at importere.</EmptyState>}
+    </>
+  );
+}
+
+function ShowImport() {
   const navigate = useNavigate();
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);

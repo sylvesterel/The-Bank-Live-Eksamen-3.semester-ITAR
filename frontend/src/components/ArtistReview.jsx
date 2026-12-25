@@ -9,11 +9,11 @@ import ArtistState, { changeCount } from './round/ArtistState.jsx';
 // allerede på showene og rettes i SystemOne ved siden af.
 const needsReview = (artist) => artist.state === 'pending';
 
-function ArtistList({ artists, selected, onSelect }) {
+function ArtistList({ artists, automatic, selected, onSelect }) {
   return (
     <nav aria-label="Artister i runden" className="border-b border-soft lg:border-r lg:border-b-0">
       <h2 className="border-b border-ink px-3 py-2 text-label text-muted">
-        Artister ({artists.filter(needsReview).length} af {artists.length} mangler)
+        Artister ({automatic ? artists.length : `${artists.filter(needsReview).length} af ${artists.length} mangler`})
       </h2>
       <ul>
         {artists.map((artist) => (
@@ -25,7 +25,7 @@ function ArtistList({ artists, selected, onSelect }) {
               className={`flex w-full cursor-pointer items-center justify-between gap-2 border-b border-soft px-3 py-2 text-left ${artist === selected ? 'bg-mint' : 'hover:bg-soft'}`}
             >
               <span className="truncate font-medium normal-case">{artist.name}</span>
-              {needsReview(artist) ? (
+              {automatic || needsReview(artist) ? (
                 <span title="Ændringer til gennemgang">
                   {changeCount(artist.counts)}
                   <span className="sr-only"> ændringer</span>
@@ -42,7 +42,7 @@ function ArtistList({ artists, selected, onSelect }) {
 }
 
 // Gennemgang per artist (trin 2–3): artistlisten til venstre, én artists ændringer til højre. Valgt artist og åbent
-// show står i URL'en.
+// show står i URL'en. I en automatisk runde godkendes alle artister på én gang i sidehovedet, så her ses og rettes der kun.
 export default function ArtistReview({ round, onChanged }) {
   const [params, setParams] = useSearchParams();
   const [notice, setNotice] = useState('');
@@ -67,7 +67,11 @@ export default function ArtistReview({ round, onChanged }) {
   }
 
   if (artists.length === 0) {
-    return <EmptyState>Ingen artister har ændringer i runden. Upload et udtræk for at få ændringer at gennemgå.</EmptyState>;
+    return (
+      <EmptyState>
+        Ingen artister har ændringer i runden.{!round.automatic && ' Upload et udtræk for at få ændringer at gennemgå.'}
+      </EmptyState>
+    );
   }
 
   return (
@@ -76,7 +80,8 @@ export default function ArtistReview({ round, onChanged }) {
       <ReviewShows
         key={selected.artistId}
         artist={selected}
-        nav={<ArtistList artists={artists} selected={selected} onSelect={select} />}
+        automatic={round.automatic}
+        nav={<ArtistList artists={artists} automatic={round.automatic} selected={selected} onSelect={select} />}
         onApproved={approved}
         onChanged={onChanged}
       />

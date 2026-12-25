@@ -1,5 +1,6 @@
 import { dueText } from '../../format.js';
 import useList from '../../useList.js';
+import { roundName } from '../../useMode.js';
 import ErrorText from '../ErrorText.jsx';
 import { NavigationNotice } from '../Notice.jsx';
 import PageHead from '../PageHead.jsx';
@@ -11,7 +12,7 @@ import RoundTotals from './RoundTotals.jsx';
 const closedText = (round) =>
   `${outcomeText(round)} Lukket${round.closedBy ? ` af ${round.closedBy.name}` : ''}, ${dueText(round.closedAt)}.` +
   (round.note ? ` Begrundelse: "${round.note}"` : '') +
-  (round.outcome === 'unresolved' ? ' Det, der manglede, fortsatte i næste uges runde.' : '') +
+  (round.outcome === 'unresolved' ? ` Det, der manglede, fortsatte i ${round.automatic ? 'næste' : 'næste uges'} runde.` : '') +
   (round.outcome === 'skipped' ? ' Det, der ikke var sendt til produktion, går videre til næste runde.' : '');
 
 // En lukket runde fra historikken: hvordan ugen gik, og ingen handlinger, da arbejdet nu hører til en ny runde (004 US3).
@@ -23,7 +24,7 @@ export default function RoundRecord({ id }) {
     <>
       <PageHead
         crumbs={[
-          ['/runde', 'Ugens runde'],
+          ['/runde', roundName(round?.automatic)],
           ['/runde/historik', 'Historik'],
         ]}
         title={round ? `Runde ${weekText(round)}` : 'Runde'}
@@ -35,7 +36,7 @@ export default function RoundRecord({ id }) {
       {round && (
         <>
           <RoundPipeline round={round} />
-          <RoundTotals totals={round.history.totals} />
+          <RoundTotals totals={round.history.totals} automatic={round.automatic} />
           {/* Artisterne før tidslinjen: hvor de endte, betyder mere end rækkefølgen, det skete i. */}
           <RoundShows round={round} />
           <RoundTimeline round={round} />

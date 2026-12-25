@@ -8,7 +8,7 @@ export default function RejectForm({ correction, onReject, onCancel }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex items-center gap-3">
+    <form data-editing onSubmit={submit} className="flex items-center gap-3">
       <input
         name="reason"
         aria-label={`Begrundelse for at afvise rettelsen af ${correction.label}`}

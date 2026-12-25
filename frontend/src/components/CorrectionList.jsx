@@ -1,24 +1,33 @@
 import { useState } from 'react';
-import { Link, useOutletContext } from 'react-router';
+import { Link } from 'react-router';
 import { api } from '../api.js';
 import { shortDate } from '../format.js';
 import Button, { quietLink } from './Button.jsx';
 import ErrorText from './ErrorText.jsx';
 import Notice from './Notice.jsx';
 import RejectForm from './RejectForm.jsx';
-import useList from '../useList.js';
+import { useCanResolve } from '../useMode.js';
 import Table from './Table.jsx';
 
 const headers = ['Felt', 'SystemOne → ret til', 'Rettet af', ''];
 
-// Spejler requireCoordinator på serveren, som afgør det (constitution III): kun den ansvarlige koordinator og
-// administratorerne retter i SystemOne. Andre ser listen uden handlinger, så de ikke møder en afvisning.
-export function useCanResolve() {
-  const me = useOutletContext();
-  const { list: settings } = useList('/api/settings');
-  const coordinator = settings?.responsibleCoordinator ?? null;
-  return { canResolve: me.role === 'admin' || coordinator?.id === me.id, coordinator };
-}
+// I manuel drift har nogen rettet i SystemOne og melder det her; i automatisk drift er godkendelsen selve rettelsen.
+const wording = {
+  manual: {
+    button: (n) => `Rettet i SystemOne (${n})`,
+    confirm: (n) => `Er ${n === 1 ? 'rettelsen' : `de ${n} rettelser`} rettet i SystemOne?`,
+    ok: 'OK',
+    done: (n) => (n === 1 ? 'Rettelsen er markeret som rettet i SystemOne.' : `${n} rettelser er markeret som rettet i SystemOne.`),
+    readOnly: (coordinator) => `Kun ${coordinator ? coordinator.name : 'den ansvarlige koordinator'} og administratorer retter i SystemOne.`,
+  },
+  automatic: {
+    button: (n) => `Godkend og ret i SystemOne (${n})`,
+    confirm: (n) => `Skriv ${n === 1 ? 'rettelsen' : `de ${n} rettelser`} i SystemOne?`,
+    ok: 'Skriv',
+    done: (n) => (n === 1 ? 'Rettelsen er skrevet til SystemOne.' : `${n} rettelser er skrevet til SystemOne.`),
+    readOnly: () => 'Kun administratorer godkender rettelser til SystemOne.',
+  },
+};
 
 // Hierarki: showet er en stille kontekstlinje over sine rettelser, og kun den rettede værdi er fremhævet.
 // Stregen står over gruppen, ikke under showlinjen, så showet hører sammen med sine egne rettelser.
@@ -92,14 +101,17 @@ function ShowGroup({ rows, first, readOnly, selected, onToggle, rejecting, onRej
   );
 }
 
-// Åbne rettelser, der skal rettes i SystemOne (trin 3, trin 6 og /opgaver/ret). Kalderen vælger, hvilke der vises.
-export default function CorrectionList({ corrections, onChanged }) {
+// Åbne rettelser, der skal rettes i SystemOne (trin 3, trin 6 og /opgaver/ret). Kalderen vælger, hvilke der vises. Med
+// ownNotice={false} viser kalderen selv kvitteringen fra onChanged, så den overlever, at listen bliver tom.
+export default function CorrectionList({ corrections, onChanged, ownNotice = true }) {
   const [selected, setSelected] = useState(new Set());
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const { canResolve, coordinator } = useCanResolve();
+  const { canResolve, coordinator, automatic } = useCanResolve();
+  const text = wording[automatic ? 'automatic' : 'manual'];
 
   // Kun rettelser, der stadig er på listen, så en rettelse lukket af en anden aldrig sendes med.
   const ids = corrections.map((c) => c.id).filter((id) => selected.has(id));
@@ -121,14 +133,15 @@ export default function CorrectionList({ corrections, onChanged }) {
       setError(err.message);
       return false;
     }
-    setNotice(done);
-    await onChanged();
+    if (ownNotice) setNotice(done);
+    await onChanged(done);
     return true;
   }
 
   async function done() {
-    const text = ids.length === 1 ? 'Rettelsen er markeret som rettet i SystemOne.' : `${ids.length} rettelser er markeret som rettet i SystemOne.`;
-    if (await run(() => api('/api/corrections/done', { method: 'POST', body: { ids } }), text)) setSelected(new Set());
+    setBusy(true);
+    if (await run(() => api('/api/corrections/done', { method: 'POST', body: { ids } }), text.done(ids.length))) setSelected(new Set());
+    setBusy(false);
     setConfirming(false);
   }
 
@@ -141,16 +154,16 @@ export default function CorrectionList({ corrections, onChanged }) {
       <div className="flex flex-wrap items-center justify-end gap-3">
         {!canResolve && (
           <p className="mr-auto text-muted normal-case">
-            Kun {coordinator ? coordinator.name : 'den ansvarlige koordinator'} og administratorer retter i SystemOne.
+            {text.readOnly(coordinator)}
           </p>
         )}
         {canResolve && (
           <div className="flex flex-wrap items-center gap-3">
             {confirming ? (
               <>
-                <span className="normal-case">Er {ids.length === 1 ? 'rettelsen' : `de ${ids.length} rettelser`} rettet i SystemOne?</span>
-                <Button disabled={ids.length === 0} onClick={done}>
-                  OK <span aria-hidden="true">→</span>
+                <span className="normal-case">{text.confirm(ids.length)}</span>
+                <Button disabled={ids.length === 0 || busy} onClick={done}>
+                  {text.ok} <span aria-hidden="true">→</span>
                 </Button>
                 <Button variant="ghost" onClick={() => setConfirming(false)}>
                   Annullér
@@ -159,7 +172,7 @@ export default function CorrectionList({ corrections, onChanged }) {
             ) : (
               // Kun sort, når noget er valgt, så den ikke konkurrerer med sidens andre handlinger.
               <Button variant={ids.length > 0 ? 'primary' : 'ghost'} disabled={ids.length === 0} onClick={() => setConfirming(true)}>
-                Rettet i SystemOne ({ids.length}) <span aria-hidden="true">→</span>
+                {text.button(ids.length)} <span aria-hidden="true">→</span>
               </Button>
             )}
           </div>

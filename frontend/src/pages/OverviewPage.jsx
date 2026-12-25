@@ -3,11 +3,13 @@ import Button from '../components/Button.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
 import PageHead from '../components/PageHead.jsx';
+import AutomationStatus from '../components/round/AutomationStatus.jsx';
 import RoundPipeline, { outcomeText, weekText } from '../components/RoundPipeline.jsx';
 import StaffingNumbers, { mineOf } from '../components/StaffingNumbers.jsx';
 import { textLink } from '../components/Button.jsx';
 import { plural } from '../format.js';
 import useList from '../useList.js';
+import { roundName, useAutomatic } from '../useMode.js';
 import { Due, groupTasks, taskLink } from './TasksPage.jsx';
 
 // Mockuppens blok: titel til venstre, indhold til højre.
@@ -67,11 +69,17 @@ function Progress({ round }) {
   const count = (...states) => round.artists.filter((a) => states.includes(a.state)).length;
   const artists = (n) => plural(n, 'artist', 'artister');
   const waiting = count('sent');
+  // I en automatisk runde venter en tjekket artist kun på, at en administrator godkender agentens rettelser
+  const checkedLines = round.automatic
+    ? [count('checked', 'corrections') > 0 && [`${artists(count('checked', 'corrections'))} afventer administratoren`, 'agentCorrections']]
+    : [
+        count('checked') > 0 && [`${artists(count('checked'))} klar til at sende videre`, 'checkups'],
+        count('corrections') > 0 && [`${artists(count('corrections'))} med agentrettelser til SystemOne`, 'agentCorrections'],
+        count('ready') > 0 && [`${artists(count('ready'))} klar til produktion`, 'production'],
+      ];
   const lines = [
     [waiting === 0 ? 'Alle agenter er færdige' : `${artists(waiting)} afventer agenten`],
-    count('checked') > 0 && [`${artists(count('checked'))} klar til at sende videre`, 'checkups'],
-    count('corrections') > 0 && [`${artists(count('corrections'))} med agentrettelser til SystemOne`, 'agentCorrections'],
-    count('ready') > 0 && [`${artists(count('ready'))} klar til produktion`, 'production'],
+    ...checkedLines,
     count('production') > 0 && [`${artists(count('production'))} sendt til produktion`],
   ].filter(Boolean);
   return (
@@ -106,9 +114,11 @@ function RoundSummary({ round, label }) {
 }
 
 export default function OverviewPage() {
-  const { list: data, error } = useList('/api/rounds/current');
-  const { list: tasks, error: taskError } = useList('/api/tasks');
+  const poll = useAutomatic() === true;
+  const { list: data, error } = useList('/api/rounds/current', { poll });
+  const { list: tasks, error: taskError } = useList('/api/tasks', { poll });
   const { list: staffing, error: staffingError } = useList('/api/staffing');
+  const automation = data?.automation;
   const rounds = data ? [data.active, ...data.followUp].filter(Boolean) : [];
   // Kun for den, der er produktionsansvarlig for en artist med kommende shows (004 FR-007)
   const mine = mineOf(staffing ?? [], useOutletContext());
@@ -124,12 +134,25 @@ export default function OverviewPage() {
         {tasks && <NeedsYou tasks={tasks.filter((t) => t.mine)} />}
       </Block>
 
-      <Block title="Ugens runde">
+      <Block title={roundName(automation)}>
+        {automation?.problem && (
+        <ErrorText>
+          {/* Kan være et par sætninger, så den står som brødtekst */}
+          <span className="block max-w-prose leading-relaxed normal-case">{automation.problem}</span>
+        </ErrorText>
+      )}
+        {automation && !data.active && (
+          <AutomationStatus automation={automation}>
+            <Link to="/runde" className={`self-start ${textLink} normal-case`}>
+              Se runden <span aria-hidden="true">→</span>
+            </Link>
+          </AutomationStatus>
+        )}
         {data === null && !error && <p className="text-muted normal-case">Henter runden …</p>}
         {rounds.map((round) => (
           <RoundSummary key={round.id} round={round} label={round === data.active ? 'Aktiv' : 'Opfølgning'} />
         ))}
-        {data && rounds.length === 0 && (
+        {data && !automation && rounds.length === 0 && (
           <>
             <p className={muted}>
               {data.latest ? outcomeText(data.latest) : 'Der har ikke været en runde endnu.'} En ny runde åbner af sig selv i

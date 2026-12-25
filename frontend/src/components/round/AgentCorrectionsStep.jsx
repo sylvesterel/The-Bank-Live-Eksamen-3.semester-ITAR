@@ -5,7 +5,7 @@ import Section from '../Section.jsx';
 
 // Trin 6. Listen kan bruges, så snart der er agentrettelser; kun godkendelsen af trinnet venter på trin 5.
 export default function AgentCorrectionsStep({ round, onChanged }) {
-  const { list, error, load } = useList('/api/corrections');
+  const { list, error, load } = useList('/api/corrections', { poll: round.automatic });
   const corrections = list?.filter((c) => c.kind === 'agent' && c.roundId === round.id);
 
   return (
@@ -17,7 +17,12 @@ export default function AgentCorrectionsStep({ round, onChanged }) {
       )}
       {corrections?.length > 0 && (
         <Section label="Agentrettelser">
-          <CorrectionList corrections={corrections} onChanged={() => Promise.all([load(), onChanged()])} />
+          {/* I en automatisk runde kan den sidste rettelse lukke trinnet eller hele runden, så kvitteringen står på siden */}
+          <CorrectionList
+            corrections={corrections}
+            ownNotice={!round.automatic}
+            onChanged={(notice) => Promise.all([load(), onChanged(round.automatic ? notice : undefined)])}
+          />
         </Section>
       )}
     </>

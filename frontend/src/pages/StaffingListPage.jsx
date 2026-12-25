@@ -10,6 +10,7 @@ import Table, { LinkRow } from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { dateText } from '../format.js';
 import useList from '../useList.js';
+import { useAutomatic } from '../useMode.js';
 
 // Afløsere først, fordi en freelancer har sagt nej; sendte shows er færdige, indtil nogen svarer.
 const showOrder = ['replace', 'approve', 'send', 'sent'];
@@ -41,6 +42,7 @@ export default function StaffingListPage() {
   const me = useOutletContext();
   const [params, setParams] = useSearchParams();
   const { list: artists, error } = useList('/api/staffing');
+  const automatic = useAutomatic();
   const mine = mineOf(artists ?? [], me);
   // Uden egne artister er "Alle" det eneste, der giver mening at starte på
   const tab = params.get('vis') ?? (artists && mine.length === 0 ? 'alle' : 'mine');
@@ -68,7 +70,7 @@ export default function StaffingListPage() {
         <EmptyState>
           {tab === 'mine'
             ? 'Du er ikke produktionsansvarlig for nogen artist med kommende shows til bemanding.'
-            : 'Ingen artister har kommende shows til bemanding. Shows kommer hertil, når koordinatoren sender en artist til produktion i ugens runde.'}
+            : `Ingen artister har kommende shows til bemanding. Shows kommer hertil, når ${automatic ? 'agenten har godkendt artisten' : 'koordinatoren sender en artist til produktion i ugens runde'}.`}
         </EmptyState>
       )}
       {shown.length > 0 && (

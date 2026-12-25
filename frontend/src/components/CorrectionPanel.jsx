@@ -36,7 +36,7 @@ function usePanelKeys(open, onClose, onMove) {
   }, [open, onClose, onMove]);
 }
 
-function Content({ show, corrections, checkup, onClose, onMove, onSaved }) {
+function Content({ show, onClose, onMove, ...fields }) {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex items-start justify-between gap-3">
@@ -60,7 +60,7 @@ function Content({ show, corrections, checkup, onClose, onMove, onSaved }) {
           </Button>
         </div>
       </header>
-      <CorrectionFields key={show.id} show={show} corrections={corrections} checkup={checkup} onSaved={onSaved} />
+      <CorrectionFields key={show.id} show={show} {...fields} />
     </div>
   );
 }
@@ -91,6 +91,7 @@ function Docked({ show, ...props }) {
   );
 }
 
+// direct: rettelsen skrives i SystemOne med det samme. readOnly: felterne kan kun læses.
 // onMove(-1|1) skifter show; uden onMove vises pilene ikke. onSaved henter listen igen. Panelet er en kolonne i
 // kalderens grid (brug splitColumns).
 export default function CorrectionPanel({ corrections = [], checkup = false, ...props }) {

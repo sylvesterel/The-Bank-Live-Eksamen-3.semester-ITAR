@@ -3,8 +3,8 @@ import { useOutletContext } from 'react-router';
 import { api } from '../api.js';
 import { dateText, place } from '../format.js';
 import useList from '../useList.js';
+import { useCanResolve } from '../useMode.js';
 import Button, { quietLink } from './Button.jsx';
-import { useCanResolve } from './CorrectionList.jsx';
 import ErrorText from './ErrorText.jsx';
 import Field from './Field.jsx';
 import Notice from './Notice.jsx';
@@ -55,13 +55,23 @@ function ReportForm({ artist, onReport }) {
   );
 }
 
+function explanation(artist, automatic) {
+  const closes = 'Meldingen lukkes af sig selv, når showet er hentet fra SystemOne.';
+  if (artist) {
+    return `Shows, der er aftalt, men ikke oprettet i SystemOne endnu. Koordinatoren opretter dem${automatic ? `. ${closes}` : ', og næste import lukker meldingen.'}`;
+  }
+  return automatic
+    ? `Opret showet i SystemOne. ${closes}`
+    : 'Opret showet i SystemOne, og upload et nyt udtræk. Importen lukker meldingen, når showet kommer med, også selvom ugens runde er i gang.';
+}
+
 // Uden artist er det koordinatorens liste under "Ret i SystemOne". Med en artist er det artistens tourplan (006 FR-007),
 // hvor artistens agent også kan melde; serveren afgør det (constitution III), her skjules formularen kun for andre.
 export default function MissingShows({ artist = null }) {
   const me = useOutletContext();
   const { list: reports, error, run } = useList(artist ? `/api/missing-shows?artistId=${artist.id}` : '/api/missing-shows');
-  const { canResolve } = useCanResolve();
-  const canReport = canResolve || (artist?.agent?.active && artist.agent.id === me.id);
+  const { isCoordinator, automatic } = useCanResolve();
+  const canReport = isCoordinator || (artist?.agent?.active && artist.agent.id === me.id);
   const [notice, setNotice] = useState('');
 
   async function act(request, done) {
@@ -79,9 +89,7 @@ export default function MissingShows({ artist = null }) {
   return (
     <Section title={artist ? 'Ikke i SystemOne endnu' : 'Manglende shows'}>
       <p className="max-w-prose leading-relaxed normal-case">
-        {artist
-          ? 'Shows, der er aftalt, men ikke oprettet i SystemOne endnu. Koordinatoren opretter dem, og næste import lukker meldingen.'
-          : 'Opret showet i SystemOne, og upload et nyt udtræk. Importen lukker meldingen, når showet kommer med, også selvom ugens runde er i gang.'}
+        {explanation(artist, automatic)}
       </p>
       <ErrorText>{error}</ErrorText>
       <Notice>{notice}</Notice>
@@ -95,7 +103,7 @@ export default function MissingShows({ artist = null }) {
               <td className="whitespace-normal">{r.note || '–'}</td>
               <td className="text-label text-muted">{r.createdBy?.name}</td>
               <td className="text-right">
-                {canResolve && (
+                {isCoordinator && (
                   <button type="button" className={quietLink} onClick={() => close(r.id)}>
                     Luk<span className="sr-only"> meldingen for {r.artist.name}</span>
                   </button>

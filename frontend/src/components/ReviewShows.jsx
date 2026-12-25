@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { api } from '../api.js';
 import { plural } from '../format.js';
+import { useCanResolve } from '../useMode.js';
 import useTourplan, { showsAt, useOpenShow } from '../useTourplan.js';
 import Button from './Button.jsx';
 import CorrectionPanel, { neighbour, splitColumns } from './CorrectionPanel.jsx';
@@ -10,13 +11,16 @@ import TourplanTable, { sortForReview } from './TourplanTable.jsx';
 
 // Én artists ændringer i gennemgangen. nav er artistlisten; den lukkes, mens et show er åbent, så listen og panelet
 // får pladsen, og man kun har ét sted at kigge ad gangen.
-export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
-  const { shows, corrections, error, run, load } = useTourplan(artist.artistId);
+// automatic: hele runden godkendes i sidehovedet, og en rettelse her går direkte i SystemOne.
+export default function ReviewShows({ artist, automatic = false, nav, onApproved, onChanged }) {
+  const { shows, corrections, error, run, load } = useTourplan(artist.artistId, { poll: automatic });
+  const { isCoordinator } = useCanResolve();
   const [openId, setOpenId] = useOpenShow();
   const loaded = shows && corrections;
   // Kun ændringer, der venter på koordinatoren; dem, der venter på agenten, er allerede godkendt. Et show taget ud af
-  // runden gennemgås ikke.
-  const pending = loaded ? sortForReview(showsAt(shows.filter((s) => !s.sendExcludedAt), 'coordinator')) : [];
+  // runden gennemgås ikke. Den automatiske rundes ene godkendelse sender også det, en tidligere runde nåede at godkende.
+  const steps = automatic ? ['coordinator', 'ready'] : ['coordinator'];
+  const pending = loaded ? sortForReview(showsAt(shows.filter((s) => !s.sendExcludedAt), ...steps)) : [];
   const open = pending.find((s) => s.id === openId) ?? null;
   // Rettelserne står allerede på showene og blokerer intet; de rettes i SystemOne i trin 3.
   const waiting = corrections?.filter((c) => c.artist?.id === artist.artistId && c.kind === 'coordinator') ?? [];
@@ -41,7 +45,7 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
             <h2 className="font-display text-2xl font-semibold tracking-display normal-case">{artist.name}</h2>
             <span className="text-muted normal-case">{countsText(artist.counts) || 'Ingen ændringer'}</span>
           </div>
-          {pending.length > 0 && (
+          {!automatic && pending.length > 0 && (
             <div className="flex flex-wrap items-center justify-end gap-3">
               {waiting.length > 0 && (
                 <span className="text-muted normal-case">{plural(waiting.length, 'rettelse', 'rettelser')} rettes i SystemOne i trin 3</span>
@@ -55,7 +59,7 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
         <ErrorText>{error}</ErrorText>
         {!loaded && !error && <p className="text-muted normal-case">Henter ændringer …</p>}
         {loaded && pending.length === 0 && (
-          <p className="max-w-prose leading-relaxed text-muted normal-case">Ingen ændringer for {artist.name} venter på dig.</p>
+          <p className="max-w-prose leading-relaxed text-muted normal-case">Ingen ændringer for {artist.name} venter på {automatic ? 'godkendelse' : 'dig'}.</p>
         )}
         {pending.length > 0 && (
           <>
@@ -72,6 +76,8 @@ export default function ReviewShows({ artist, nav, onApproved, onChanged }) {
       <CorrectionPanel
         show={open}
         corrections={corrections ?? []}
+        direct={automatic}
+        readOnly={automatic && !isCoordinator}
         onClose={() => setOpenId(null)}
         onMove={(delta) => setOpenId(neighbour(pending, openId, delta))}
         onSaved={() => Promise.all([load(), onChanged()])}

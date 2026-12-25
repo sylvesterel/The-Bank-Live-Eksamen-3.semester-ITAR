@@ -9,7 +9,7 @@ function entryText(entry, steps) {
       return 'Runden åbnede';
     case 'step': {
       const i = steps.findIndex((s) => s.key === entry.step);
-      return `Trin ${i + 1} godkendt: ${steps[i]?.label ?? entry.step}`;
+      return `Trin ${i + 1} ${steps[i]?.auto ? 'udført' : 'godkendt'}: ${steps[i]?.label ?? entry.step}`;
     }
     case 'released':
       return `${entry.artist?.name} sendt videre`;

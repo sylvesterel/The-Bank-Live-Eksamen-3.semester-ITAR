@@ -31,11 +31,11 @@ function ArtistLine({ round, agent, artist: a, onError }) {
           <span className="font-medium">{a.name}</span>
         )}
         <span className="text-muted">{countsText(a.counts)}</span>
-        {sent && <ArtistState state={a.state} />}
+        {sent && <ArtistState state={a.state} automatic={round.automatic} />}
         {a.checkupBy && <span className="text-muted">Overtaget af {a.checkupBy.name}</span>}
       </span>
       <span className="flex flex-wrap items-baseline gap-4">
-        {!agent && !a.checkupBy && <MissingAgent artistId={a.artistId} />}
+        {!agent && !a.checkupBy && <MissingAgent round={round} artistId={a.artistId} />}
         <PrintLink artist={a} />
         {round.outcome === null && a.state === 'sent' && !a.checkupBy && <TakeOver round={round} artist={a} onError={onError} />}
       </span>
@@ -45,7 +45,8 @@ function ArtistLine({ round, agent, artist: a, onError }) {
 
 // 005 FR-001, FR-002: én agents artister med én knap. Når intet er klar, står sektionen som sendt.
 export default function AgentSection({ round, agent, artists, canSend, onSend, onError }) {
-  const ready = artists.filter((a) => a.ready);
+  // En automatisk runde sendes samlet, så her er der kun at se, hvem der fik hvad
+  const ready = round.automatic ? [] : artists.filter((a) => a.ready);
   const name = agent?.name ?? 'Uden agent';
   return (
     <div className="flex flex-col">

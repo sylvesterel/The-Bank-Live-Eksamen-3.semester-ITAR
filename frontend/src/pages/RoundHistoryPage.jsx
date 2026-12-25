@@ -6,6 +6,7 @@ import Pager from '../components/Pager.jsx';
 import { MiniPipeline, outcomes, weekText } from '../components/RoundPipeline.jsx';
 import Table, { LinkRow } from '../components/Table.jsx';
 import { dueText } from '../format.js';
+import { roundName, useAutomatic } from '../useMode.js';
 import usePaged from '../usePaged.js';
 
 // Form og tekst, ikke kun farve: fyldt mint = runden kom i mål, stiplet = den blev sprunget over, kryds = ikke løst.
@@ -36,11 +37,12 @@ function Outcome({ round }) {
 // tastatur og skærmlæser.
 export default function RoundHistoryPage() {
   const { items: rounds, total, page, size, setPage, error } = usePaged('/api/rounds');
+  const automatic = useAutomatic();
   const href = (round) => `/runde?runde=${round.id}`;
 
   return (
     <>
-      <PageHead crumbs={[['/runde', 'Ugens runde']]} title="Historik" />
+      <PageHead crumbs={[['/runde', roundName(automatic)]]} title="Historik" />
       <ErrorText>{error}</ErrorText>
       {rounds === null && !error && <p className="text-muted normal-case">Henter runder …</p>}
       {rounds?.length === 0 && <EmptyState>Der har ikke været en runde endnu.</EmptyState>}

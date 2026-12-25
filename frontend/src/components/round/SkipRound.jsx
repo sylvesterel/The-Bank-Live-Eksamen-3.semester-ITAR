@@ -22,7 +22,7 @@ export default function SkipRound({ round, onCancel, onDone }) {
     run(() => api(`/api/rounds/${round.id}/skip`, { method: 'POST', body: reason.trim() ? { reason: reason.trim() } : undefined }));
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-editing className="flex flex-col gap-3">
       {/* Begrundelsen står i bekræftelsen og får fokus, så man skriver den, før man bekræfter */}
       <Confirm verb="Spring over" onConfirm={skip} onCancel={onCancel} autoFocus={false}>
         Spring runden over? Den lukkes som sprunget over. {consequence(sent)}

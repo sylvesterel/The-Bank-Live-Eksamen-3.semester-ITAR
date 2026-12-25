@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router';
 import { changeKinds } from '../../showFields.js';
+import { roundName } from '../../useMode.js';
 import Overdue from '../Overdue.jsx';
 import Tag from '../Tag.jsx';
 
@@ -15,11 +16,15 @@ const states = {
   production: { label: 'Sendt til produktion', look: 'done' },
 };
 
+// I en automatisk runde er agentens rettelser det eneste, der kan holde en godkendt artist tilbage.
+const waitsForAdmin = { label: 'Afventer administrator', look: 'waiting' };
+const automaticStates = { ...states, checked: waitsForAdmin, corrections: waitsForAdmin };
+
 // Agenten har godkendt, så tjek-up'en venter ikke længere på noget.
 export const isChecked = (artist) => ['checked', 'corrections', 'ready', 'production'].includes(artist.state);
 
-export default function ArtistState({ state }) {
-  const look = states[state];
+export default function ArtistState({ state, automatic = false }) {
+  const look = (automatic ? automaticStates : states)[state];
   return look ? <Tag look={look.look}>{look.label}</Tag> : null;
 }
 
@@ -40,16 +45,16 @@ export function CheckupDue({ artist: a }) {
 }
 
 // Tilbage til samme trin i runden, når man har været væk for at vælge en person eller se bemandingen.
-export function useRoundFrom() {
+export function useRoundFrom(round) {
   const { pathname, search } = useLocation();
-  return [pathname + search, 'Ugens runde'];
+  return [pathname + search, roundName(round.automatic)];
 }
 
 // Uden agent eller produktionsansvarlig går arbejdet ikke til nogen. Koordinatoren vælger en, og redigeringen sender
 // tilbage til runden bagefter.
-export function MissingPerson({ artistId, role }) {
+export function MissingPerson({ round, artistId, role }) {
   return (
-    <Link to={`/artister/${artistId}/rediger`} state={{ from: useRoundFrom() }} className="hover:[&>span]:bg-mint">
+    <Link to={`/artister/${artistId}/rediger`} state={{ from: useRoundFrom(round) }} className="hover:[&>span]:bg-mint">
       <Tag look="waiting">
         Uden {role} · vælg <span aria-hidden="true">→</span>
       </Tag>
@@ -57,4 +62,4 @@ export function MissingPerson({ artistId, role }) {
   );
 }
 
-export const MissingAgent = ({ artistId }) => <MissingPerson artistId={artistId} role="agent" />;
+export const MissingAgent = ({ round, artistId }) => <MissingPerson round={round} artistId={artistId} role="agent" />;

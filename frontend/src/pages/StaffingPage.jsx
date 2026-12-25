@@ -16,6 +16,7 @@ import Tabs from '../components/Tabs.jsx';
 import { plural } from '../format.js';
 import { inRange } from '../periods.js';
 import useList from '../useList.js';
+import { useAutomatic } from '../useMode.js';
 import { writeParams } from '../usePaged.js';
 
 // "Kræver handling" er det, der venter på den produktionsansvarlige, med afløserne først, fordi en freelancer har sagt
@@ -35,6 +36,7 @@ export default function StaffingPage() {
   const { artistId } = useParams();
   const { hash, state } = useLocation();
   const { list: data, error, run, load } = useList(`/api/artists/${artistId}/staffing`);
+  const automatic = useAutomatic();
   const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const shows = data?.shows ?? [];
@@ -138,8 +140,8 @@ export default function StaffingPage() {
       {data && <StaffingDeclines declines={data.declines} onSeen={seen} />}
       {data && shows.length === 0 && (
         <EmptyState>
-          {name} har ingen kommende shows til bemanding. Shows kommer hertil, når koordinatoren sender artisten til
-          produktion i ugens runde.
+          {name} har ingen kommende shows til bemanding. Shows kommer hertil, når{' '}
+          {automatic ? 'agenten har godkendt artisten' : 'koordinatoren sender artisten til produktion i ugens runde'}.
         </EmptyState>
       )}
       {data && shows.length > 0 && (

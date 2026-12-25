@@ -3,7 +3,7 @@ import Section from '../Section.jsx';
 
 // Hvordan ugen gik i tal (004 FR-004). En overskredet tjek-up er historik her og kræver ikke handling, så intet er alert.
 // Tallene står øverst på linje, også når en etiket brydes over to linjer.
-export default function RoundTotals({ totals }) {
+export default function RoundTotals({ totals, automatic }) {
   const figures = [
     ['Artister', totals.artists],
     ...Object.entries(changeKinds).map(([key, kind]) => [kind.title, totals.changes[key]]),
@@ -11,7 +11,7 @@ export default function RoundTotals({ totals }) {
     ['Overskredne tjek-ups', totals.checkupsOverdue],
   ];
   return (
-    <Section title="Tal for ugen">
+    <Section title={automatic ? 'Tal for runden' : 'Tal for ugen'}>
       <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-7">
         {figures.map(([label, value]) => (
           <div key={label} className="flex flex-col-reverse justify-end gap-1">

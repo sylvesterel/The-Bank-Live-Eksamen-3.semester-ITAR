@@ -1,12 +1,13 @@
 import { Fragment } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router';
-import { quietLink, textLink } from '../components/Button.jsx';
+import ApprovedByMe from '../components/ApprovedByMe.jsx';
+import { textLink } from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorText from '../components/ErrorText.jsx';
 import { NavigationNotice } from '../components/Notice.jsx';
 import Overdue from '../components/Overdue.jsx';
 import PageHead from '../components/PageHead.jsx';
-import { MiniPipeline, weekText } from '../components/RoundPipeline.jsx';
+import { MiniPipeline } from '../components/RoundPipeline.jsx';
 import Table, { LinkRow } from '../components/Table.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { plural } from '../format.js';
@@ -15,10 +16,13 @@ import useList from '../useList.js';
 // group er opgavens slags; opgaver om en artist samles under den, så listen viser hver slags én gang.
 const taskTypes = {
   round: {
-    group: (t) => (t.round.followUp ? 'Opfølgning på ugens runde' : 'Ugens runde'),
+    group: (t) => {
+      if (t.automatic) return 'Godkend runden';
+      return t.round.followUp ? 'Opfølgning på ugens runde' : 'Ugens runde';
+    },
     to: (t) => `/runde?runde=${t.round.id}`,
   },
-  corrections: { group: () => 'Ret i SystemOne', to: () => '/opgaver/ret' },
+  corrections: { group: (t) => (t.automatic ? 'Godkend rettelser til SystemOne' : 'Ret i SystemOne'), to: () => '/opgaver/ret' },
   missingShows: { group: () => 'Opret manglende shows i SystemOne', to: () => '/opgaver/ret' },
   // Uden agent er koordinatorens opgave at vælge en; tjek-up'en sendes først til agenten derefter.
   checkup: {
@@ -127,34 +131,6 @@ function TaskTable({ label, tasks, showAssignee }) {
   );
 }
 
-// Agentens godkendte tjek-ups kan stadig rettes, indtil koordinatoren sender artisten videre (trin 5).
-function ApprovedByMe({ me }) {
-  const { list: data } = useList('/api/rounds/current');
-  const rows = data
-    ? [data.active, ...data.followUp]
-        .filter(Boolean)
-        .flatMap((round) => round.artists.filter((a) => a.state === 'checked' && a.agent?.id === me.id).map((artist) => ({ round, artist })))
-    : [];
-  if (rows.length === 0) return null;
-  return (
-    <Table label="Godkendt af mig" headers={['Godkendt af mig', 'Runde', '']} framed>
-      {rows.map(({ round, artist: a }) => (
-        <LinkRow key={`${round.id}-${a.artistId}`} to={`/opgaver/tjek-up/${a.artistId}`}>
-          <td className="normal-case">
-            <span className="font-medium">{a.name}</span>
-          </td>
-          <td className="normal-case">{weekText(round)}</td>
-          <td className="text-right">
-            <Link to={`/opgaver/tjek-up/${a.artistId}`} aria-label={`Ret tjek-up for ${a.name}`} className={quietLink}>
-              Ret <span aria-hidden="true">→</span>
-            </Link>
-          </td>
-        </LinkRow>
-      ))}
-    </Table>
-  );
-}
-
 const tabs = [
   { id: 'mine', label: 'Mine' },
   { id: 'alle', label: 'Alle' },
@@ -163,8 +139,9 @@ const tabs = [
 export default function TasksPage() {
   const me = useOutletContext();
   const [params, setParams] = useSearchParams();
-  const { list: tasks, error } = useList('/api/tasks');
   const { list: settings } = useList('/api/settings');
+  const automatic = Boolean(settings?.automatic);
+  const { list: tasks, error } = useList('/api/tasks', { poll: automatic });
   const tab = params.get('vis') === 'alle' ? 'alle' : 'mine';
   const shown = tab === 'alle' ? tasks : tasks?.filter((t) => t.mine);
 
@@ -190,7 +167,8 @@ export default function TasksPage() {
       {shown?.length > 0 && (
         <TaskTable label={tab === 'alle' ? 'Alle åbne opgaver' : 'Mine opgaver'} tasks={shown} showAssignee={tab === 'alle'} />
       )}
-      <ApprovedByMe me={me} />
+      {/* I automatisk drift går artisten videre med godkendelsen, så der er intet at rette bagefter */}
+      {!automatic && <ApprovedByMe me={me} />}
     </>
   );
 }

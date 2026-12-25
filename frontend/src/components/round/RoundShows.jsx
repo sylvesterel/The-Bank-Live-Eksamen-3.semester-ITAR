@@ -56,7 +56,7 @@ export default function RoundShows({ round }) {
                 <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span>
                 <span className="truncate font-medium">{a.name}</span>
                 <span>
-                  <ArtistState state={a.state} />
+                  <ArtistState state={a.state} automatic={round.automatic} />
                 </span>
                 <Person label="Agent" person={a.agent} />
                 <Person label="Produktion" person={a.production} />

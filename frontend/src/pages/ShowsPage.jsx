@@ -10,11 +10,14 @@ import ShowTable from '../components/ShowTable.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { periods } from '../showFields.js';
 import useList from '../useList.js';
+import { useAutomatic } from '../useMode.js';
 import usePaged from '../usePaged.js';
 
 // Den tomme liste siger, hvilket filter der tømte den, så man ved, hvad der skal slås fra.
-function emptyText({ period, range, artist, edited, q }) {
-  if (period.id === 'all' && !range && !artist && !edited && !q) return 'Der er ingen shows endnu. Importér et udtræk fra SystemOne.';
+function emptyText({ automatic, period, range, artist, edited, q }) {
+  if (period.id === 'all' && !range && !artist && !edited && !q) {
+    return `Der er ingen shows endnu. ${automatic ? 'De hentes automatisk fra SystemOne.' : 'Importér et udtræk fra SystemOne.'}`;
+  }
   const parts = [
     `Ingen ${period.word}shows`,
     range && ' i den valgte periode',
@@ -35,6 +38,7 @@ export default function ShowsPage() {
     ['soeg', 'q'],
   ]);
   const { list: artists, error: artistsError } = useList('/api/artists');
+  const automatic = useAutomatic();
   const period = periods.find((p) => p.id === shows.filter('periode')) ?? periods[0];
   const artistId = shows.filter('artist');
   const edited = shows.filter('manuelt') === 'true';
@@ -48,9 +52,11 @@ export default function ShowsPage() {
       <PageHead
         title="Shows"
         action={
-          <Button as={Link} to="/shows/import">
-            Importér shows <span aria-hidden="true">→</span>
-          </Button>
+          automatic === false && (
+            <Button as={Link} to="/shows/import">
+              Importér shows <span aria-hidden="true">→</span>
+            </Button>
+          )
         }
       />
       <ErrorText>{shows.error || artistsError}</ErrorText>
@@ -93,7 +99,7 @@ export default function ShowsPage() {
         </div>
 
         {shows.items === null && !shows.error && <p className="text-muted normal-case">Henter shows …</p>}
-        {shows.items?.length === 0 && <EmptyState>{emptyText({ period, range, artist, edited, q })}</EmptyState>}
+        {shows.items?.length === 0 && <EmptyState>{emptyText({ automatic, period, range, artist, edited, q })}</EmptyState>}
         {shows.items?.length > 0 && (
           <div className="flex flex-col gap-2">
             {pager}

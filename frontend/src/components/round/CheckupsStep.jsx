@@ -45,7 +45,7 @@ export default function CheckupsStep({ round, onChanged }) {
                   {a.checkupBy.name} <span className="text-muted">· overtaget</span>
                 </span>
               ) : (
-                (a.agent?.name ?? <MissingAgent artistId={a.artistId} />)
+                (a.agent?.name ?? <MissingAgent round={round} artistId={a.artistId} />)
               )}
             </td>
             {/* Hvem der sendte videre, er historik og står ved hover, så rækken forbliver én linje. Agentrettelserne
@@ -53,7 +53,7 @@ export default function CheckupsStep({ round, onChanged }) {
             <td title={released(a)} className="whitespace-normal">
               {/* relative holder sr-only-teksten inde i tabellens rulleflade, så den ikke gør siden bredere */}
               <span className="relative flex flex-wrap items-center gap-x-3 gap-y-1">
-                <ArtistState state={a.state} />
+                <ArtistState state={a.state} automatic={round.automatic} />
                 {a.releasedAt && <span className="sr-only">{released(a)}</span>}
                 {a.counts.corrections > 0 && (
                   <span className="text-muted normal-case">{plural(a.counts.corrections, 'agentrettelse', 'agentrettelser')}</span>
