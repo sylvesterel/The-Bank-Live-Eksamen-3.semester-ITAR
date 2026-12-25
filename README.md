@@ -42,6 +42,7 @@ Derefter kan du uploade næste uges tourplan, [`testdata/The_Bank_Live_tourplan_
 Viser systemet, som det ville være, hvis SystemOne havde et API og webhooks. SystemOne er her en falsk udgave i `systemone/`.
 
 ```bash
+make up
 make forsvar
 ```
 
