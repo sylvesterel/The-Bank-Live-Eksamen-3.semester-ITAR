@@ -811,7 +811,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: 'Ret et felt. Rettelsen står straks på showet og går til "Ret i SystemOne". checkup true er en agentrettelse fra tjek-up (interne). Kun i ugerunden: med checkup false skal showet have en ændring, der venter på koordinatoren (gennemgangen), med checkup true et åbent tjek-up; ellers 409.'
+      summary: 'Ret et felt. Rettelsen står straks på showet og går til "Ret i SystemOne". checkup true er en agentrettelse fra tjek-up (interne). Kun i ugerunden: med checkup false skal showet have en ændring, der venter på koordinatoren (gennemgangen), med checkup true et åbent tjek-up; ellers 409. I automatisk drift skrives en rettelse med checkup false direkte i SystemOne (kun den ansvarlige koordinator og administratorer).'
       requestBody:
         required: true
         content:
@@ -830,11 +830,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Correction' }
+        '204': { description: Skrevet i SystemOne og hentet igen; der er ingen åben rettelse }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
 
   /corrections:
     get:
@@ -858,7 +860,7 @@ paths:
 
   /corrections/done:
     post:
-      summary: 'Markér rettelser som rettet i SystemOne. Showet får den rettede værdi uden en ny ændring (den ansvarlige koordinator og administratorer).'
+      summary: 'Markér rettelser som rettet i SystemOne. Showet får den rettede værdi uden en ny ændring (den ansvarlige koordinator og administratorer). I automatisk drift er det en godkendelse, som skriver dem i SystemOne først (kun administratorer): 409, når et show ikke er knyttet til SystemOne, og 502, når SystemOne ikke svarer; så lukkes ingen.'
       requestBody:
         required: true
         content:
@@ -886,12 +888,14 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
 
   /corrections/{id}/reject:
     parameters:
       - $ref: '#/components/parameters/Id'
     post:
-      summary: 'Afvis en åben rettelse med en begrundelse. Showet får værdien fra SystemOne tilbage, og en agentrettelse sender feltet tilbage til agentens tjek-up (den ansvarlige koordinator og administratorer).'
+      summary: 'Afvis en åben rettelse med en begrundelse. Showet får værdien fra SystemOne tilbage, og en agentrettelse sender feltet tilbage til agentens tjek-up (den ansvarlige koordinator og administratorer; i automatisk drift kun administratorer).'
       requestBody:
         required: true
         content:
@@ -1124,7 +1128,7 @@ paths:
 
   /rounds/current:
     get:
-      summary: 'Ugens runde: active er den åbne runde før trin 4, followUp de åbne runder på trin 5-6, latest den senest lukkede. Mandagens runde åbner ved første opslag efter kl. 07 (interne).'
+      summary: 'Ugens runde: active er den åbne runde før trin 4, followUp de åbne runder på trin 5-6, latest den senest lukkede. Mandagens runde åbner ved første opslag efter kl. 07; i automatisk drift åbner den af sig selv med det valgte antal uger imellem (interne).'
       responses:
         '200':
           description: OK
@@ -1132,8 +1136,9 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [active, followUp, latest]
+                required: [active, followUp, latest, automation]
                 properties:
+                  automation: { $ref: '#/components/schemas/Automation' }
                   active:
                     allOf: [{ $ref: '#/components/schemas/Round' }]
                     nullable: true
@@ -1146,6 +1151,47 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /rounds/open:
+    post:
+      summary: 'Åbn en automatisk runde nu, uden for intervallet (den ansvarlige koordinator og administratorer). Shows hentes først. 409 i manuel drift, når en runde allerede venter på koordinatoren, og når der intet er at godkende.'
+      responses:
+        '201':
+          description: Runden er åbnet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: integer, format: int64 }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /rounds/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      summary: 'Koordinatorens ene godkendelse af en automatisk runde: godkender alle dens ændringer og sender dem til agenterne (den ansvarlige koordinator og administratorer). 409, når der er kommet ændringer siden changesVersion.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [changesVersion]
+              properties:
+                changesVersion: { type: integer, format: int64, nullable: true, description: 'Rundens changesVersion, som siden viste den' }
+      responses:
+        '204': { description: Godkendt og sendt til agenterne }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+
   /rounds/{id}/steps/{step}/approve:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -1155,7 +1201,7 @@ paths:
         description: 'Trin 1 godkendes af importen og trin 4 af "Send til agenter"'
         schema: { type: string, enum: [review, corrections, checkups, agentCorrections, production] }
     post:
-      summary: 'Godkend et trin, når dets betingelse er opfyldt og det forrige trin er godkendt. checkups sender alle tjekkede artister videre; production sender alle videre og til produktion og lukker runden (003 FR-021, interne).'
+      summary: 'Godkend et trin i en manuel runde, når dets betingelse er opfyldt og det forrige trin er godkendt. checkups sender alle tjekkede artister videre; production sender alle videre og til produktion og lukker runden (003 FR-021, interne).'
       requestBody:
         required: false
         content:
@@ -1204,8 +1250,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [responsibleCoordinator]
+                required: [responsibleCoordinator, automatic, roundIntervalWeeks]
                 properties:
+                  automatic: { type: boolean, description: 'SystemOne melder selv ændringer, og kun godkendelserne er tilbage' }
+                  roundIntervalWeeks: { $ref: '#/components/schemas/RoundIntervalWeeks' }
                   responsibleCoordinator:
                     type: object
                     nullable: true
@@ -1216,7 +1264,7 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
     put:
-      summary: 'Vælg den ansvarlige koordinator, en aktiv medarbejder, eller null for ingen (administrator)'
+      summary: 'Gem de angivne indstillinger (administrator). Koordinatoren er en aktiv medarbejder eller null for ingen. Når automatic slås til, hentes shows fra SystemOne med det samme; svarer det ikke, gemmes intet (502). 409, når SystemOne ikke er sat op på serveren.'
       requestBody:
         required: true
         content:
@@ -1224,14 +1272,60 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [responsibleCoordinatorUserId]
+              minProperties: 1
               properties:
                 responsibleCoordinatorUserId: { type: integer, format: int64, minimum: 1, nullable: true }
+                automatic: { type: boolean }
+                roundIntervalWeeks: { $ref: '#/components/schemas/RoundIntervalWeeks' }
       responses:
         '204': { description: Gemt }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /systemone/webhook:
+    post:
+      summary: 'SystemOne melder en ændring. Kun en dørklokke: indholdet bruges ikke, shows hentes fra SystemOnes API. Svarer, når de er gemt, så SystemOne prøver igen efter en fejl. Gør intet i manuel drift.'
+      security: []
+      parameters:
+        - name: X-SystemOne-Signature
+          in: header
+          required: true
+          description: 'sha256=<hex HMAC-SHA256 af de rå bytes med den fælles hemmelighed>. Tjekkes før alt andet; forkert giver 401.'
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, event, showId, occurredAt]
+              properties:
+                id: { type: string, format: uuid }
+                event: { type: string, enum: [show.created, show.updated, show.deleted] }
+                showId: { type: string, maxLength: 100 }
+                occurredAt: { type: string, format: date-time }
+      responses:
+        '204': { description: Shows er hentet }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /systemone/sync:
+    post:
+      summary: 'Hent shows fra SystemOne nu (den ansvarlige koordinator og administratorer). 409 i manuel drift.'
+      responses:
+        '200':
+          description: Hentet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShowImportSummary' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/ErrorWithBlockers' }
+        '502': { $ref: '#/components/responses/Error' }
 
   /staffing:
     get:
@@ -1615,7 +1709,7 @@ components:
           properties:
             code:
               type: string
-              enum: [bad_request, unauthorized, forbidden, not_found, conflict, too_many_requests, internal]
+              enum: [bad_request, unauthorized, forbidden, not_found, conflict, too_many_requests, systemone_unavailable, internal]
             message: { type: string, description: 'Dansk, brugervenlig. Ingen interne detaljer.' }
 
     ErrorWithBlockers:
@@ -2400,6 +2494,7 @@ components:
       required: [type, assignee, dueAt, overdue, mine, counts]
       properties:
         type: { type: string, enum: [round, corrections, missingShows, checkup, staffing, declines] }
+        automatic: { type: boolean, enum: [true], description: 'Kun for round og corrections i automatisk drift: opgaven er én godkendelse' }
         round:
           type: object
           description: Kun for round. Linker til /runde
@@ -2461,6 +2556,26 @@ components:
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
+    RoundIntervalWeeks: { type: integer, minimum: 1, maximum: 8, description: 'Uger mellem de automatiske runder' }
+    Automation:
+      type: object
+      nullable: true
+      description: null i manuel drift
+      required: [intervalWeeks, lastSyncAt, problem, nextRoundOn, waiting]
+      properties:
+        intervalWeeks: { $ref: '#/components/schemas/RoundIntervalWeeks' }
+        lastSyncAt: { type: string, format: date-time, nullable: true }
+        problem: { type: string, nullable: true, description: 'Det, koordinatoren skal vide om den seneste hentning, på dansk' }
+        nextRoundOn: { type: string, format: date, nullable: true, description: 'null, mens en runde venter på koordinatoren' }
+        waiting:
+          type: object
+          description: 'Ændringer, der er samlet og ikke sendt til en agent'
+          required: [changes, shows, artists, urgent]
+          properties:
+            changes: { type: integer }
+            shows: { type: integer }
+            artists: { type: integer }
+            urgent: { type: integer, description: 'Shows, der spiller før nextRoundOn' }
     RoundStepKey:
       type: string
       enum: [upload, review, corrections, send, checkups, agentCorrections, production]
@@ -2471,7 +2586,7 @@ components:
       properties:
         key: { $ref: '#/components/schemas/RoundStepKey' }
         label: { type: string }
-        number: { type: integer, description: '1-6' }
+        number: { type: integer, description: Fra 1 }
         of: { type: integer, description: 'Antal trin' }
     RoundOutcome:
       type: string
@@ -2563,9 +2678,11 @@ components:
     Round:
       description: 'Ugens runde (data-model.md "Udvidelse: Ugens runde"). Trinenes betingelser beregnes, kun godkendelser gemmes.'
       type: object
-      required: [id, weekStart, openedAt, outcome, closedAt, closedBy, assignee, next, steps, artists]
+      required: [id, automatic, changesVersion, weekStart, openedAt, outcome, closedAt, closedBy, assignee, next, steps, artists]
       properties:
         id: { type: integer, format: int64 }
+        automatic: { type: boolean, description: 'En automatisk runde har fem trin (upload, send, checkups, agentCorrections, production); et trin uden approvedBy har systemet selv udført' }
+        changesVersion: { type: integer, format: int64, nullable: true, description: 'Kun mens en automatisk runde venter på koordinatoren: sendes med ved godkendelsen, så intet nyt godkendes uset' }
         weekStart: { type: string, format: date, description: 'Mandag i den uge, runden åbnede' }
         openedAt: { type: string, format: date-time }
         outcome: { $ref: '#/components/schemas/RoundOutcome' }
@@ -2577,7 +2694,7 @@ components:
           type: array
           items:
             type: object
-            required: [key, label, status, approvedBy, approvedAt, byButton, canApprove, blockers, confirm, dueAt, overdue]
+            required: [key, label, status, approvedBy, approvedAt, byButton, auto, canApprove, blockers, confirm, dueAt, overdue]
             properties:
               key: { $ref: '#/components/schemas/RoundStepKey' }
               label: { type: string }
@@ -2585,6 +2702,7 @@ components:
               approvedBy: { $ref: '#/components/schemas/UserRef' }
               approvedAt: { type: string, format: date-time, nullable: true }
               byButton: { type: boolean, description: 'Godkendes med "Godkend trin". Trin 1 og 4 godkendes af importen og "Send til agenter".' }
+              auto: { type: boolean, description: 'Systemet udfører selv trinnet' }
               canApprove: { type: boolean }
               blockers: { type: array, items: { type: string }, description: 'Det, der mangler, på dansk' }
               confirm: { type: array, items: { type: string }, description: 'Det, der skal bekræftes før godkendelsen (confirm: true), på dansk; kun trin 3 med rettelser, der ikke er rettet i SystemOne' }

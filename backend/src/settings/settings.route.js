@@ -9,6 +9,6 @@ settingsRouter.get('/api/settings', requireInternal, async (req, res) => {
 });
 
 settingsRouter.put('/api/settings', requireAdmin, async (req, res) => {
-  await settings.setCoordinator(req.user.id, req.body.responsibleCoordinatorUserId);
+  await settings.update(req.user.id, req.body);
   res.status(204).end();
 });
