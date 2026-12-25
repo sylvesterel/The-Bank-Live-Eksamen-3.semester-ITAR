@@ -1,0 +1,78 @@
+:root {
+  --line: #c9d1da;
+  --soft: #eef1f5;
+  --text: #1d2733;
+  --muted: #5a6775;
+  --accent: #23527c;
+  --highlight: #ffe58a;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: var(--text);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #fff; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 18px; }
+h1 small { font-size: 14px; font-weight: 400; }
+h2 { font-size: 14px; }
+button, input, textarea { font: inherit; color: inherit; }
+button { padding: 4px 10px; border: 1px solid #8a97a6; border-radius: 3px; background: #fff; cursor: pointer; }
+button:hover { background: var(--soft); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+input:not([type='checkbox']), textarea { padding: 4px 6px; border: 1px solid #8a97a6; border-radius: 3px; }
+:focus-visible { outline: 2px solid #1a73c9; outline-offset: 1px; }
+.hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--accent); color: #fff; }
+header p { flex: 1; font-weight: 600; }
+header button { color: var(--text); }
+
+/* Half a screen beside Back Office stacks them; a whole screen shows them side by side */
+main { flex: 1; min-height: 0; display: grid; grid-template: 38% 1fr / 100%; }
+section { min-height: 0; display: flex; flex-direction: column; }
+@media (min-width: 1300px) {
+  main { grid-template: 100% / 1fr 480px; }
+  .log { order: 1; border-left: 1px solid var(--line); }
+}
+
+.log h2, .tools { padding: 8px 14px; background: var(--soft); border-bottom: 1px solid var(--line); }
+#log { flex: 1; overflow-y: auto; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+#log > li { display: grid; grid-template-columns: 62px 104px 1fr; gap: 0 8px; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
+#log > li.empty { display: block; color: var(--muted); }
+#log time, .direction, .status { color: var(--muted); font-variant-numeric: tabular-nums; }
+#log ul { margin: 2px 0; padding: 0; list-style: none; }
+.status { grid-column: 3; font-size: 12px; overflow-wrap: anywhere; }
+.correction { background: #fff6d6; }
+.correction ul { font-size: 16px; }
+.problem .status, .api.problem strong { color: #a3230f; }
+del { color: #a3230f; }
+ins { color: #14612f; font-weight: 700; text-decoration: none; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+#search { flex: 1; min-width: 180px; }
+#count { color: var(--muted); }
+.scroll { flex: 1; overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { position: sticky; top: 0; z-index: 1; background: #fff; text-align: left; box-shadow: inset 0 -1px var(--line); }
+th, td { padding: 5px 8px; vertical-align: top; }
+th:first-child, td:first-child { padding-left: 14px; }
+td { border-bottom: 1px solid var(--soft); }
+.date, .actions { white-space: nowrap; }
+.amount { text-align: right; font-variant-numeric: tabular-nums; }
+.actions button { padding: 1px 7px; margin-left: 4px; }
+
+/* What Back Office just wrote. Duration as HIGHLIGHT_MS in page.js. */
+.highlight { animation: written 8s both; }
+.highlight .corrected { animation: written-text 8s both; animation-delay: inherit; }
+@keyframes written { 0%, 60% { background: var(--highlight); } }
+@keyframes written-text { 0%, 60% { font-weight: 700; } }
+
+dialog { width: min(720px, 94vw); padding: 18px; border: 1px solid var(--line); border-radius: 4px; }
+dialog::backdrop { background: rgb(29 39 51 / 40%); }
+#fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 12px; }
+#fields label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+#fields :is(input, textarea) { width: 100%; font-size: 14px; color: var(--text); }
+#fields .long { grid-column: 1 / -1; }
+#error { min-height: 20px; margin-top: 8px; color: #a3230f; font-weight: 600; }
+.buttons { display: flex; justify-content: flex-end; gap: 8px; }
