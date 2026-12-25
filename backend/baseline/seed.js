@@ -3,6 +3,7 @@ import { applyImport } from '../src/artists/import/applyImport.js';
 import { previewImport } from '../src/artists/import/planImport.js';
 import { getPool, query, withTransaction } from '../src/db/pool.js';
 import * as employees from '../src/repositories/employees.js';
+import * as imports from '../src/repositories/imports.js';
 import * as settings from '../src/repositories/settings.js';
 import { approveStep } from '../src/rounds/roundActions.service.js';
 import { current } from '../src/rounds/rounds.service.js';
@@ -42,6 +43,13 @@ async function shiftBackAWeek(since) {
 }
 
 const { rows: [{ since }] } = await query('SELECT now() AS since');
+// The run below is a manual round. The settings survive clear-db, so automatic may still be on from the last showcase, and
+// its timer may already have fetched shows into the empty tables; the lock lets such a sync finish first.
+await withTransaction(async (client) => {
+  await imports.lock(client);
+  await settings.setAutomatic(client, false);
+  await client.query('TRUNCATE artist, show_import, review_round RESTART IDENTITY CASCADE');
+});
 const agentId = await ensureEmployee('agent@dev.local', 'Agent');
 const productionId = await ensureEmployee('prod@dev.local', 'Produktion');
 const { rows: [admin] } = await query(
