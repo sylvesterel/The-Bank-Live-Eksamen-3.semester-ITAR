@@ -11,6 +11,9 @@ before(async () => {
 after(() => app.close());
 beforeEach(resetDb);
 
+// The defaults of a system nobody has turned automatic on in
+const MANUAL = { automatic: false, roundIntervalWeeks: 2 };
+
 test('kun administratorer vælger den ansvarlige koordinator, og kun en aktiv medarbejder', async () => {
   const employee = await createEmployee();
   const admin = await createEmployee({ role: 'admin' });
@@ -28,8 +31,27 @@ test('kun administratorer vælger den ansvarlige koordinator, og kun en aktiv me
   assert.equal(await changed(), 0);
 
   assert.equal((await put(asAdmin, employee.id)).status, 204);
-  assert.deepEqual((await asEmployee('/api/settings')).body, { responsibleCoordinator: { id: employee.id, name: employee.name } });
+  assert.deepEqual((await asEmployee('/api/settings')).body, { responsibleCoordinator: { id: employee.id, name: employee.name }, ...MANUAL });
   assert.equal((await put(asAdmin, null)).status, 204);
-  assert.deepEqual((await asEmployee('/api/settings')).body, { responsibleCoordinator: null });
+  assert.deepEqual((await asEmployee('/api/settings')).body, { responsibleCoordinator: null, ...MANUAL });
   assert.equal(await changed(), 2);
+});
+
+test('kun de angivne indstillinger ændres, og automatisk drift slås ikke til, når SystemOne ikke svarer', async () => {
+  const employee = await createEmployee();
+  const admin = await createEmployee({ role: 'admin' });
+  const asAdmin = api(app.baseUrl, await sessionFor(admin.id));
+  const put = (body) => asAdmin('/api/settings', { method: 'PUT', body });
+
+  assert.equal((await put({ responsibleCoordinatorUserId: employee.id })).status, 204);
+  assert.equal((await put({ roundIntervalWeeks: 4 })).status, 204);
+  const saved = { responsibleCoordinator: { id: employee.id, name: employee.name }, automatic: false, roundIntervalWeeks: 4 };
+  assert.deepEqual((await asAdmin('/api/settings')).body, saved);
+
+  for (const body of [{}, { roundIntervalWeeks: 0 }, { roundIntervalWeeks: 9 }, { automatic: 'ja' }, { ukendt: true }]) {
+    assert.equal((await put(body)).status, 400, JSON.stringify(body));
+  }
+  const refused = await put({ responsibleCoordinatorUserId: null, automatic: true, roundIntervalWeeks: 1 });
+  assert.deepEqual([refused.status, refused.body.error.code], [502, 'systemone_unavailable']);
+  assert.deepEqual((await asAdmin('/api/settings')).body, saved);
 });

@@ -259,6 +259,12 @@ operations.push(
   { method: 'GET', path: '/api/tasks', expect: internal(200) },
   { method: 'GET', path: '/api/rounds/current', expect: internal(200) },
   { method: 'POST', path: '/api/rounds/:id/steps/checkups/approve', target: sentRound, body: () => ({}), expect: internal(204) },
+  // Manual here, so whoever gets past the check meets 409; what they do is in automation.test.js
+  { method: 'POST', path: '/api/rounds/open', expect: coordinatorOnly(409) },
+  { method: 'POST', path: '/api/rounds/:id/approve', target: activeRound, body: () => ({ changesVersion: null }), expect: coordinatorOnly(409) },
+  { method: 'POST', path: '/api/systemone/sync', expect: coordinatorOnly(409) },
+  // The signature is the access, so nobody gets in with a login
+  { method: 'POST', path: '/api/systemone/webhook', body: () => ({}), expect: { anonym: 401, freelancer: 401, medarbejder: 401, administrator: 401 } },
   { method: 'POST', path: '/api/rounds/:id/skip', target: activeRound, expect: internal(204) },
   { method: 'GET', path: '/api/employee-options', expect: internal(200) },
   { method: 'PUT', path: '/api/artists/:artistId/agent', target: createSetup, body: () => ({ userId: null }), expect: internal(204) },
