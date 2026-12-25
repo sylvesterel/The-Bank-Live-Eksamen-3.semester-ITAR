@@ -123,7 +123,8 @@ test('en agentrettelse venter på en administrator, skrives i SystemOne og slipp
   assert.deepEqual((await as.admin.done(id)).body, { done: 1 });
   assert.equal(store.get('S1-2').fee, '40000.00');
   assert.deepEqual(await openCorrections(), []);
-  assert.equal((await roundById(roundId)).outcome, 'done');
+  const closed = await roundById(roundId);
+  assert.deepEqual([closed.outcome, closed.history.totals.agentCorrections], ['done', 1]);
   assert.deepEqual(await inProduction(), ['Engsalen', 'Kornhuset', 'Strandhallen']);
   // SystemOne has the value now, so its own webhook brings nothing new
   assert.equal((await as.coordinator.sync()).body.upToDate, true);

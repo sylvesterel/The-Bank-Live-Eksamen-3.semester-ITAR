@@ -1,3 +1,4 @@
+import * as corrections from '../repositories/corrections.js';
 import * as staffing from '../repositories/staffing.js';
 import { toShow } from '../staffing/staffing.service.js';
 
@@ -31,7 +32,7 @@ function totals(shown, agentCorrections) {
   return {
     artists: shown.artists.length,
     changes: Object.fromEntries(KINDS.map((k) => [k, shown.artists.reduce((n, a) => n + a.counts[k], 0)])),
-    agentCorrections: agentCorrections.count,
+    agentCorrections,
     checkupsOverdue: shown.artists.filter((a) => a.checkupOverdue).length,
   };
 }
@@ -60,9 +61,10 @@ async function shows(client, artists, now) {
 
 // data is the round's contents (rounds.service), shown the view evaluated from it
 export async function history(client, round, data, shown, now) {
+  const agentCorrections = round.automatic ? await corrections.countInRound(client, round.id) : data.agentCorrections.count;
   return {
     timeline: timeline(round, shown, new Set(data.artists.filter((a) => a.movedIn).map((a) => a.artistId))),
-    totals: totals(shown, data.agentCorrections),
+    totals: totals(shown, agentCorrections),
     shows: await shows(client, data.artists, now),
   };
 }

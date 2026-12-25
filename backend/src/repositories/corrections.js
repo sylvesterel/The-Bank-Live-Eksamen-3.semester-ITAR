@@ -113,6 +113,13 @@ export async function openSummary(client, { coordinator, roundIds }) {
   return rows[0];
 }
 
+// Every correction the agents made in the round, whatever became of it. An automatic round cannot close with one open, so
+// its history has no other number to show.
+export async function countInRound(client, roundId) {
+  const { rows } = await client.query('SELECT count(*)::int AS count FROM correction WHERE round_id = $1', [roundId]);
+  return rows[0].count;
+}
+
 // FR-026, analyse M2: the artist's open agent corrections in the round that no mail has had yet
 export async function markNotified(client, artistId, roundId) {
   const { rows } = await client.query(

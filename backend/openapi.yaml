@@ -2646,7 +2646,7 @@ components:
                 changed: { type: integer }
                 missing: { type: integer }
                 returned: { type: integer }
-            agentCorrections: { type: integer, description: 'Åbne agentrettelser (ved lukningen for en lukket runde)' }
+            agentCorrections: { type: integer, description: 'Åbne agentrettelser (ved lukningen for en lukket runde). I en automatisk runde alle, agenterne lavede' }
             checkupsOverdue: { type: integer, description: 'Artister, hvis tjek-up var over fristen (ved lukningen for en lukket runde)' }
         shows:
           type: array
