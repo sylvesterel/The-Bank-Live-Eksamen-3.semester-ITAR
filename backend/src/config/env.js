@@ -21,6 +21,9 @@ export function loadConfig(env = process.env) {
     throw new Error('AUTH_DEV_LOGIN må ikke være slået til i produktion');
   }
 
+  // Optional: without all three there is no SystemOne to talk to, and automatic cannot be turned on
+  const { SYSTEMONE_API_URL: url, SYSTEMONE_API_KEY: key, SYSTEMONE_WEBHOOK_SECRET: webhookSecret } = env;
+
   return Object.freeze({
     nodeEnv: env.NODE_ENV,
     port: Number(env.PORT ?? 3000),
@@ -32,6 +35,7 @@ export function loadConfig(env = process.env) {
     mailFrom: env.MAIL_FROM,
     authDevLogin: env.AUTH_DEV_LOGIN === 'true',
     trustProxy: Number(env.TRUST_PROXY ?? 0),
+    systemone: url && key && webhookSecret ? Object.freeze({ url, key, webhookSecret }) : null,
     initialAdmin: Object.freeze({
       email: env.INITIAL_ADMIN_EMAIL.trim().toLowerCase(),
       name: env.INITIAL_ADMIN_NAME,

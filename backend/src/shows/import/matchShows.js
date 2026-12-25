@@ -19,6 +19,28 @@ const POSSIBLE = 2;
 const eligible = (today) => (row, show) =>
   row.artistName === show.artistName && (show.start_date >= today || show.start_date === row.start_date);
 
+// Rows from SystemOne's API carry its id, so a linked show is the same show however much of it changed. The rest are
+// matched like a file's rows the first time they meet. Nobody is there to choose between possible matches, so such a
+// row is a new show. unread: the ids of the rows that could not be read.
+export function matchLinked(rows, shows, today, unread) {
+  const linked = new Map(shows.filter((s) => s.systemoneId).map((s) => [s.systemoneId, s]));
+  const isLinked = (row) => linked.has(row.systemoneId);
+  // One that is over and was never here has nothing left to approve
+  const unlinkedRows = rows.filter((r) => !isLinked(r) && r.end_date >= today);
+  const rest = matchShows(unlinkedRows, shows.filter((s) => !s.systemoneId), today);
+
+  // An unread row is still in SystemOne, so its show is not missing. Without a link it could be any of the unlinked.
+  const read = new Set(rows.map((r) => r.systemoneId));
+  const unlinkedAreSafe = unread.every((id) => linked.has(id));
+  const gone = [...linked.values()].filter((s) => !read.has(s.systemoneId) && !unread.includes(s.systemoneId));
+  return {
+    pairs: [...rows.filter(isLinked).map((row) => ({ row, show: linked.get(row.systemoneId) })), ...rest.pairs],
+    possible: [],
+    unmatchedRows: [...rest.unmatchedRows, ...rest.possible.map((p) => p.row)],
+    unmatchedShows: [...gone, ...(unlinkedAreSafe ? rest.unmatchedShows : [])],
+  };
+}
+
 // Pure, so the same input gives the same plan in preview and apply (FR-008)
 export function matchShows(rows, shows, today) {
   const isEligible = eligible(today);

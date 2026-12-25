@@ -5,7 +5,7 @@ import * as artists from '../../repositories/artists.js';
 import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
 import * as shows from '../../repositories/shows.js';
-import { importState } from '../../rounds/rounds.service.js';
+import { importState, requireManual } from '../../rounds/rounds.service.js';
 import { correctPairs, openCorrections } from './applyCorrections.js';
 import { matchShows } from './matchShows.js';
 import { readShowRows } from './readShowRows.js';
@@ -37,7 +37,7 @@ async function rejectCaseClashes(client, input, errors) {
   const artistClash = clash(lowerGroups(foundArtists.map((a) => a.name)), lowerGroups(artistNames));
   const rows = input.filter((r) => {
     const message = setupClash(r.setup) ?? artistClash(r.artistName);
-    if (message) errors.push({ row: r.row, message });
+    if (message) errors.push({ row: r.row, systemoneId: r.systemoneId, message });
     return !message;
   });
   return { rows, setupIds };
@@ -46,11 +46,7 @@ async function rejectCaseClashes(client, input, errors) {
 // Coming shows that SystemOne no longer has; a cancelled or already missing one is not news
 export const missingOf = (unmatched, today) => unmatched.filter((s) => s.start_date >= today && s.presence === 'present');
 
-function missingWarning(missing, candidates, today) {
-  const coming = missingOf(candidates, today).length;
-  if (!coming || missing.length <= coming * MISSING_WARNING_SHARE) return [];
-  return [`${missing.length} af ${coming} kommende shows mangler i udtrækket. Tjek, at udtrækket er fuldt, før du godkender importen.`];
-}
+const manyMissing = (missing, coming) => coming > 0 && missing.length > coming * MISSING_WARNING_SHARE;
 
 function groupByShow(pending) {
   const groups = new Map();
@@ -58,10 +54,9 @@ function groupByShow(pending) {
   return groups;
 }
 
-// Reads only, so the preview never changes data. `work` carries what apply needs and is not part
-// of the token or the response.
-export async function readShowPlan(client, buffer, today = localToday()) {
-  const read = await readShowRows(buffer);
+// The plan for rows from a file or from SystemOne's API; match pairs them with the shows. Reads only, so the preview
+// never changes data. `work` carries what apply needs and is not part of the token or the response.
+export async function planShows(client, read, { today, match: matchRows }) {
   const errors = [...read.errors];
   const { rows, setupIds } = await rejectCaseClashes(client, read.rows, errors);
 
@@ -70,8 +65,10 @@ export async function readShowPlan(client, buffer, today = localToday()) {
     sorted(rows.map((r) => r.artistName)),
     sorted(rows.map((r) => r.start_date)),
     today,
+    [...rows, ...errors].map((r) => r.systemoneId).filter(Boolean),
   );
-  const match = matchShows(rows, candidates, today);
+  const match = matchRows(rows, candidates, today, errors.map((e) => e.systemoneId));
+  const coming = missingOf(candidates, today).length;
   const possibleShows = new Set(match.possible.flatMap((p) => p.candidates));
   const touched = [...match.pairs.map((p) => p.show), ...possibleShows].map((s) => s.id);
   const pendingByShow = groupByShow(await showChanges.pendingFor(client, touched));
@@ -87,17 +84,24 @@ export async function readShowPlan(client, buffer, today = localToday()) {
     summary: summarize(changes, possible.length),
     changes,
     possible,
-    warnings: missingWarning(missing, candidates, today),
+    warnings: manyMissing(missing, coming)
+      ? [`${missing.length} af ${coming} kommende shows mangler i udtrækket. Tjek, at udtrækket er fuldt, før du godkender importen.`]
+      : [],
     errors: errors.sort(byKeys('row', 'message')),
   };
   // A correction that changes between preview and apply can change the outcome without changing
   // the plan's text, so the token covers the open corrections too
   const token = tokenFor({ ...plan, corrections: [...openByShow.values()].flat() });
-  return { token, ...plan, work: { match, pendingByShow, openByShow, setupIds, newSetups, today } };
+  return { token, ...plan, work: { match, pendingByShow, openByShow, setupIds, newSetups, today, coming } };
+}
+
+export async function readShowPlan(client, buffer, today = localToday()) {
+  return planShows(client, await readShowRows(buffer), { today, match: matchShows });
 }
 
 // round is not in the token: apply checks the lock again under the import lock
 export async function previewShowImport(buffer) {
+  await requireManual(getPool());
   const plan = await readShowPlan(getPool(), buffer);
   delete plan.work;
   return { ...plan, round: await importState(getPool()) };

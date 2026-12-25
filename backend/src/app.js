@@ -28,6 +28,8 @@ import { missingShowsRouter } from './shows/missingShows.route.js';
 import { showImportRouter } from './shows/import/showImport.route.js';
 import { showsRouter } from './shows/shows.route.js';
 import { roundsRouter } from './rounds/rounds.route.js';
+import { signedBody } from './systemone/signature.js';
+import { systemoneRouter } from './systemone/systemone.route.js';
 import { tasksRouter } from './tasks/tasks.route.js';
 import { employeesRouter } from './users/employees.route.js';
 import { freelancersRouter } from './users/freelancers.route.js';
@@ -40,6 +42,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.set('trust proxy', config.trustProxy);
   app.use(helmet());
   app.use(cors({ origin: config.frontendOrigin, credentials: true }));
+  app.use('/api/systemone/webhook', signedBody);
   app.use(express.json({ limit: '10kb' }));
 
   // ponytail: in-memory store, skift til delt store ved flere instanser
@@ -63,7 +66,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
 
   // Before the validator, so anonymous calls get 401 instead of 400 with schema details
   app.use(
-    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks', '/api/employee-options', '/api/agent-checkups', '/api/settings', '/api/rounds', '/api/missing-shows', '/api/my', '/api/staffing'],
+    ['/api/me', '/api/auth/logout', '/api/employees', '/api/freelancers', '/api/artists', '/api/setups', '/api/shows', '/api/show-changes', '/api/corrections', '/api/tasks', '/api/employee-options', '/api/agent-checkups', '/api/settings', '/api/rounds', '/api/missing-shows', '/api/my', '/api/staffing', '/api/systemone/sync'],
     requireAuth,
   );
   app.use(['/api/artist-imports', '/api/show-imports'], requireAuth, importBody);
@@ -109,6 +112,7 @@ export function createApp(config, { authIpLimit = AUTH_IP_LIMIT } = {}) {
   app.use(roundsRouter);
   app.use(tasksRouter);
   app.use(settingsRouter);
+  app.use(systemoneRouter);
   app.use(staffingRouter);
   app.use(answersRouter);
   app.use(answerLinksRouter);

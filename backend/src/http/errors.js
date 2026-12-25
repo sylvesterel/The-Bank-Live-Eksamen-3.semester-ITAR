@@ -26,6 +26,7 @@ const KNOWN = {
   409: ['conflict', 'Konflikt'],
   410: ['gone', 'Findes ikke længere'],
   429: ['too_many_requests', 'For mange forsøg. Prøv igen senere.'],
+  502: ['systemone_unavailable', 'SystemOne svarer ikke. Prøv igen.'],
 };
 
 export function notFoundApi(req, res, next) {

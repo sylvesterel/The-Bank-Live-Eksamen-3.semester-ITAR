@@ -9,7 +9,7 @@ import * as setups from '../../repositories/setups.js';
 import * as showChanges from '../../repositories/showChanges.js';
 import * as showFreelancers from '../../repositories/showFreelancers.js';
 import * as shows from '../../repositories/shows.js';
-import { afterImport, beforeImport } from '../../rounds/rounds.service.js';
+import { afterImport, beforeImport, requireManual } from '../../rounds/rounds.service.js';
 import { applyCorrections, correctPairs } from './applyCorrections.js';
 import { missingOf, readShowPlan } from './planShowImport.js';
 import { describe, diffPair, summarize } from './showDiff.js';
@@ -99,6 +99,9 @@ async function execute(client, resolved, work, actorUserId) {
     created.push(showId);
     if (resolved.excludedRows.has(row)) excluded.push(showId);
   }
+  for (const { row, show } of resolved.pairs) {
+    if (row.systemoneId && !show.systemoneId) await shows.setSystemoneId(client, show.id, row.systemoneId);
+  }
   await missingShows.resolveByShows(client, created, actorUserId);
   if (excluded.length) {
     await shows.excludeFromRound(client, excluded, actorUserId);
@@ -120,25 +123,36 @@ async function execute(client, resolved, work, actorUserId) {
   }
 }
 
+// options: the choices and exclusions of apply's query; an API's plan has none to make
+export function resolvePlan({ work }, { matches, ...exclusions } = {}) {
+  const chosen = resolveChoices(work.match, matches, work.today);
+  return { ...chosen, pairs: correctPairs(chosen.pairs, work.openByShow), ...resolveExclusions(chosen, exclusions) };
+}
+
+// Writes the plan, from a file or from SystemOne's API. actorUserId is null when nobody asked for it.
+export async function applyPlan(client, { possible, work }, resolved, actorUserId) {
+  await execute(client, resolved, work, actorUserId);
+  await securityEvents.record(client, 'shows_imported', { actorUserId });
+  const summary = summarize(describe(resolved, work.pendingByShow, work.newSetups), possible.length);
+  const upToDate = ['new', 'changed', 'missing', 'returned', 'newSetups'].every((key) => summary[key] === 0);
+  return { summary, upToDate };
+}
+
 // The plan is recomputed under the lock; the token proves it is the one the coordinator saw (FR-006).
 // options are the validated query (openapi.yaml). now is a parameter, so tests can open the round at a
 // simulated time.
-export function applyShowImport(buffer, { token, matches, mode, ...exclusions }, actorUserId, now = new Date()) {
+export function applyShowImport(buffer, { token, mode, ...options }, actorUserId, now = new Date()) {
   return withTransaction(async (client) => {
     await imports.lock(client);
-    const { token: current, errors, possible, work } = await readShowPlan(client, buffer);
-    if (errors.length) throw new HttpError(400, 'bad_request', 'Filen har ugyldige rækker. Ret dem, og upload igen.');
-    if (current !== token) throw new HttpError(409, 'conflict', CHANGED);
-    const chosen = resolveChoices(work.match, matches, work.today);
-    const resolved = { ...chosen, pairs: correctPairs(chosen.pairs, work.openByShow), ...resolveExclusions(chosen, exclusions) };
+    await requireManual(client);
+    const plan = await readShowPlan(client, buffer);
+    if (plan.errors.length) throw new HttpError(400, 'bad_request', 'Filen har ugyldige rækker. Ret dem, og upload igen.');
+    if (plan.token !== token) throw new HttpError(409, 'conflict', CHANGED);
+    const resolved = resolvePlan(plan, options);
     await beforeImport(client, mode, actorUserId);
     // A manual change committed after the plan was read can still collide with it
-    await execute(client, resolved, work, actorUserId).catch(rethrowConflict(CHANGED));
-    await securityEvents.record(client, 'shows_imported', { actorUserId });
-
-    const summary = summarize(describe(resolved, work.pendingByShow, work.newSetups), possible.length);
-    const upToDate = ['new', 'changed', 'missing', 'returned', 'newSetups'].every((key) => summary[key] === 0);
+    const result = await applyPlan(client, plan, resolved, actorUserId).catch(rethrowConflict(CHANGED));
     await afterImport(client, { actorUserId, now });
-    return { summary, upToDate };
+    return result;
   });
 }
