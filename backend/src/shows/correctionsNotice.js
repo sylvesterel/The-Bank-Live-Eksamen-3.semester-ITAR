@@ -6,10 +6,9 @@ import * as settings from '../repositories/settings.js';
 import * as showChanges from '../repositories/showChanges.js';
 import { displayValue as display, FIELDS } from './fields.js';
 
-
 // FR-026: once the artist is checked in a round, the agent's corrections there go to the
 // coordinator, each once (analyse M2): at the agent's approval, and at once for a correction made
-// after it. Returns the mail to send after commit, or null.
+// after it. Automatic, they are the administrators' to approve. Returns the mail to send after commit, or null.
 export async function correctionsNotice(client, artistId, roundIds) {
   const found = [];
   for (const roundId of new Set(roundIds.filter(Boolean))) {
@@ -25,9 +24,10 @@ export async function correctionsNotice(client, artistId, roundIds) {
     systemoneValue: display(c.field, c.systemoneValue),
     correctedValue: display(c.field, c.correctedValue),
   }));
+  const { automatic } = await settings.get(client);
   return {
-    to: await settings.responsibleEmails(client),
-    ...agentCorrectionsMail(found[0].artistName, lines, `${getConfig().frontendOrigin}/runde`),
+    to: automatic ? await settings.adminEmails(client) : await settings.responsibleEmails(client),
+    ...agentCorrectionsMail(found[0].artistName, lines, `${getConfig().frontendOrigin}${automatic ? '/opgaver/ret' : '/runde'}`, automatic),
   };
 }
 

@@ -56,6 +56,16 @@ export async function openForShows(client, showIds) {
   return rows;
 }
 
+// What SystemOne needs to be told: the open ones among ids, with the show's id there
+export async function openByIds(client, ids) {
+  const { rows } = await client.query(
+    `SELECT c.show_id AS "showId", c.field_key AS field, c.corrected_value AS "correctedValue", s.systemone_id AS "systemoneId"
+     FROM correction c JOIN show s ON s.id = c.show_id WHERE ${OPEN} AND c.id = ANY($1) ORDER BY c.id`,
+    [ids],
+  );
+  return rows;
+}
+
 // FR-019: one open correction per field. systemone_value is kept on conflict, since only an import
 // may move it, and a rejected agent correction must restore what SystemOne really has. roundId is
 // set for an agent's correction only (analyse C3); a new value is news for the coordinator's mail.

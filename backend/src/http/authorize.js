@@ -27,6 +27,13 @@ export async function isCoordinator(user, client = getPool()) {
   return responsibleCoordinator?.id === user.id;
 }
 
+// Closing a correction: in a manual round the coordinator has fixed it in SystemOne; automatic, the approval itself
+// writes to SystemOne, and that is the administrators'
+export async function requireCorrector(req, res, next) {
+  const { automatic } = await settings.get(getPool());
+  return automatic ? requireAdmin(req, res, next) : requireCoordinator(req, res, next);
+}
+
 export async function requireCoordinator(req, res, next) {
   if (req.user.kind !== 'employee') throw new HttpError(403, 'forbidden', 'Du har ikke adgang');
   if (!(await isCoordinator(req.user))) {
