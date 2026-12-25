@@ -1,3 +1,6 @@
+# Eget projektnavn, så forsvarsudgaven har sin egen database og ikke rører den afleverede udgaves
+name: backoffice-forsvar
+
 services:
   db:
     image: postgres:18-alpine
@@ -30,6 +33,9 @@ services:
       MAIL_FROM: "The Back Office <no-reply@thebackoffice.local>"
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
       MAILPIT_API_URL: http://mailpit:8025
+      SYSTEMONE_API_URL: http://systemone:4000/api/v1
+      SYSTEMONE_API_KEY: ${SYSTEMONE_API_KEY:-lokal-systemone-noegle}
+      SYSTEMONE_WEBHOOK_SECRET: ${SYSTEMONE_WEBHOOK_SECRET:-lokal-webhook-hemmelighed}
     ports:
       - "3000:3000"
     depends_on:
@@ -42,7 +48,27 @@ services:
       - ./backend/src:/app/src
       - ./backend/migrations:/app/migrations
       - ./backend/test:/app/test
+      - ./backend/baseline:/app/baseline:ro
+      # Testene starter deres egen udgave af det falske SystemOne
+      - ./systemone:/app/systemone:ro
       - ./backend/openapi.yaml:/app/openapi.yaml
+
+  # Falsk SystemOne: taler kun HTTP med backend, som det rigtige ville. Bruger backendens image for at slippe for egne
+  # dependencies (express og read-excel-file).
+  systemone:
+    build: ./backend
+    command: node --watch-path=systemone systemone/server.js
+    environment:
+      PORT: 4000
+      SYSTEMONE_API_KEY: ${SYSTEMONE_API_KEY:-lokal-systemone-noegle}
+      SYSTEMONE_WEBHOOK_SECRET: ${SYSTEMONE_WEBHOOK_SECRET:-lokal-webhook-hemmelighed}
+      SYSTEMONE_WEBHOOK_URL: http://backend:3000/api/systemone/webhook
+    ports:
+      # Kun denne maskine: demosiden har ingen adgangskontrol
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./systemone:/app/systemone:ro
+      - ./backend/baseline:/app/baseline:ro
 
   frontend:
     build: ./frontend

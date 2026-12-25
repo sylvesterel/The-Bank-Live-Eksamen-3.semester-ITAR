@@ -6,7 +6,7 @@ export default [
   { ignores: ['**/dist', '**/node_modules', 'docs/design/**'] },
   js.configs.recommended,
   {
-    files: ['backend/**/*.js'],
+    files: ['backend/**/*.js', 'systemone/**/*.js'],
     languageOptions: { globals: globals.node },
   },
   {

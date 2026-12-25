@@ -1,4 +1,4 @@
-.PHONY: up down reset clear-db baseline logs migrate test lint
+.PHONY: up down reset clear-db baseline forsvar logs migrate test lint
 
 # Lokale udviklingsværdier, skrives kun hvis .env mangler, så en klon starter med `make up` alene
 .env:
@@ -26,6 +26,11 @@ clear-db:
 # Showcase: last week's round run through with the test data in backend/baseline, so this week starts fresh
 baseline: clear-db
 	docker compose run --rm --no-deps -v "$(CURDIR)/backend/baseline:/app/baseline:ro" backend node baseline/seed.js
+
+# Forsvaret: baseline, det falske SystemOne sat tilbage til samme data, og den automatiske drift slået til
+forsvar: baseline
+	docker compose restart systemone
+	docker compose exec -T backend node baseline/automatic.js
 
 logs:
 	docker compose logs -f
